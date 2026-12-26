@@ -40,3 +40,23 @@ it("requires matching suits and sequential ranks to complete the game", () => {
   board.piles[12].pop();
   expect(move(board, 8, 0, 12)).toBeUndefined();
 });
+
+it.each([1, 2, 3] as const)("draws %i in order as a single move", (count) => {
+  const board = deal();
+  const next = draw(board, count);
+  expect(next.piles[8]).toEqual(board.piles[7].slice(-count).reverse());
+  expect(next.visibleWaste).toBe(count);
+  expect(board.piles[7]).toHaveLength(24);
+  let end = next;
+  while (end.piles[7].length) end = draw(end, count);
+  expect(draw(end, count)).toEqual(board);
+});
+it("draws a short final packet and allows only the top waste card", () => {
+  const board = deal();
+  board.piles[7] = [13, 0];
+  const next = draw(board, 3);
+  expect(next.visibleWaste).toBe(2);
+  expect(move(next, 8, 0, 9)).toBeUndefined();
+  expect(move(next, 8, 1, 10)?.visibleWaste).toBe(1);
+  expect(draw(next, 3)).toEqual(board);
+});

@@ -1,4 +1,5 @@
-export type Board = { piles: number[][]; hidden: number[] };
+export type DrawCount = 1 | 2 | 3;
+export type Board = { visibleWaste: number; piles: number[][]; hidden: number[] };
 export const stock = 7,
   waste = 8,
   foundation = 9;
@@ -15,13 +16,14 @@ export function deal(): Board {
   }
   const piles = Array.from({ length: 13 }, (_, i) => (i < stock ? deck.splice(0, i + 1) : []));
   piles[stock] = deck;
-  return { piles, hidden: [0, 1, 2, 3, 4, 5, 6] };
+  return { visibleWaste: 0, piles, hidden: [0, 1, 2, 3, 4, 5, 6] };
 }
-export function draw(board: Board) {
+export function draw(board: Board, count: DrawCount = 1) {
   const next = structuredClone(board);
   const piles = next.piles;
-  const card = piles[stock].pop();
-  if (card !== undefined) piles[waste].push(card);
+  const packet = piles[stock].splice(-count).reverse();
+  next.visibleWaste = packet.length;
+  if (packet.length) piles[waste].push(...packet);
   else piles[stock] = piles[waste].splice(0).reverse();
   return next;
 }
@@ -52,6 +54,7 @@ export function move(board: Board, from: number, index: number, to: number) {
     return;
   const next = structuredClone(board);
   next.piles[to].push(...next.piles[from].splice(index));
+  if (from === waste) next.visibleWaste = index ? Math.max(1, board.visibleWaste - 1) : 0;
   if (from < stock) next.hidden[from] = Math.min(hidden[from], Math.max(0, index - 1));
   return next;
 }

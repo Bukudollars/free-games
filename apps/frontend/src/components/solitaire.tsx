@@ -3,6 +3,7 @@ import type Phaser from "phaser";
 import { useEffect, useRef, useState } from "react";
 import {
   type Board,
+  type DrawCount,
   deal,
   draw,
   foundation,
@@ -11,6 +12,7 @@ import {
   stock,
   suit,
   symbols,
+  waste,
   won,
 } from "@/lib/klondike";
 import { Button } from "./ui/button";
@@ -20,7 +22,11 @@ const width = 1050,
   w = 132,
   h = 180;
 type Spot = { pile: number; index: number; x: number; y: number };
-function table(scene: Phaser.Scene, report: (moves: number, message: string) => void) {
+function table(
+  scene: Phaser.Scene,
+  getCount: () => DrawCount,
+  report: (moves: number, message: string) => void,
+) {
   const texture = scene.textures.createCanvas("felt", width, height);
   if (!texture) throw Error("Canvas unavailable");
   scene.add.image(0, 0, "felt").setOrigin(0);
@@ -41,7 +47,13 @@ function table(scene: Phaser.Scene, report: (moves: number, message: string) => 
     for (const [pile, cards] of board.piles.entries()) {
       const column = pile < 7 ? pile : pile < 9 ? pile - 7 : pile - 6;
       let y = pile < 7 ? 229 : 10;
-      const x = 9 + column * 150;
+      let x = 9 + column * 150;
+      if (pile === waste) {
+        for (let index = cards.length - board.visibleWaste; index < cards.length - 1; index++) {
+          render({ pile, index, x, y });
+          x += 74;
+        }
+      }
       const hidden = board.hidden[pile] ?? 0;
       const step = Math.min(
         43,
@@ -122,7 +134,7 @@ function table(scene: Phaser.Scene, report: (moves: number, message: string) => 
       } else {
         c.fillStyle = suit(card) % 2 ? "#cd2341" : "#142438";
         c.font = "bold 35px Arial";
-        c.fillText(label(card), x + 40, y + 24);
+        c.fillText(label(card), x + 37, y + 24, 68);
         c.font = "79px serif";
         c.fillText(symbols[suit(card)], x + 66, y + 92);
         c.save();
@@ -161,7 +173,7 @@ function table(scene: Phaser.Scene, report: (moves: number, message: string) => 
   }
   function choose(s: Spot) {
     if (s.pile === stock) {
-      if (board.piles[stock].length || board.piles[8].length) commit(draw(board));
+      if (board.piles[stock].length || board.piles[waste].length) commit(draw(board, getCount()));
       else refresh("No cards left to draw.");
       return;
     }
@@ -269,6 +281,11 @@ function table(scene: Phaser.Scene, report: (moves: number, message: string) => 
 export function Solitaire({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null),
     host = useRef<HTMLCanvasElement>(null);
+  const [count, setCount] = useState<DrawCount>(() => {
+    const n = Number(localStorage.getItem("solitaire.draw"));
+    return n === 2 || n === 3 ? n : 1;
+  });
+  const countRef = useRef(count);
   const controls = useRef<ReturnType<typeof table> | null>(null);
   const [state, set] = useState({ moves: 0, message: "Loading table…" });
   useEffect(() => {
@@ -289,7 +306,11 @@ export function Solitaire({ close }: { close: () => void }) {
           audio: { noAudio: true },
           scene: {
             create(this: Phaser.Scene) {
-              controls.current = table(this, (moves, message) => set({ moves, message }));
+              controls.current = table(
+                this,
+                () => countRef.current,
+                (moves, message) => set({ moves, message }),
+              );
             },
           },
         });
@@ -315,6 +336,27 @@ export function Solitaire({ close }: { close: () => void }) {
         <span className="text-xs tabular-nums sm:mr-4 sm:text-sm">
           {state.moves} {state.moves === 1 ? "move" : "moves"}
         </span>
+        <fieldset className="flex items-center gap-1 max-sm:order-last max-sm:w-full max-sm:justify-center">
+          <legend className="sr-only">Cards per draw</legend>
+          <span className="mr-1 text-sm">Draw</span>
+          {([1, 2, 3] as const).map((n) => (
+            <Button
+              key={n}
+              size="icon-sm"
+              variant="ghost"
+              aria-label={n === 1 ? "Draw 1 card" : `Draw ${n} cards`}
+              aria-pressed={count === n}
+              className="bg-white/10 aria-pressed:bg-amber-200 aria-pressed:text-emerald-950"
+              onClick={() => {
+                countRef.current = n;
+                setCount(n);
+                localStorage.setItem("solitaire.draw", String(n));
+              }}
+            >
+              {n}
+            </Button>
+          ))}
+        </fieldset>
         <Button
           size="sm"
           variant="ghost"

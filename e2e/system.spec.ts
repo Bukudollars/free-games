@@ -133,3 +133,25 @@ test("Solitaire draws, undoes and starts a fresh deal", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("Solitaire remembers the draw count and deals three cards per move", async ({ page }) => {
+  await page.goto("/");
+  const open = page.getByRole("heading", { name: "Solitaire" });
+  await open.click();
+  const three = page.getByRole("button", { name: "Draw 3 cards" });
+  await three.click();
+  await page.reload();
+  await open.click();
+  await expect(three).toHaveAttribute("aria-pressed", "true");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Drag cards");
+  const canvas = dialog.locator("canvas");
+  const fan = () =>
+    canvas.evaluate(
+      (el) => (el as HTMLCanvasElement).getContext("2d")?.getImageData(401, 30, 1, 1).data[3],
+    );
+  await canvas.click({ position: { x: 30, y: 40 } });
+  await expect.poll(fan).toBe(255);
+  await dialog.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(fan).toBe(0);
+});
