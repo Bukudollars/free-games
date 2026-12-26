@@ -1,0 +1,53 @@
+{
+  "name": "Node Agentic Full Stack",
+
+  "dockerComposeFile": "../compose.yaml",
+  "service": "dev",
+  "runServices": ["dev", "frontend", "backend", "db"],
+
+  "remoteUser": "node",
+  "updateRemoteUserUID": false,
+  "workspaceFolder": "/workspace",
+  "overrideCommand": false,
+  "shutdownAction": "stopCompose",
+
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
+  "initializeCommand": "mkdir -p \"${TS_FULLSTACK_CONFIG_DIR:-$HOME/.config/ts-fullstack}\" && chmod 700 \"${TS_FULLSTACK_CONFIG_DIR:-$HOME/.config/ts-fullstack}\"",
+
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "biomejs.biome",
+        "ms-playwright.playwright",
+        "vitest.explorer",
+        "eamodio.gitlens",
+        "bradlc.vscode-tailwindcss"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "editor.defaultFormatter": "biomejs.biome",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+          "source.fixAll.biome": "explicit",
+          "source.organizeImports.biome": "explicit"
+        },
+        "files.watcherExclude": {
+          "**/node_modules/**": true,
+          "**/.git/objects/**": true,
+          "**/dist/**": true
+        },
+        "search.exclude": {
+          "**/node_modules": true,
+          "**/dist": true,
+          "**/coverage": true
+        }
+      }
+    }
+  }
+}

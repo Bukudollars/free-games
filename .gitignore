@@ -1,0 +1,48 @@
+# Node dependencies and package caches
+node_modules/
+.npm/
+.pnpm-store/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# TypeScript and Vite build artifacts
+*.tsbuildinfo
+dist/
+.vite/
+
+# Test coverage
+coverage/
+.nyc_output/
+
+# Local environment variables
+.env
+.env.*
+!.env.example
+
+# Playwright
+.playwright-mcp/
+playwright-report/
+blob-report/
+test-results/
+/playwright/.cache/
+/playwright/.auth/
+
+# Temporary API documentation screenshots
+/scalar-docs.png
+/scalar-readiness.png
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local editor files
+.idea/
+*.swp
+*.swo
+
+# Temporary API documentation screenshots
+/scalar-docs.png
+/scalar-readiness.png

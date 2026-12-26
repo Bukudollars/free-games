@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Full-stack validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://app:ci-password@127.0.0.1:5432/app
+      BACKEND_URL: http://127.0.0.1:3000
+      FRONTEND_URL: http://127.0.0.1:5173
+      PORT: "3000"
+
+    services:
+      postgres:
+        image: postgres:17-bookworm
+
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: app
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install --global pnpm@12.30.1
+
+      - name: Verify toolchain
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate workspace
+        run: pnpm validate
+
+      - name: Validate database migrations
+        run: pnpm db:check
+
+      - name: Apply database migrations
+        run: pnpm db:migrate
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Start application services
+        run: |
+          mkdir -p /tmp/app-logs
+
+          NODE_ENV=development pnpm dev:backend \
+            > /tmp/app-logs/backend.log 2>&1 &
+
+          pnpm dev:frontend \
+            > /tmp/app-logs/frontend.log 2>&1 &
+
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 3 "$FRONTEND_URL/api/ready"; then
+              echo
+              echo "Application services are ready"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat /tmp/app-logs/backend.log
+          cat /tmp/app-logs/frontend.log
+          exit 1
+
+      - name: Run Playwright E2E tests
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-diagnostics
+          path: |
+            test-results/
+            /tmp/app-logs/
+          retention-days: 7
+          if-no-files-found: ignore

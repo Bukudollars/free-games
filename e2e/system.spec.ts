@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Full-stack system", () => {
+  test("dashboard renders all services online", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { name: "System Status" })).toBeVisible();
+
+    await expect(page.getByText("online", { exact: true })).toHaveCount(3);
+  });
+
+  test("health API returns a successful response", async ({ request }) => {
+    const response = await request.get("/api/health");
+
+    expect(response.status()).toBe(200);
+    expect(response.headers()["x-request-id"]).toBeTruthy();
+
+    expect(await response.json()).toMatchObject({
+      status: "ok",
+      service: "backend",
+    });
+  });
+
+  test("database readiness API reports connected", async ({ request }) => {
+    const response = await request.get("/api/ready");
+
+    expect(response.status()).toBe(200);
+
+    expect(await response.json()).toMatchObject({
+      status: "ok",
+      service: "backend",
+      database: "connected",
+    });
+  });
+
+  test("refresh triggers both API requests", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page.getByText("online", { exact: true })).toHaveCount(3);
+
+    const [health, readiness] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/health" &&
+          response.request().method() === "GET",
+      ),
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/ready" &&
+          response.request().method() === "GET",
+      ),
+      page.getByRole("button", { name: "Refresh" }).click(),
+    ]);
+
+    expect(health.status()).toBe(200);
+    expect(readiness.status()).toBe(200);
+
+    await expect(page.getByText("online", { exact: true })).toHaveCount(3);
+  });
+
+  test("navigation and direct page reload work", async ({ page }) => {
+    await page.goto("/");
+
+    await page.getByRole("link", { name: "Settings" }).click();
+
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+
+    await page.reload();
+
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Dashboard" }).click();
+
+    await expect(page.getByRole("heading", { name: "System Status" })).toBeVisible();
+  });
+
+  test("mobile dashboard has no horizontal overflow", async ({ page }) => {
+    await page.setViewportSize({
+      width: 390,
+      height: 844,
+    });
+
+    await page.goto("/");
+
+    await expect(page.getByText("online", { exact: true })).toHaveCount(3);
+
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+
+    expect(hasOverflow).toBe(false);
+  });
+});

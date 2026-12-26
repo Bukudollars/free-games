@@ -1,0 +1,111 @@
+services:
+  dev:
+    build:
+      context: .devcontainer
+      dockerfile: Dockerfile
+
+    user: node
+    init: true
+    command:
+      - bash
+      - -c
+      - |
+        mkdir -p /home/node/.cache/devcontainer
+        exec supervisord -c /workspace/.devcontainer/supervisord.conf
+    working_dir: /workspace
+    shm_size: 2gb
+
+    volumes:
+      - .:/workspace
+      - root_modules:/workspace/node_modules
+      - npm_cache:/home/node/.npm
+      - pnpm_store:/home/node/.local/share/pnpm/store
+      - codex_config:/home/node/.codex
+      - claude_config:/home/node/.claude
+      - gemini_config:/home/node/.gemini
+      - ${TS_FULLSTACK_CONFIG_DIR:-${HOME}/.config/ts-fullstack}:/home/node/.persistent-config
+
+    environment:
+      TZ: America/Chicago
+      EDITOR: code --wait
+      PLAYWRIGHT_BROWSERS_PATH: /opt/playwright
+      DATABASE_URL: postgresql://app:devpassword@db:5432/app
+      FRONTEND_URL: http://frontend:5173
+      BACKEND_URL: http://backend:3000
+      GH_CONFIG_DIR: /home/node/.persistent-config/gh
+
+  frontend:
+    image: node:24-bookworm
+    user: node
+    init: true
+    working_dir: /workspace/apps/frontend
+
+    volumes:
+      - .:/workspace
+      - root_modules:/workspace/node_modules
+
+    command: >
+      sh -c "until [ -f /workspace/node_modules/.workspace-ready ] &&
+      node -e 'require.resolve(\"vite/package.json\")' >/dev/null 2>&1 &&
+      [ -f /workspace/packages/shared/dist/index.js ];
+      do sleep 2; done;
+      npm run dev"
+
+    ports:
+      - "127.0.0.1:5173:5173"
+
+  backend:
+    image: node:24-bookworm
+    user: node
+    init: true
+    working_dir: /workspace/apps/backend
+
+    volumes:
+      - .:/workspace
+      - root_modules:/workspace/node_modules
+
+    command: >
+      sh -c "until [ -f /workspace/node_modules/.workspace-ready ] &&
+      node -e 'require.resolve(\"tsx/package.json\")' >/dev/null 2>&1 &&
+      [ -f /workspace/packages/shared/dist/index.js ];
+      do sleep 2; done;
+      npm run dev"
+
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://app:devpassword@db:5432/app
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: app
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
+  root_modules:
+  npm_cache:
+  pnpm_store:
+  codex_config:
+  claude_config:
+  gemini_config:

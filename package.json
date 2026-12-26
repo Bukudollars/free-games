@@ -1,0 +1,35 @@
+{
+  "name": "ts-fullstack",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "dev:frontend": "pnpm --filter @ts-fullstack/frontend dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "dev:backend": "pnpm --filter @ts-fullstack/backend dev",
+    "dev:shared": "pnpm --filter @ts-fullstack/shared dev",
+    "db:generate": "pnpm --filter @ts-fullstack/backend db:generate",
+    "db:migrate": "pnpm --filter @ts-fullstack/backend db:migrate",
+    "db:studio": "pnpm --filter @ts-fullstack/backend db:studio",
+    "db:check": "pnpm --filter @ts-fullstack/backend db:check",
+    "dev:types": "pnpm --filter @ts-fullstack/backend dev:types",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "check": "biome check .",
+    "check:fix": "biome check --write .",
+    "validate": "pnpm check && pnpm build && pnpm typecheck && pnpm test",
+    "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "test:e2e:list": "playwright test --list",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report",
+    "validate:full": "pnpm validate && pnpm test:e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1"
+  }
+}
