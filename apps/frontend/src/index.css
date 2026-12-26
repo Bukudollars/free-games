@@ -128,3 +128,23 @@
     @apply font-sans;
   }
 }
+.dark {
+  --background: #0d0d16;
+  --card: #191925;
+  --muted: #191925;
+  --muted-foreground: #aaa9bf;
+  --border: #2a2939;
+  --primary: #8054fa;
+  --primary-foreground: white;
+}
+:root {
+  --primary: #7144e8;
+  --primary-foreground: white;
+}
+button,
+a {
+  cursor: pointer;
+}
+canvas {
+  image-rendering: pixelated;
+}

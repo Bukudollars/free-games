@@ -1,24 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-export const Route = createFileRoute("/settings")({
-  component: SettingsPage,
-});
-
-function SettingsPage() {
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { SystemStatus } from "@/components/system-status";
+import { Button } from "@/components/ui/button";
+export const Route = createFileRoute("/settings")({ component: Settings });
+function Settings() {
+  const light = localStorage.theme === "light";
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-8">
+    <main className="mx-auto max-w-5xl space-y-7 p-6">
+      <Link to="/">← Dashboard</Link>
       <h1 className="text-3xl font-bold">Settings</h1>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Application Settings</CardTitle>
-        </CardHeader>
-
-        <CardContent>
-          <p className="text-muted-foreground">Application preferences will be configured here.</p>
-        </CardContent>
-      </Card>
+      <Button
+        onClick={() => {
+          localStorage.theme = light ? "dark" : "light";
+          location.reload();
+        }}
+      >
+        Switch to {light ? "dark" : "light"} theme
+      </Button>
+      <SystemStatus />
     </main>
   );
 }

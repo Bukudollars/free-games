@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Full-stack system", () => {
-  test("dashboard renders all services online", async ({ page }) => {
-    await page.goto("/");
+  test("settings renders all services online", async ({ page }) => {
+    await page.goto("/settings");
 
     await expect(page.getByRole("heading", { name: "System Status" })).toBeVisible();
 
@@ -34,7 +34,7 @@ test.describe("Full-stack system", () => {
   });
 
   test("refresh triggers both API requests", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/settings");
 
     await expect(page.getByText("online", { exact: true })).toHaveCount(3);
 
@@ -73,7 +73,7 @@ test.describe("Full-stack system", () => {
 
     await page.getByRole("link", { name: "Dashboard" }).click();
 
-    await expect(page.getByRole("heading", { name: "System Status" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "All games" })).toBeVisible();
   });
 
   test("mobile dashboard has no horizontal overflow", async ({ page }) => {
@@ -84,7 +84,7 @@ test.describe("Full-stack system", () => {
 
     await page.goto("/");
 
-    await expect(page.getByText("online", { exact: true })).toHaveCount(3);
+    await expect(page.getByRole("heading", { name: "All games" })).toBeVisible();
 
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -92,4 +92,24 @@ test.describe("Full-stack system", () => {
 
     expect(hasOverflow).toBe(false);
   });
+});
+test("save, launch and revisit a game", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("Snake");
+  await page.getByRole("button", { name: "Favorite Pixel Snake" }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await page.getByRole("heading", { name: "Pixel Snake" }).click();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("dialog")).toContainText("Score");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Recent" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+});
+
+test("featured game fits a tablet screen", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Play now" })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(768);
 });
