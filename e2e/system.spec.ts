@@ -113,3 +113,23 @@ test("featured game fits a tablet screen", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Play now" })).toBeVisible();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(768);
 });
+
+test("Solitaire draws, undoes and starts a fresh deal", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cards", exact: true }).click();
+  await page.getByRole("heading", { name: "Solitaire" }).click();
+  const dialog = page.getByRole("dialog", { name: "Solitaire" });
+  await expect(dialog).toContainText("Drag cards");
+  const canvas = dialog.locator("canvas");
+  await canvas.click({ position: { x: 30, y: 40 } });
+  await expect(dialog).toContainText("1 move");
+  await dialog.getByRole("button", { name: "Undo" }).click();
+  await expect(dialog).toContainText("0 moves");
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await expect(dialog).toContainText("1 move");
+  await dialog.getByRole("button", { name: "New deal" }).click();
+  await expect(dialog).toContainText("0 moves");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

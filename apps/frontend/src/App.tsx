@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { Art } from "./components/art";
 import { Player } from "./components/player";
+import { Solitaire } from "./components/solitaire";
 import { Button } from "./components/ui/button";
 
 const games = [
@@ -25,6 +26,7 @@ const games = [
   ["Heart Catch", "Arcade", "Catch falling hearts before they disappear."],
   ["Cloud Hop", "Action", "Hop over clouds and stay in the sky."],
   ["Alien Attack", "Shooter", "Defend your base from waves of aliens."],
+  ["Solitaire", "Cards", "Classic Klondike. Stack the suits from ace to king."],
 ];
 function useList(key: string) {
   const [ids, set] = useState<number[]>(() => JSON.parse(localStorage.getItem(key) ?? "[]"));
@@ -49,7 +51,7 @@ export function App() {
     setActive(id);
   }
   const ids =
-    tab === "Favorites" ? favorites : tab === "Recent" ? recent : [1, 2, 3, 4, 5, 6, 7, 0];
+    tab === "Favorites" ? favorites : tab === "Recent" ? recent : [8, 1, 2, 3, 4, 5, 6, 7, 0];
   const visible = ids.filter(
     (i) =>
       (category === "All" || games[i][1] === category) &&
@@ -169,7 +171,7 @@ export function App() {
             {query ? "Search results" : tab === "Home" ? "All games" : tab}
           </h2>
           <div className="flex flex-wrap gap-2">
-            {["All", "Arcade", "Action", "Puzzle", "Racing", "Shooter"].map((cat) => (
+            {["All", "Cards", "Arcade", "Action", "Puzzle", "Racing", "Shooter"].map((cat) => (
               <Button
                 key={cat}
                 aria-pressed={cat === category}
@@ -196,7 +198,29 @@ export function App() {
                 onClick={() => play(i)}
               >
                 <div className="relative aspect-video">
-                  <Art id={i} />
+                  {i === 8 ? (
+                    <div className="flex size-full items-center justify-center bg-radial from-emerald-500 to-emerald-950">
+                      {["♣", "♥", "♠"].map((s, j) => (
+                        <div
+                          key={s}
+                          style={{
+                            transform:
+                              "rotate(" +
+                              (j - 1) * 17 +
+                              "deg) translateY(" +
+                              Math.abs(j - 1) * 10 +
+                              "%)",
+                          }}
+                          className="relative -mx-[4%] flex h-[64%] aspect-[.7] items-center justify-center rounded-md border bg-white font-serif text-3xl text-slate-900 shadow-lg even:text-red-600 sm:text-5xl"
+                        >
+                          <span className="absolute top-0 left-1 text-sm">A</span>
+                          {s}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <Art id={i} />
+                  )}
                 </div>
                 <div className="flex items-center justify-between p-3 sm:p-4">
                   <div>
@@ -230,8 +254,12 @@ export function App() {
                 : "Tap a heart to save a game here."}
           </p>
         )}
-        {active !== null && (
-          <Player id={active} name={games[active][0]} close={() => setActive(null)} />
+        {active === 8 ? (
+          <Solitaire close={() => setActive(null)} />
+        ) : (
+          active !== null && (
+            <Player id={active} name={games[active][0]} close={() => setActive(null)} />
+          )
         )}
       </main>
     </>
