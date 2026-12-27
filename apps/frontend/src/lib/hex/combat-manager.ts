@@ -13,13 +13,23 @@ import { distance, HexGrid, type HexTile } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { TurnManager } from "./turn-manager";
 
+type Ability = "attack" | "power";
+interface TargetedAbility {
+  type: Ability;
+  label: string;
+  cost: number;
+  range: number;
+  accepts: (target: Character) => boolean;
+}
+
 export type Command =
-  | { type: "move" | "attack"; tile: HexTile }
+  | { type: "move" | Ability; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
   | { type: "end" };
 export interface TileAction {
-  type: "move" | "approach" | "attack" | "defend" | "potion";
+  type: "move" | "approach" | `approach-${Ability}` | Ability | "defend" | "potion";
+  label?: string;
   cost: number;
   path: HexTile[];
   target?: Character;
@@ -115,11 +125,35 @@ export class CombatManager {
     if (this.result || this.active.ap < this.config.moveCost) return new Map<HexTile, number>();
     return this.paths.reachable(this.active.tile, this.active.speed);
   }
-  targets() {
+  // Both targeting and execution use the same ability requirements.
+  private abilities(): TargetedAbility[] {
+    const actor = this.active;
+    const hostile = (target: Character) => target.player !== actor.player;
+    const abilities: TargetedAbility[] = [
+      {
+        type: "attack",
+        label: "Attack",
+        cost: this.config.attackCost,
+        range: actor.range,
+        accepts: hostile,
+      },
+    ];
+    if (actor.attack === "melee")
+      abilities.push({
+        type: "power",
+        label: "Power Attack",
+        cost: this.config.powerAttackCost,
+        range: actor.range,
+        accepts: hostile,
+      });
+    return abilities;
+  }
+  targets(type: Ability = "attack") {
     const unit = this.active;
-    if (this.result || unit.ap < this.config.attackCost) return [];
+    const ability = this.abilities().find((a) => a.type === type);
+    if (this.result || !ability || unit.ap < ability.cost) return [];
     return this.turns.order.filter(
-      (enemy) => enemy.player !== unit.player && distance(unit.tile, enemy.tile) <= unit.range,
+      (target) => ability.accepts(target) && distance(unit.tile, target.tile) <= ability.range,
     );
   }
   get potionHealing() {
@@ -144,7 +178,7 @@ export class CombatManager {
     const actor = this.active;
     if (this.result || !actor.player || this.grid.tiles[tile.id] !== tile || tile.blocked)
       return [];
-    const { moveCost, attackCost } = this.config;
+    const { moveCost } = this.config;
     if (tile === actor.tile) {
       const actions: TileAction[] = this.canDefend
         ? [
@@ -165,31 +199,54 @@ export class CombatManager {
         });
       return actions;
     }
-    const enemy = tile.occupant === null ? undefined : this.units[tile.occupant];
-    if (enemy?.player) return [];
-    const path = this.paths.path(actor.tile, tile, enemy ? actor.range : 0);
-    if (!path || (!enemy && path.length > actor.speed)) return [];
-
-    // Reserve the entire approach before exposing it. Each leg is a normal Move.
-    const commands: Command[] = [];
-    if (path.length && actor.speed <= 0) return [];
-    for (let i = 0; i < path.length; i += actor.speed) {
-      commands.push({ type: "move", tile: path[Math.min(i + actor.speed, path.length) - 1] });
-    }
-    const cost = commands.length * moveCost;
+    const occupant = tile.occupant === null ? undefined : this.units[tile.occupant];
     const choices: TileAction[] = [];
-    if (!enemy && cost <= actor.ap) choices.push({ type: "move", cost, path, commands });
-    if (cost + attackCost > actor.ap) return choices;
-    const destination = path.at(-1) ?? actor.tile;
-    for (const target of enemy ? [enemy] : this.turns.order) {
-      if (target.player || distance(destination, target.tile) > actor.range) continue;
-      choices.push({
-        type: path.length ? "approach" : "attack",
-        target,
-        path,
-        cost: cost + attackCost,
-        commands: [...commands, { type: "attack", tile: target.tile }],
-      });
+    // A selected landing hex fixes the route. For a unit, find the closest
+    // legal destination separately for each distinct ability range.
+    const routes = new Map<number, HexTile[] | null>();
+    const route = (range: number) => {
+      if (!routes.has(range)) routes.set(range, this.paths.path(actor.tile, tile, range));
+      return routes.get(range);
+    };
+    if (!occupant) {
+      const path = route(0);
+      if (!path?.length || path.length > actor.speed || moveCost > actor.ap) return [];
+      choices.push({ type: "move", cost: moveCost, path, commands: [{ type: "move", tile }] });
+    }
+    for (const ability of this.abilities()) {
+      if (ability.cost > actor.ap || (occupant && !ability.accepts(occupant))) continue;
+      const path = route(occupant ? ability.range : 0);
+      if (!path || (path.length && actor.speed <= 0)) continue;
+      const moves = path.length ? Math.ceil(path.length / actor.speed) : 0;
+      const cost = moves * moveCost + ability.cost;
+      if (cost > actor.ap) continue;
+      const destination = path.at(-1) ?? actor.tile;
+      for (const target of occupant ? [occupant] : this.turns.order) {
+        if (!ability.accepts(target) || distance(destination, target.tile) > ability.range)
+          continue;
+        const commands: Command[] = [];
+        for (let step = 1; step <= moves; step++) {
+          commands.push({
+            type: "move",
+            tile: path[Math.min(step * actor.speed, path.length) - 1],
+          });
+        }
+        commands.push({ type: ability.type, tile: target.tile });
+        choices.push({
+          type: !moves
+            ? ability.type
+            : ability.type === "attack"
+              ? "approach"
+              : `approach-${ability.type}`,
+          label: !moves
+            ? ability.label
+            : `Move to ${ability.type === "attack" ? "attack" : ability.label}`,
+          cost,
+          path,
+          target,
+          commands,
+        });
+      }
     }
     return choices;
   }
@@ -229,11 +286,14 @@ export class CombatManager {
       this.log.push(`${unit.name} moved ${path.length} hex${path.length === 1 ? "" : "es"}.`);
       event = { type: "move", actor: unit.id, from, path };
     } else {
-      const target = this.targets().find((u) => u.tile === command.tile);
+      const power = command.type === "power";
+      const ability = this.abilities().find((a) => a.type === command.type);
+      if (!ability) return null;
+      const target = this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
-      const roll = calculateAttack(unit, target, this.config, this.random);
-      unit.ap -= attackCost;
-      unit.attacks++;
+      const roll = calculateAttack(unit, target, this.config, this.random, power);
+      unit.ap -= ability.cost;
+      unit.attacks += power ? 2 : 1;
       target.hp = Math.max(0, target.hp - roll.damage);
       event = {
         type: "attack",
@@ -247,10 +307,10 @@ export class CombatManager {
         dead: !target.hp,
       };
       const damage = roll.damage
-        ? ` · d${unit.weaponDie} (${roll.damageRoll}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
+        ? ` · ${power ? "2" : ""}d${unit.weaponDie} (${roll.dice.join(" + ")}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
         : " · miss";
       this.log.push(
-        `${unit.name}${unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${armorClass(target)} · ${roll.degree}${damage}`,
+        `${unit.name}${power ? " · Power Attack" : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${armorClass(target)} · ${roll.degree}${damage}`,
       );
       if (!target.hp) {
         target.tile.occupant = null;

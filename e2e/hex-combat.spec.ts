@@ -326,3 +326,39 @@ test("Hex Tactics previews and spends one potion charge", async ({ page }) => {
   await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/2 of 3 AP/);
   await expect(page.getByTestId("hex-log")).toContainText("Cleric drinks a potion · +7 HP");
 });
+
+test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=10");
+  await page.getByTestId("hex-launch").click();
+  await expect(page.getByTestId("hex-turn")).toContainText("Knight");
+  const grid = new HexGrid();
+  const { left, top } = boardLayout(grid).project(grid.tiles[27]);
+  const board = page.getByTestId("hex-board");
+  const bounds = await board.boundingBox();
+  if (!bounds) throw Error("Missing board");
+  await board.click({ position: { x: left * bounds.width, y: top * bounds.height } });
+  await page.getByTestId("hex-action-move").click();
+  await page.getByTestId("hex-unit-2").click();
+  const power = page.getByTestId("hex-action-power");
+  await power.focus();
+  await expect(page.getByTestId("hex-unit-0").locator("[data-cost=true]")).toHaveCount(2);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("hex-log")).toContainText("Knight · Power Attack → Brute");
+  await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/0 of 3 AP/);
+});
+
+test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=10");
+  await page.getByTestId("hex-launch").click();
+  await page.getByTestId("hex-unit-2").click();
+  const option = page.getByTestId("hex-action-approach-power");
+  await option.focus();
+  await expect(option).toContainText("Move to Power Attack");
+  await expect(page.getByTestId("hex-unit-0").locator("[data-cost=true]")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/3 of 3 AP/);
+  await page.getByTestId("hex-unit-2").click();
+  await option.click();
+  await expect(page.getByTestId("hex-log")).toContainText("Knight · Power Attack → Brute");
+  await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/0 of 3 AP/);
+});

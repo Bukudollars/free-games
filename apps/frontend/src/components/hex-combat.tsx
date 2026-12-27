@@ -229,25 +229,27 @@ export function CombatUI({ close }: { close: () => void }) {
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const hint =
     result ??
-    (preview?.type === "potion"
-      ? potionHint
-      : preview?.type === "defend"
-        ? defenseHint
-        : preview
-          ? `Confirm action · ${preview.cost} AP`
-          : busy
-            ? `${active.name} is acting…`
-            : mode === "move"
-              ? path.length
-                ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                : "Choose a blue hex to move"
-              : mode === "attack"
-                ? targets.length
-                  ? active.attack !== "melee"
-                    ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                    : "Choose a red target"
-                  : "No targets in range"
-                : `Select the ${active.name} or choose an action`);
+    (preview?.type === "power" || preview?.type === "approach-power"
+      ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
+      : preview?.type === "potion"
+        ? potionHint
+        : preview?.type === "defend"
+          ? defenseHint
+          : preview
+            ? `Confirm action · ${preview.cost} AP`
+            : busy
+              ? `${active.name} is acting…`
+              : mode === "move"
+                ? path.length
+                  ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                  : "Choose a blue hex to move"
+                : mode === "attack"
+                  ? targets.length
+                    ? active.attack !== "melee"
+                      ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                      : "Choose a red target"
+                    : "No targets in range"
+                  : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
@@ -452,10 +454,10 @@ export function CombatUI({ close }: { close: () => void }) {
                     const highlight = () => setMenu({ ...menu, index });
                     return (
                       <Button
-                        key={choice.target?.id ?? "move"}
+                        key={`${choice.type}-${choice.target?.id}`}
                         size="sm"
                         variant={index === menu.index ? "default" : "secondary"}
-                        className="justify-between"
+                        className="h-auto min-h-7 shrink-0 justify-between whitespace-normal py-1 text-left"
                         data-testid={`hex-action-${choice.type}`}
                         onPointerEnter={highlight}
                         onFocus={highlight}
@@ -467,8 +469,8 @@ export function CombatUI({ close }: { close: () => void }) {
                             ? `Drink Potion +${game.potionHealing} HP`
                             : choice.type === "defend"
                               ? `Defend · +${game.config.defendBonus} AC`
-                              : `${choice.type === "attack" ? "Attack" : "Move to attack"} · ${choice.target?.name}`}
-                        <span>{choice.cost} AP</span>
+                              : `${choice.label} · ${choice.target?.name}`}
+                        <span className="shrink-0">{choice.cost} AP</span>
                       </Button>
                     );
                   })}

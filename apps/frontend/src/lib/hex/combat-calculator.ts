@@ -11,6 +11,7 @@ export function calculateAttack(
   target: Character,
   config: Rules,
   random: Random,
+  power = false,
 ) {
   const roll = die(random, 20);
   const penalty = attackPenalty(attacker, config);
@@ -26,9 +27,11 @@ export function calculateAttack(
           : 1;
   if (roll === 20) degree = Math.min(3, degree + 1);
   if (roll === 1) degree = Math.max(0, degree - 1);
-  const damageRoll = degree >= 2 ? die(random, attacker.weaponDie) : 0;
+  const dice =
+    degree >= 2 ? Array.from({ length: power ? 2 : 1 }, () => die(random, attacker.weaponDie)) : [];
+  const damageRoll = dice.reduce((sum, value) => sum + value, 0);
   const damage = damageRoll
     ? Math.max(1, damageRoll + attacker.damageBonus) * (degree === 3 ? 2 : 1)
     : 0;
-  return { roll, penalty, total, degree: degrees[degree], damageRoll, damage };
+  return { roll, penalty, total, degree: degrees[degree], damageRoll, dice, damage };
 }

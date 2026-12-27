@@ -278,7 +278,7 @@ This section is the authoritative design specification for Hex Tactics. Apply it
 the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
-**Current implementation.** Hex Tactics supports Move, Basic Attack, Defend, Drink Potion, and End Turn.
+**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Defend, Drink Potion, and End Turn.
 The Ranger's Pistol Shot, Mage's Magic Bolt, and Cleric's Holy Light are ranged
 basic attacks costing 1 AP. They use DEX, INT, and WIS respectively. Holy Light
 uses the six-hex bolt range and alternates Suzie's embedded `SpellCast` and
@@ -467,7 +467,12 @@ The table gives the default costs in AP.
   Stamina uses Constitution. Adapt the [Healing Potion](https://2e.aonprd.com/Equipment.aspx?ID=2943)
   with fixed healing of 5 + CON modifier (minimum 1), capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
-- Power attack and spell actions are reserved for future implementation.
+- Power Attack costs 2 AP and requires melee range when the strike resolves. Adapt
+  [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775) with one attack roll at
+  the current penalty and one extra weapon die on a hit, without level scaling.
+  Add the damage modifier once and double the whole result on a critical hit.
+  Hit or miss, count two attacks for subsequent penalties.
+- Spell actions are reserved for future implementation.
 
 ### Movement
 
@@ -478,7 +483,10 @@ The table gives the default costs in AP.
   [moves](https://2e.aonprd.com/Actions.aspx?ID=2305) and one
   [attack](https://2e.aonprd.com/Actions.aspx?ID=2306) only when the entire sequence is affordable.
   Choose a reachable landing hex for precise positioning or an enemy for the shortest
-  approach into weapon range. An enemy already in range offers a direct attack.
+  approach into ability range. An enemy already in range offers a direct attack.
+  All targeted abilities, including Power Attack, use this shared planner.
+  Reserve the full movement and ability cost before offering the sequence.
+  Move to Power Attack costs 3 AP for one move and one strike. Self actions stay stationary.
 - Validate the complete path before committing movement.
 - Preview reachable tiles and movement paths.
 - Rotate characters toward their movement direction.

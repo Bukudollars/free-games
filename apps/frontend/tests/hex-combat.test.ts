@@ -355,3 +355,56 @@ it("caps potion healing at missing HP", () => {
   game.execute({ type: "potion" });
   expect(game.active.hp).toBe(game.active.maxHP);
 });
+
+it.each([0, 0.5, 0.99])(
+  "resolves Power Attack with one attack roll and two penalty steps (%s)",
+  (value) => {
+    const seed = seededRandom(4480);
+    const rng = vi.fn(seed);
+    const game = new CombatManager(rng);
+    const [hero, imp] = game.units;
+    expect(game.execute({ type: "power", tile: imp.tile })).toBeNull();
+    imp.hp = 100;
+    imp.tile.occupant = null;
+    imp.tile = game.grid.neighbors(hero.tile)[0];
+    imp.tile.occupant = imp.id;
+    rng.mockClear().mockReturnValue(value);
+    const hit = value !== 0;
+    const damage = hit
+      ? (2 * (value === 0.5 ? 5 : 8) + hero.damageBonus) * (value === 0.99 ? 2 : 1)
+      : 0;
+    expect(game.execute({ type: "power", tile: imp.tile })).toMatchObject({
+      type: "attack",
+      damage,
+    });
+    expect(rng).toHaveBeenCalledTimes(hit ? 3 : 1);
+    expect(hero).toMatchObject({ ap: 1, attacks: 2 });
+    expect(game.execute({ type: "power", tile: imp.tile })).toBeNull();
+    game.execute({ type: "attack", tile: imp.tile });
+    expect(game.log.join(" ")).toContain("− 10 =");
+  },
+);
+
+it("plans Power Attack from an enemy or a chosen landing and reserves the full cost", () => {
+  const game = new CombatManager(seededRandom(10));
+  while (!game.active.player) game.execute(enemyAction(game));
+  const knight = game.active;
+  const brute = game.units[2];
+  const landing = game.grid.tiles[27];
+  for (const tile of [brute.tile, landing]) {
+    const option = game.tileActions(tile).find((a) => a.type === "approach-power");
+    expect(option?.cost).toBe(3);
+    expect(option?.commands.map((c) => c.type)).toEqual(["move", "power"]);
+    expect(option?.target).toBe(brute);
+    if (tile === landing) expect(option?.path.at(-1)).toBe(tile);
+    knight.ap = 2;
+    expect(game.tileActions(tile).some((a) => a.type === "approach-power")).toBe(false);
+    expect(game.tileActions(tile).some((a) => a.type === "approach")).toBe(true);
+    knight.ap = 3;
+  }
+  const plan = game.tileActions(brute.tile).find((a) => a.type === "approach-power");
+  if (!plan) throw Error("Missing approach");
+  for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
+  expect(knight).toMatchObject({ ap: 0, attacks: 2 });
+  expect(distance(knight.tile, brute.tile)).toBe(1);
+});
