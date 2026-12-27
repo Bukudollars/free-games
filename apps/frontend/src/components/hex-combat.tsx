@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   ShieldHalf,
   Swords,
+  UsersRound,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import { directions, type HexTile } from "@/lib/hex/hex-grid";
 import type { HexScene } from "@/lib/hex/scene";
 import { type HealingId, isHealing } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
+import { CharacterSheet, Equipment } from "./hex-character-sheet";
 import { Button } from "./ui/button";
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
@@ -55,6 +57,7 @@ function snapshot(game: CombatManager) {
     }
   return {
     active: { ...game.active },
+    party: game.units.filter((u) => u.player).map((u) => ({ ...u })),
     order: game.turns.order.map((unit) => ({ ...unit })),
     round: game.turns.round,
     result: game.result,
@@ -96,6 +99,8 @@ export function CombatUI({ close }: { close: () => void }) {
   }, [menuKey]);
   const [moving, setMoving] = useState<number>();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [partyOpen, setPartyOpen] = useState(false);
+  const [inspectedId, inspect] = useState<number>();
   const sidebarLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -103,6 +108,7 @@ export function CombatUI({ close }: { close: () => void }) {
   const [impacts, setImpacts] = useState<Impact[]>([]);
   const game = current.current;
   const { active, order, round, log, result, moves, targets } = view;
+  const inspected = view.party.find((u) => u.id === (inspectedId ?? active.id)) ?? view.party[0];
   const portraits = scene.current?.portraits;
   const activeIndex = order.findIndex((unit) => unit.id === active.id);
   const upcoming = result ? [] : [...order.slice(activeIndex + 1), ...order.slice(0, activeIndex)];
@@ -356,7 +362,7 @@ export function CombatUI({ close }: { close: () => void }) {
       className="hex-dialog m-auto w-[min(96vw,1380px)] max-w-none rounded-2xl border bg-card text-foreground backdrop:bg-black/85"
     >
       <header className="flex flex-wrap items-center gap-1 border-b px-2 py-1 sm:gap-2 sm:px-3">
-        <div className="hidden flex-1 items-center gap-2 lg:flex">
+        <div className="hidden flex-1 items-center gap-2 min-[1150px]:flex">
           <Hexagon className="text-primary" />
           <h2 className="mr-auto text-lg font-bold">Hex Tactics</h2>
         </div>
@@ -369,22 +375,39 @@ export function CombatUI({ close }: { close: () => void }) {
             <div className="font-bold sm:text-lg">{active.name}</div>
           </div>
         </div>
-        {upcoming.length > 0 && (
-          <div className="flex items-center gap-1 max-[540px]:order-last max-[540px]:w-full max-[540px]:justify-center sm:gap-2">
-            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground min-[541px]:max-sm:sr-only">
-              Up next
-            </span>
-            <ol aria-label="Upcoming turns" className="flex gap-1 sm:gap-2">
-              {upcoming.map((unit) => (
-                <li key={unit.id} title={unit.name} className="flex items-center gap-1 text-xs">
-                  {portrait(unit, "size-7 lg:size-9")}
-                  <span className="max-xl:sr-only">{unit.name}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
+        <div className="flex items-center gap-2 max-[700px]:order-last max-[700px]:w-full max-[700px]:justify-between sm:gap-3">
+          {upcoming.length > 0 && (
+            <div className="flex items-center gap-1 sm:gap-2">
+              <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground max-[370px]:sr-only min-[701px]:max-[800px]:sr-only">
+                Up next
+              </span>
+              <ol aria-label="Upcoming turns" className="flex gap-1 sm:gap-2">
+                {upcoming.map((unit) => (
+                  <li key={unit.id} title={unit.name} className="flex items-center gap-1 text-xs">
+                    {portrait(unit, "size-7 lg:size-9")}
+                    <span className="max-xl:sr-only">{unit.name}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <Button
+            data-testid="hex-party"
+            aria-haspopup="dialog"
+            aria-label="Party details"
+            variant="secondary"
+            size="sm"
+            className="px-2"
+            onClick={() => {
+              inspect(inspected.id);
+              setPartyOpen(true);
+            }}
+          >
+            <UsersRound />
+            Party
+          </Button>
+        </div>
         <div className="ml-auto flex items-center justify-end gap-1 max-[360px]:gap-0 sm:flex-1 sm:gap-2">
           <span className="text-right whitespace-nowrap text-xs text-muted-foreground sm:text-sm">
             <span className="block">Wave {game.wave}/2</span>Round {round}
@@ -417,6 +440,17 @@ export function CombatUI({ close }: { close: () => void }) {
           </Button>
         </div>
       </header>
+      {partyOpen && (
+        <CharacterSheet
+          party={view.party}
+          selected={inspected}
+          actingId={result ? undefined : active.id}
+          portrait={portrait}
+          config={game.config}
+          select={inspect}
+          close={() => setPartyOpen(false)}
+        />
+      )}
       <div className="hex-layout">
         <section className="hex-play">
           <div className="hex-field bg-background">
@@ -789,7 +823,7 @@ export function CombatUI({ close }: { close: () => void }) {
           </div>
           <div className="hex-actions flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3">
             <span
-              className="w-full text-center text-xs text-muted-foreground xl:mr-auto xl:w-auto"
+              className="w-full text-center text-xs text-muted-foreground xl:mr-auto xl:grid xl:min-h-[2lh] xl:w-56 xl:place-items-center"
               aria-live="polite"
             >
               {status === "error" ? "Scene unavailable" : status === "ready" ? hint : "Loading…"}
@@ -1035,23 +1069,7 @@ export function CombatUI({ close }: { close: () => void }) {
               <summary className="cursor-pointer">
                 Equipment · {active.equipment.weapon.name}
               </summary>
-              <div className="mt-1 space-y-1">
-                <p>
-                  {active.equipment.weapon.name} · 1d{active.equipment.weapon.die} +{" "}
-                  {active.damageBonus} {active.equipment.weapon.damageType}
-                </p>
-                <p>
-                  {active.equipment.armor.name} · AC {active.equipment.armor.ac} + DEX (max +
-                  {active.equipment.armor.dexCap})
-                </p>
-                <p>
-                  {active.equipment.shield.name} · +{active.equipment.shield.ac} AC
-                </p>
-                <p>{active.equipment.focus} · Divine focus</p>
-                <p>
-                  {game.config.healingPotion.name} × {active.potionCharges} · {potionDice} HP
-                </p>
-              </div>
+              <Equipment unit={active} config={game.config} />
             </details>
           )}
           <div className="border-t pt-2">

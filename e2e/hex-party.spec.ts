@@ -1,0 +1,123 @@
+import { expect, type Page, test } from "@playwright/test";
+import { boardLayout } from "../apps/frontend/src/lib/hex/board";
+import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
+
+async function launch(page: Page, seed: number) {
+  await page.goto(`/?testMode=true&seed=${seed}`);
+  const id = (key: string) => page.getByTestId(`hex-${key}`);
+  await id("launch").click();
+  await expect(id("unit-4")).toBeVisible();
+  const sheet = id("character-sheet");
+  const member = (name: string) => sheet.getByRole("button", { name, exact: true });
+  return { id, sheet, member, party: id("party"), close: member("Close party details") };
+}
+
+test("Party inspection preserves a pending aimed shot, turn and collapsed sidebar", async ({
+  page,
+}) => {
+  const { id, sheet, member, party, close } = await launch(page, 2);
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  await id("unit-2").click();
+  await id("action-aimed").focus();
+  const odds = await id("odds").innerText();
+  const before = await id("log").textContent();
+  await party.press("Enter");
+  await expect(member("Ranger")).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet).toContainText("Aimed Shot");
+  await member("Fighter").press("Space");
+  await expect(sheet).toContainText("Power Attack");
+  await member("Cleric").click();
+  await expect(sheet).toContainText("Scale Mail");
+  await expect(sheet).toContainText("Cure Wounds");
+  await expect(sheet).toContainText("Channel Divinity 1/1");
+  await member("Mage").click();
+  await expect(sheet).toContainText("Magic Missile");
+  await expect(sheet).toContainText("18/18");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(party).toBeFocused();
+  await expect(id("turn")).toContainText("Ranger");
+  await expect(id("unit-4")).toHaveAccessibleName(/3 of 3 AP/);
+  await expect(id("log")).toBeHidden();
+  expect(await id("log").textContent()).toBe(before);
+  await expect(id("odds")).toHaveText(odds, { useInnerText: true });
+  await id("action-aimed").click();
+  await expect(id("unit-4")).toHaveAccessibleName(/1 of 3 AP/);
+  await party.click();
+  await expect(member("Mage")).toHaveAttribute("aria-pressed", "true");
+  await member("Ranger").click();
+  await expect(sheet).toContainText("1/3");
+  await expect(sheet).toContainText("Attacks this turn 1");
+  await close.click();
+  await expect(page.getByRole("button", { name: "Show sidebar" })).toBeVisible();
+  await page.getByRole("button", { name: "End Turn" }).click();
+  await expect(id("turn")).not.toContainText("Ranger");
+});
+
+test("Party details refresh after healing and fit small embedded and fullscreen layouts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const { id, sheet, member, party, close } = await launch(page, 27);
+  await id("healing-word").click();
+  await party.click();
+  await expect(sheet).toContainText("2/10");
+  await expect(sheet).toContainText("16/16");
+  await page.keyboard.press("PageDown");
+  await expect
+    .poll(() => sheet.getByRole("region").evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await close.click();
+  await expect(id("healing-word")).toHaveAttribute("aria-pressed", "true");
+  await id("unit-5").click();
+  await id("action-heal").click();
+  await expect(id("unit-5")).toHaveAccessibleName(/6 HP, 2 of 3 AP/);
+  const fullscreen = page.getByTestId("game-fullscreen");
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [768, 1024],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await fullscreen.click();
+    await expect(id("dialog")).toHaveAttribute("data-fullscreen", "true");
+    await party.click();
+    await expect(sheet).toContainText("6/10");
+    await expect(sheet).toContainText("13/16");
+    await expect(sheet).toContainText("2/3");
+
+    await expect(close).toBeInViewport();
+    await expect(member("Cleric")).toBeInViewport();
+    await expect
+      .poll(() => sheet.getByRole("region").evaluate((el) => el.scrollWidth === el.clientWidth))
+      .toBe(true);
+    await member("Mage").click();
+    await expect(sheet).toContainText("Fire Bolt");
+    await member("Cleric").click();
+    await page.keyboard.press("Escape");
+    await expect(party).toBeFocused();
+    await expect(id("dialog")).toHaveAttribute("data-fullscreen", "true");
+    await fullscreen.click();
+    await expect(id("dialog")).toHaveAttribute("data-fullscreen", "false");
+  }
+  await expect(id("stats")).toBeVisible();
+  await expect(id("turn")).toContainText("Cleric");
+});
+
+test("Opening the party sheet keeps the selected movement route", async ({ page }) => {
+  const { id, party, member, close } = await launch(page, 4480);
+  const grid = new HexGrid();
+  const tile = grid.cell(7, 6);
+  const bounds = await id("board").boundingBox();
+  if (!tile || !bounds) throw Error("Missing movement tile");
+  const pos = boardLayout(grid).project(tile);
+  await id("board").click({ position: { x: pos.left * bounds.width, y: pos.top * bounds.height } });
+  await expect(id("action-move")).toBeVisible();
+  await party.click();
+  await member("Mage").click();
+  await close.click();
+  await expect(id("unit-0")).toHaveAccessibleName(/3 of 3 AP/);
+  await id("action-move").click();
+  await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
+  await expect(id("log")).toContainText("Fighter moved 6 hexes");
+});

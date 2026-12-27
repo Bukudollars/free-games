@@ -114,11 +114,23 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
     "Ranger+8 max HPDEX 18 → 20",
     "Cleric+7 max HPWIS 16 → 18",
   ]);
+  const party = page.getByTestId("hex-party");
+  const sheet = page.getByTestId("hex-character-sheet");
+  await party.click();
+  await sheet.getByRole("button", { name: "Fighter" }).click();
+  await expect(sheet).toContainText("Defeated");
+  await expect(sheet).toContainText("0/22");
+  await expect(sheet).toContainText("Level 2");
+  await page.keyboard.press("Escape");
   const advance = dialog.getByRole("button", { name: "Next round" });
   await advance.click();
   await expect(dialog).toContainText("Wave 2/2");
   await expect(reward).toHaveCount(0);
   await expect(fighter).toHaveAccessibleName(/Fighter, 22 HP/);
+  await party.click();
+  await expect(sheet).toContainText("22/22");
+  await expect(sheet).not.toContainText("Defeated");
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("hex-log")).toContainText("Mage reached level 2");
   await expect(page.getByTestId("hex-unit-1")).toHaveAccessibleName(/Imp, 17 HP/);
   await expect(page.getByTestId("hex-unit-2")).toHaveAccessibleName(/Brute, 30 HP/);
