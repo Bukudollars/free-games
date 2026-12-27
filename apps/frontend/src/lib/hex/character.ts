@@ -63,7 +63,7 @@ export const party = [
     cell: [2, 7],
     baseHP: 20,
     armor: 0,
-    magic: true,
+    attack: "bolt" as const,
     attributes: {
       strength: 8,
       dexterity: 12,
@@ -73,11 +73,36 @@ export const party = [
       charisma: 12,
     },
   },
+  {
+    name: "Ranger",
+    player: true,
+    cell: [3, 3],
+    baseHP: 24,
+    armor: 1,
+    attack: "shot" as const,
+    attributes: {
+      strength: 12,
+      dexterity: 18,
+      constitution: 14,
+      intelligence: 10,
+      wisdom: 14,
+      charisma: 10,
+    },
+  },
 ];
 export function character(id: number, tile: HexTile, roll: number, config: Rules) {
-  const { name, player, baseHP, armor, attributes, magic = false } = party[id];
-  const power = modifier(magic ? attributes.intelligence : attributes.strength),
-    dexterity = modifier(attributes.dexterity);
+  const { name, player, baseHP, armor, attributes, attack = "melee" as const } = party[id];
+  const dexterity = modifier(attributes.dexterity);
+  const profile = {
+    melee: { power: modifier(attributes.strength), range: config.range, label: "Attack" },
+    bolt: {
+      power: modifier(attributes.intelligence),
+      range: config.boltRange,
+      label: "Magic Bolt",
+    },
+    shot: { power: dexterity, range: config.shotRange, label: "Pistol Shot" },
+  }[attack];
+  const { power, range, label } = profile;
   const maxHP = baseHP + modifier(attributes.constitution);
   return {
     id,
@@ -90,8 +115,9 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     ac: config.baseAC + dexterity + armor,
     speed: config.speed,
     initiative: roll + dexterity,
-    magic,
-    range: magic ? config.boltRange : config.range,
+    attack,
+    attackName: label,
+    range,
     attackBonus: power + config.proficiency,
     weaponDie: config.weaponDie,
     damageBonus: power,

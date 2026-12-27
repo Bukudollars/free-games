@@ -2,6 +2,7 @@ import type { PlayAnimation } from "../animations";
 
 export const animationMap = {
   Idle: "Idle_Loop",
+  Shoot: "Pistol_Shoot",
   Cast: "Spell_Simple_Shoot",
   Walk: "Walk_Loop",
   Attack1: "Sword_Regular_A",
@@ -17,8 +18,8 @@ export class AnimationController {
   walk() {
     this.play?.(animationMap.Walk);
   }
-  cast(t: number) {
-    this.play?.(animationMap.Cast, t);
+  ranged(attack: "bolt" | "shot", t: number) {
+    this.play?.(attack === "shot" ? animationMap.Shoot : animationMap.Cast, t);
   }
   strike(alternate: boolean, t: number) {
     const key = alternate ? animationMap.Attack2 : animationMap.Attack1;

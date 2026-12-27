@@ -3,6 +3,8 @@ import {
   Footprints,
   Hexagon,
   LoaderCircle,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
   Swords,
   X,
@@ -36,7 +38,7 @@ function snapshot(game: CombatManager) {
     round: game.turns.round,
     result: game.result,
     log: game.log
-      .slice(-60)
+      .slice()
       .reverse()
       .map((text, index) => ({ text, id: game.log.length - index })),
     moves: game.reachable(),
@@ -53,12 +55,34 @@ export function CombatUI({ close }: { close: () => void }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [mode, select] = useState<Mode>(null);
   const [hover, setHover] = useState<HexTile>();
+  const [moving, setMoving] = useState<number>();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const sidebarLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const impactId = useRef(0);
   const [impacts, setImpacts] = useState<Impact[]>([]);
   const game = current.current;
   const { active, order, round, log, result, moves, targets } = view;
+  const portraits = scene.current?.portraits;
+  const activeIndex = order.findIndex((unit) => unit.id === active.id);
+  const upcoming = result ? [] : [...order.slice(activeIndex + 1), ...order.slice(0, activeIndex)];
+  function portrait(unit: typeof active, size: string) {
+    const src = portraits?.[unit.id];
+    return (
+      <span
+        aria-hidden="true"
+        className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border-2 bg-muted font-bold`}
+        style={{ borderColor: unit.player ? game.config.colors.player : game.config.colors.enemy }}
+      >
+        {src ? (
+          <img className="size-full object-cover brightness-125" src={src} alt="" />
+        ) : (
+          unit.name[0]
+        )}
+      </span>
+    );
+  }
   const layout = boardLayout(game.grid);
   const canAct = status === "ready" && !busy && !result && active.player;
   const path =
@@ -82,6 +106,7 @@ export function CombatUI({ close }: { close: () => void }) {
         while (!match.result && (next || !match.active.player)) {
           const action = match.execute(next ?? enemyAction(match));
           if (!action) break;
+          if (action.type === "move") setMoving(action.actor);
           await renderer.play(action, (attack) => {
             const impact = { ...attack, id: ++impactId.current };
             setImpacts((previous) => [
@@ -90,6 +115,7 @@ export function CombatUI({ close }: { close: () => void }) {
             ]);
           });
           if (scene.current !== renderer) return;
+          setMoving(undefined);
           setView(snapshot(match));
           next = undefined;
         }
@@ -178,16 +204,23 @@ export function CombatUI({ close }: { close: () => void }) {
           : "Choose a blue hex to move"
         : mode === "attack"
           ? targets.length
-            ? active.magic
-              ? `Magic Bolt · Range ${active.range} · Choose a red target`
+            ? active.attack !== "melee"
+              ? `${active.attackName} · Range ${active.range} · Choose a red target`
               : "Choose a red target"
             : "No targets in range"
           : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
+      onKeyDown={(event) => {
+        // Consume keyboard Escape before the dialog's native close request.
+        if (event.key === "Escape" && dialogProps["data-fullscreen"]) {
+          dialogProps.onCancel(event);
+        }
+      }}
       onCancel={(event) => {
-        if (mode || busy) {
+        if (dialogProps["data-fullscreen"]) dialogProps.onCancel(event);
+        else if (mode || busy) {
           event.preventDefault();
           cancel();
         } else dialogProps.onCancel(event);
@@ -196,23 +229,67 @@ export function CombatUI({ close }: { close: () => void }) {
       data-testid="hex-dialog"
       className="hex-dialog m-auto w-[min(96vw,1380px)] max-w-none rounded-2xl border bg-card text-foreground backdrop:bg-black/85"
     >
-      <header className="flex items-center gap-2 border-b px-3 py-2">
-        <Hexagon className="text-primary" />
-        <h2 className="mr-auto text-lg font-bold">Hex Tactics</h2>
-        <span className="text-xs text-muted-foreground sm:text-sm">Round {round}</span>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Restart combat"
-          disabled={busy || status !== "ready"}
-          onClick={restart}
-        >
-          <RotateCcw />
-        </Button>
-        {fullscreenButton}
-        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={close}>
-          <X />
-        </Button>
+      <header className="flex flex-wrap items-center gap-1 border-b px-2 py-1 sm:gap-2 sm:px-3">
+        <div className="hidden flex-1 items-center gap-2 md:flex">
+          <Hexagon className="text-primary" />
+          <h2 className="mr-auto text-lg font-bold">Hex Tactics</h2>
+        </div>
+        <div data-testid="hex-turn" aria-live="polite" className="flex items-center gap-2">
+          {portrait(active, "size-10 sm:size-14")}
+          <div className="leading-tight">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {result ?? (active.player ? "Your turn" : "Enemy turn")}
+            </div>
+            <div className="font-bold sm:text-lg">{active.name}</div>
+          </div>
+        </div>
+        {upcoming.length > 0 && (
+          <div className="flex items-center gap-1 max-[480px]:order-last max-[480px]:w-full max-[480px]:justify-center sm:gap-2">
+            <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground min-[481px]:max-sm:sr-only">
+              Up next
+            </span>
+            <ol aria-label="Upcoming turns" className="flex gap-1 sm:gap-2">
+              {upcoming.map((unit) => (
+                <li key={unit.id} title={unit.name} className="flex items-center gap-1 text-xs">
+                  {portrait(unit, "size-7 sm:size-9")}
+                  <span className="max-[360px]:sr-only min-[421px]:max-xl:sr-only">
+                    {unit.name}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div className="ml-auto flex items-center justify-end gap-1 sm:flex-1 sm:gap-2">
+          <span className="text-right text-xs text-muted-foreground sm:text-sm">Round {round}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="px-1.5 xl:px-3"
+            aria-label={sidebarLabel}
+            title={sidebarLabel}
+            aria-expanded={sidebarOpen}
+            aria-controls="hex-sidebar"
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            {sidebarOpen ? <PanelRightClose /> : <PanelRightOpen />}
+            <span className="hidden xl:inline">{sidebarLabel}</span>
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Restart combat"
+            disabled={busy || status !== "ready"}
+            onClick={restart}
+          >
+            <RotateCcw />
+          </Button>
+          {fullscreenButton}
+          <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={close}>
+            <X />
+          </Button>
+        </div>
       </header>
       <div className="hex-layout">
         <section className="hex-play">
@@ -263,15 +340,16 @@ export function CombatUI({ close }: { close: () => void }) {
                 }}
               />
               {status === "ready" &&
-                !busy &&
                 order.map((u) => {
+                  if (moving === u.id) return null;
                   const pos = layout.project(u.tile);
                   return (
                     <button
                       type="button"
                       key={u.id}
                       data-testid={`hex-unit-${u.id}`}
-                      aria-label={`${u.name}, ${u.hp} HP`}
+                      disabled={busy || !!result}
+                      aria-label={`${u.name}, ${u.hp} HP, ${u.ap} of ${game.config.actions} AP`}
                       onPointerEnter={() => setHover(u.tile)}
                       onPointerLeave={() => setHover(undefined)}
                       onClick={() => confirm(u.tile)}
@@ -279,7 +357,7 @@ export function CombatUI({ close }: { close: () => void }) {
                         e.preventDefault();
                         cancel();
                       }}
-                      className="absolute -translate-x-1/2 rounded bg-background/95 px-1 text-[clamp(9px,1.45cqw,13px)] font-bold shadow"
+                      className="absolute min-w-6 -translate-x-1/2 rounded bg-background/95 px-1 text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
                       style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
                     >
                       <span className="hex-name">{u.name} </span>
@@ -293,6 +371,15 @@ export function CombatUI({ close }: { close: () => void }) {
                           width: `${(100 * u.hp) / u.maxHP}%`,
                         }}
                       />
+                      <span aria-hidden="true" className="flex gap-0.5 py-0.5">
+                        {Array.from({ length: game.config.actions }, (_, i) => (
+                          <span
+                            key={String(i + 1)}
+                            data-filled={i < u.ap}
+                            className="h-[3px] flex-1 rounded-full bg-muted-foreground/35 data-[filled=true]:bg-primary"
+                          />
+                        ))}
+                      </span>
                     </button>
                   );
                 })}
@@ -347,7 +434,7 @@ export function CombatUI({ close }: { close: () => void }) {
               )}
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3">
+          <div className="hex-actions flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3">
             <span
               className="w-full text-center text-xs text-muted-foreground lg:mr-auto lg:w-auto"
               aria-live="polite"
@@ -372,7 +459,7 @@ export function CombatUI({ close }: { close: () => void }) {
               onClick={() => select("attack")}
             >
               <Swords />
-              {active.magic ? "Magic Bolt" : "Attack"}
+              {active.attackName}
             </Button>
             <Button
               size="sm"
@@ -385,7 +472,12 @@ export function CombatUI({ close }: { close: () => void }) {
             </Button>
           </div>
         </section>
-        <aside className="hex-hud flex min-h-0 flex-col gap-3 p-3">
+        <aside
+          id="hex-sidebar"
+          aria-label="Battle details"
+          hidden={!sidebarOpen}
+          className="hex-hud flex min-h-0 flex-col gap-3 p-3"
+        >
           <div>
             <div className="flex items-center justify-between">
               <h3 className="font-bold">{active.name}</h3>
@@ -422,8 +514,8 @@ export function CombatUI({ close }: { close: () => void }) {
             </div>
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
-            {active.magic ? "Magic Bolt" : "Weapon"} 1d{active.weaponDie} + {active.damageBonus} ·
-            Penalty −{penalty}
+            {active.attack === "melee" ? "Weapon" : active.attackName} 1d{active.weaponDie} +{" "}
+            {active.damageBonus} · Penalty −{penalty}
           </div>
           <div className="border-t pt-2">
             <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -442,14 +534,15 @@ export function CombatUI({ close }: { close: () => void }) {
               ))}
             </ol>
           </div>
-          <section className="flex min-h-0 flex-1 flex-col border-t pt-2">
-            <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+          <section className="flex min-h-0 flex-1 flex-col border-t">
+            <h4 className="py-1.5 text-xs font-bold uppercase tracking-widest text-muted-foreground">
               Combat log
             </h4>
             <ol
+              aria-label="Combat log entries"
               key={log[0]?.id}
               data-testid="hex-log"
-              className="overflow-y-auto text-xs leading-relaxed text-muted-foreground"
+              className="overflow-y-auto overscroll-contain text-xs leading-relaxed text-muted-foreground"
             >
               {log.map((line) => (
                 <li key={line.id} className="border-b py-1.5 first:text-foreground">

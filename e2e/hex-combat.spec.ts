@@ -5,7 +5,7 @@ import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
 test("Hex Tactics previews, cancels, moves, fights through victory and restarts", async ({
   page,
 }) => {
-  await page.goto("/?testMode=true&seed=1340");
+  await page.goto("/?testMode=true&seed=1816");
   await page.getByTestId("hex-launch").click();
   const board = page.getByTestId("hex-board");
   const dialog = page.getByTestId("hex-dialog");
@@ -21,6 +21,18 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
     const { left, top } = layout.project(tile);
     return { x: left * bounds.width, y: top * bounds.height };
   }
+  const turn = page.getByTestId("hex-turn");
+  await expect(turn).toContainText("Knight");
+  const queue = dialog
+    .getByRole("list", { name: "Upcoming turns" })
+    .getByRole("listitem")
+    .locator("span:not([aria-hidden])");
+  await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Brute"]);
+  const knight = page.getByTestId("hex-unit-0");
+  const mage = page.getByTestId("hex-unit-3");
+  const filled = '[data-filled="true"]';
+  await expect(knight.locator(filled)).toHaveCount(3);
+  await expect(mage.locator(filled)).toHaveCount(0);
   const first = position(7, 6);
   await board.hover({ position: first });
   await expect(dialog).toContainText("Move 6 / 6 hexes");
@@ -33,6 +45,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await move.click();
   await board.click({ position: first });
   await expect(dialog).toContainText("2 AP");
+  await expect(knight.locator(filled)).toHaveCount(2);
   await board.click({ position: position(8, 7) });
   await expect(dialog).toContainText("Choose a red target");
   // Hold the transient labels while checking the instant enemy turn.
@@ -40,21 +53,163 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   const end = dialog.getByRole("button", { name: "End Turn" });
   await page.getByTestId("hex-unit-1").click();
   const impacts = page.getByTestId("hex-impact");
-  await expect(impacts).toHaveText(["HIT −9", "MISS"]);
+  await expect(impacts).toHaveText(["HIT −5", "MISS"]);
   await expect(dialog.getByRole("heading", { name: "Mage" })).toBeVisible();
+  await expect(knight.locator(filled)).toHaveCount(0);
+  await expect(turn).toContainText("Mage");
+  await expect(queue).toHaveText(["Ranger", "Brute", "Knight", "Imp"]);
+  await expect(mage.locator(filled)).toHaveCount(3);
   await expect(dialog.getByRole("button", { name: "Magic Bolt" })).toBeEnabled();
   await page.getByTestId("hex-unit-1").click();
-  await expect(impacts.last()).toHaveText("CRIT! −16");
+  await expect(mage.locator(filled)).toHaveCount(2);
+  await expect(queue).toHaveText(["Ranger", "Brute", "Knight"]);
+  await expect(impacts.last()).toHaveText("CRIT! −14");
   await expect(page.getByTestId("hex-log")).toContainText("Mage · Magic Bolt → Imp");
   await end.click();
+  await expect(turn).toContainText("Ranger");
+  await expect(dialog.getByRole("button", { name: "Pistol Shot" })).toBeEnabled();
+  await page.getByTestId("hex-unit-2").click();
+  await expect(page.getByTestId("hex-unit-4")).toHaveAccessibleName(/2 of 3 AP/);
+  await expect(page.getByTestId("hex-log")).toContainText("Ranger · Pistol Shot → Brute");
   await page.getByTestId("hex-unit-2").click();
   await expect(page.getByTestId("hex-log")).toContainText("Victory");
+  await expect(queue).toHaveCount(0);
   await dialog.getByRole("button", { name: "Play again" }).click();
   await expect(impacts).toHaveCount(0);
+  await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Brute"]);
+  await expect(turn).toContainText("Knight");
   await expect(dialog).toContainText("Round 1");
   await expect(dialog).toContainText("3 AP");
   await expect(page.getByTestId("hex-unit-1")).toBeVisible();
   await end.click();
   await end.click();
+  await end.click();
   await expect(dialog).toContainText("Round 2");
+});
+
+test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/?testMode=true&seed=1816");
+  await page.getByTestId("hex-launch").click();
+  const dialog = page.getByTestId("hex-dialog");
+  const board = page.getByTestId("hex-board");
+  const toggle = page.getByTestId("game-fullscreen");
+  const log = page.getByTestId("hex-log");
+  const sidebar = dialog.locator("#hex-sidebar");
+  const disclosure = dialog.getByRole("button", { name: /sidebar/i });
+  const field = dialog.locator(".hex-field");
+  const native = () => page.evaluate(() => !!document.fullscreenElement);
+  const grid = new HexGrid();
+  async function point(column: number, row: number) {
+    const tile = grid.cell(column, row);
+    const rect = await board.boundingBox();
+    if (!tile || !rect) throw Error("Missing board or tile");
+    const { left, top } = boardLayout(grid).project(tile);
+    return { x: left * rect.width, y: top * rect.height };
+  }
+  async function fits() {
+    await expect
+      .poll(() =>
+        dialog.evaluate(
+          (d) =>
+            d.scrollWidth === d.clientWidth &&
+            d.scrollHeight === d.clientHeight &&
+            (d.dataset.fullscreen !== "true" ||
+              (d.clientWidth === innerWidth && d.clientHeight === innerHeight)),
+        ),
+      )
+      .toBe(true);
+    await expect(disclosure).toBeInViewport();
+    await expect(dialog.getByRole("button", { name: "End Turn" })).toBeInViewport();
+  }
+  await expect(page.getByTestId("hex-unit-0")).toBeVisible();
+  await fits();
+  const oldSize = await log.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await toggle.click();
+  await expect.poll(native).toBe(true);
+  await fits();
+  await expect
+    .poll(() => log.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)))
+    .toBeGreaterThan(oldSize);
+  await board.hover({ position: await point(7, 6) });
+  await expect(dialog).toContainText("Move 6 / 6");
+  await page.keyboard.press("Escape");
+  await expect.poll(native).toBe(false);
+  await expect(toggle).toHaveAccessibleName("Enter fullscreen");
+  await board.click({ position: await point(7, 6) });
+  await expect(dialog).toContainText("2 AP");
+  const initialWidth = await board.evaluate((el) => el.clientWidth);
+  await disclosure.focus();
+  await page.keyboard.press("Space");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await expect(disclosure).toHaveAccessibleName("Show sidebar");
+  await expect(sidebar).toBeHidden();
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBeGreaterThan(initialWidth);
+  await expect(log).toBeHidden();
+  await toggle.click();
+  await expect.poll(native).toBe(true);
+  await board.click({ position: await point(8, 7) });
+  await page.getByTestId("hex-unit-1").click();
+  await expect(page.getByTestId("hex-turn")).toContainText("Mage");
+  await page.getByTestId("hex-unit-1").click();
+  await expect(page.getByTestId("hex-unit-3")).toHaveAccessibleName(/2 of 3 AP/);
+  await toggle.click();
+  await expect.poll(native).toBe(false);
+  await expect(log).toBeHidden();
+  await disclosure.click();
+  await expect(disclosure).toHaveAccessibleName("Hide sidebar");
+  await expect(sidebar.getByRole("heading", { name: "Initiative" })).toBeVisible();
+  await expect(sidebar.getByText("2 AP")).toBeVisible();
+  await expect(log).toBeVisible();
+  await expect(log).toContainText("Knight initiative");
+  await expect(log).toContainText("Magic Bolt → Imp");
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await fits();
+    await toggle.click();
+    await expect.poll(native).toBe(true);
+    await fits();
+    const area = () => field.evaluate((el) => el.clientWidth * el.clientHeight);
+    const before = await area();
+    await disclosure.click();
+    await expect(sidebar).toBeHidden();
+    await expect.poll(area).toBeGreaterThan(before);
+    await fits();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAccessibleName("Enter fullscreen");
+    await expect(sidebar).toBeHidden();
+    await disclosure.click();
+    await expect(sidebar).toBeVisible();
+    await expect(log).toContainText("Magic Bolt → Imp");
+    await toggle.click();
+    await expect.poll(native).toBe(true);
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(toggle).toHaveAccessibleName("Enter fullscreen");
+    await expect(page.getByTestId("hex-unit-3")).toHaveAccessibleName(/2 of 3 AP/);
+  }
+});
+
+test("Escape leaves CSS fullscreen before cancelling a Hex Tactics action", async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(document, "fullscreenEnabled", { value: false }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?testMode=true&seed=1816");
+  await page.getByTestId("hex-launch").click();
+  const move = page.getByRole("button", { name: "Move", exact: true });
+  await expect(move).toHaveAttribute("aria-pressed", "true");
+  const toggle = page.getByTestId("game-fullscreen");
+  await toggle.click();
+  await expect(toggle).toHaveAccessibleName("Exit fullscreen");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAccessibleName("Enter fullscreen");
+  await expect(move).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(move).toHaveAttribute("aria-pressed", "false");
 });

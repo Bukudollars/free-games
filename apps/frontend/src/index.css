@@ -299,6 +299,22 @@ dialog.arcade[data-fullscreen="true"] > * {
   }
 }
 
+/* Cover the document while the browser changes its fullscreen viewport. */
+html:has(dialog.hex-dialog[open]),
+html:has(dialog.hex-dialog[open])::backdrop {
+  background-color: var(--color-black);
+}
+.hex-dialog[data-fullscreen="true"]::backdrop {
+  background-color: var(--background);
+}
+.hex-dialog[data-fullscreen="true"] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+}
+html:fullscreen .hex-dialog[data-fullscreen="true"] {
+  height: 100%;
+}
 .hex-dialog[open] {
   display: flex;
   flex-direction: column;
@@ -314,7 +330,28 @@ dialog.arcade[data-fullscreen="true"] > * {
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
 }
+.hex-layout:has(.hex-hud[hidden]) {
+  display: flex;
+  container: expanded-board / size;
+}
+/* On wide boards the bottom toolbar limits the height of the entire grid. */
+@container expanded-board (aspect-ratio > 3 / 2) and (height > 215px) {
+  .hex-layout .hex-play {
+    flex-direction: row;
+  }
+  .hex-play .hex-actions {
+    width: clamp(150px, 16cqw, 220px);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    border-top: 0;
+  }
+  .hex-actions > span {
+    margin-inline: 0;
+  }
+}
 .hex-play {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -336,11 +373,51 @@ dialog.arcade[data-fullscreen="true"] > * {
 }
 .hex-hud {
   border-left: 1px solid var(--border);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hex-hud section {
+  min-height: 5rem;
+}
+.hex-dialog[open] button[data-slot="button"] {
+  transition-property: color, background-color, border-color, box-shadow;
+}
+@media (min-width: 961px) and (min-height: 600px) {
+  .hex-dialog[data-fullscreen="true"] {
+    --hud-size: clamp(14px, min(1vw, 1.55vh), 20px);
+  }
+  .hex-dialog[data-fullscreen="true"] .hex-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 23vw, 480px);
+  }
+  .hex-dialog[data-fullscreen="true"] :is(.hex-hud .text-xs, .hex-actions > *, header .text-xs) {
+    font-size: var(--hud-size);
+    line-height: 1.5;
+  }
+  .hex-dialog[data-fullscreen="true"] .hex-hud {
+    padding: var(--hud-size);
+    gap: var(--hud-size);
+  }
+  .hex-dialog[data-fullscreen="true"] .hex-hud h3 {
+    font-size: calc(1.25 * var(--hud-size));
+  }
+  .hex-dialog[data-fullscreen="true"] :is(.hex-actions, .hex-hud, header) button {
+    min-height: calc(2.5 * var(--hud-size));
+  }
+  .hex-dialog[data-fullscreen="true"] header button[data-slot="button"] {
+    min-width: calc(2.5 * var(--hud-size));
+  }
+  .hex-dialog[data-fullscreen="true"] .hex-actions button[data-slot="button"] {
+    padding-inline: 1em;
+  }
+  .hex-dialog[data-fullscreen="true"] button svg {
+    width: var(--hud-size);
+    height: var(--hud-size);
+  }
 }
 @media (max-width: 960px) and (orientation: portrait) {
   .hex-layout {
     grid-template-columns: 100%;
-    grid-template-rows: min(57dvh, calc(76vw + 90px)) minmax(220px, 1fr);
+    grid-template-rows: min(57dvh, 76vw + 90px, 100% - 238px) minmax(0, 1fr);
   }
   .hex-hud {
     border-left: 0;
@@ -355,6 +432,20 @@ dialog.arcade[data-fullscreen="true"] > * {
     gap: 4px;
     padding: 3px 5px;
     font-size: 11px;
+  }
+}
+@media (max-width: 420px) and (max-height: 700px) and (orientation: portrait) {
+  .hex-hud {
+    padding: 6px;
+    gap: 3px;
+  }
+  .hex-hud .hex-order li {
+    font-size: 10px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .hex-layout {
+    grid-template-rows: min(76vw + 72px, 100% - 210px) minmax(0, 1fr);
   }
 }
 @media (max-height: 540px) {
@@ -373,6 +464,21 @@ dialog.arcade[data-fullscreen="true"] > * {
     gap: 3px;
     padding: 1px 3px;
     font-size: 10px;
+  }
+}
+@media (max-width: 600px), (max-height: 540px) {
+  .hex-actions {
+    gap: 4px;
+    padding: 6px;
+  }
+  .hex-actions button {
+    min-height: 32px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 360px), (max-width: 620px) and (orientation: landscape) {
+  .hex-actions button svg {
+    display: none;
   }
 }
 @container (width < 700px) {

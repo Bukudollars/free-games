@@ -58,8 +58,9 @@ it("applies degree thresholds, natural shifts, minimum and doubled damage", () =
 });
 
 it("alternates attacks, exhausts AP and resets penalties next turn", () => {
-  const game = new CombatManager(() => 0);
+  const game = new CombatManager(seededRandom(1816));
   const [hero, imp] = game.units;
+  imp.hp = 100;
   imp.tile.occupant = null;
   imp.tile = game.grid.neighbors(hero.tile)[0];
   imp.tile.occupant = imp.id;
@@ -73,12 +74,13 @@ it("alternates attacks, exhausts AP and resets penalties next turn", () => {
   game.execute({ type: "end" });
   game.execute({ type: "end" });
   game.execute({ type: "end" });
+  game.execute({ type: "end" });
   expect(game.active).toMatchObject({ id: 0, attacks: 0, ap: 3 });
 });
 
 it.each([
   [1337, "Defeat"],
-  [1340, "Victory"],
+  [1816, "Victory"],
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
   const game = new CombatManager(seededRandom(seed));
   for (const id of [79, 92])
@@ -105,7 +107,7 @@ it.each([
 });
 
 it("lets the Mage attack at range without targeting allies or distant enemies", () => {
-  const game = new CombatManager(() => 0);
+  const game = new CombatManager(seededRandom(1816));
   const [knight, imp, brute, mage] = game.units;
   game.execute({ type: "end" });
   game.execute({ type: "end" });
@@ -119,4 +121,22 @@ it("lets the Mage attack at range without targeting allies or distant enemies", 
     target: imp.id,
   });
   expect(mage.ap).toBe(2);
+});
+
+it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
+  const game = new CombatManager(() => 0);
+  const [knight, imp, brute, , ranger] = game.units;
+  expect(game.active).toBe(ranger);
+  expect(ranger).toMatchObject({ attackBonus: 6, damageBonus: 4, range: 8, ap: 3, ac: 15 });
+  expect(game.targets()).toContain(brute);
+  expect(game.execute({ type: "attack", tile: knight.tile })).toBeNull();
+  imp.tile.occupant = null;
+  imp.tile = game.grid.tiles[143];
+  imp.tile.occupant = imp.id;
+  expect(game.execute({ type: "attack", tile: imp.tile })).toBeNull();
+  expect(game.execute({ type: "attack", tile: brute.tile })).toMatchObject({
+    actor: ranger.id,
+    target: brute.id,
+  });
+  expect(ranger.ap).toBe(2);
 });

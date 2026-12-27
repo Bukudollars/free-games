@@ -16,6 +16,7 @@ import { boardLayout, type Highlights } from "./board";
 import type { CombatManager, Resolution } from "./combat-manager";
 import { gridMesh } from "./grid-mesh";
 import type { HexTile } from "./hex-grid";
+import { capturePortraits } from "./portraits";
 
 export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, fast: boolean) {
   const engine = new Engine(canvas, !fast, { preserveDrawingBuffer: true });
@@ -109,6 +110,15 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   glow.emissiveColor = Color3.FromHexString("#83eaff");
   bolt.material = glow;
   bolt.setEnabled(false);
+  const tracer = CreateBox(
+    "Pistol tracer",
+    { width: 0.06 * radius, height: 0.06 * radius, depth: 0.85 * radius },
+    scene,
+  );
+  const flash = paint("#ffc04a");
+  flash.emissiveColor = Color3.FromHexString("#ffc04a");
+  tracer.material = flash;
+  tracer.setEnabled(false);
   const controllers = bodies.map(() => new AnimationController());
   function reset(state: CombatManager) {
     board = state.grid;
@@ -122,6 +132,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   }
   reset(game);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let portraits: (string | undefined)[] = [];
   const ready = (async () => {
     if (!fast) {
       const { loadModels } = await import("./models");
@@ -131,7 +142,14 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     await scene.whenReadyAsync();
     if (scene.isDisposed) return;
     if (fast) scene.render();
-    else engine.runRenderLoop(() => scene.render());
+    else {
+      try {
+        portraits = capturePortraits(scene, canvas, bodies);
+      } catch (error) {
+        console.warn("Portraits unavailable", error);
+      }
+      engine.runRenderLoop(() => scene.render());
+    }
   })();
   let pending = 0;
   let finish: (() => void) | undefined;
@@ -150,8 +168,8 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const origin = position(event.from);
     const route =
       event.type === "move" ? [origin, ...event.path.map(position)] : [origin, position(event.to)];
-    const magic = game.units[actor].magic;
-    const impact = magic ? 740 : 250;
+    const { attack } = game.units[actor];
+    const impact = attack === "bolt" ? 740 : attack === "shot" ? 360 : 250;
     const duration =
       event.type === "move" ? event.path.length * 220 : impact + (event.dead ? 1020 : 600);
     const start = performance.now();
@@ -176,12 +194,19 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           const yaw = Math.atan2(origin.x - route[1].x, origin.z - route[1].z);
           body.rotation.y = turn(startAngle, yaw, elapsed / 120);
           bodies[target].rotation.y = turn(targetAngle, yaw + Math.PI, elapsed / 120);
-          if (magic) {
-            animation.cast(Math.min(1, elapsed / 600));
-            const t = Math.max(0, Math.min(1, (elapsed - 480) / (impact - 480)));
-            bolt.setEnabled(t > 0 && t < 1);
-            Vector3.LerpToRef(origin, route[1], t, bolt.position);
-            bolt.position.y += radius * (1 + Math.sin(Math.PI * t));
+          if (attack !== "melee") {
+            const shot = attack === "shot";
+            const projectile = shot ? tracer : bolt;
+            const launch = shot ? 220 : 480;
+            animation.ranged(
+              attack,
+              Math.min(1, shot ? Math.max(0, elapsed - 112) / 540 : elapsed / 600),
+            );
+            const t = Math.max(0, Math.min(1, (elapsed - launch) / (impact - launch)));
+            projectile.setEnabled(t > 0 && t < 1);
+            projectile.rotation.y = yaw;
+            Vector3.LerpToRef(origin, route[1], t, projectile.position);
+            projectile.position.y += radius * (1 + (shot ? 0.4 * (1 - t) : Math.sin(Math.PI * t)));
           } else animation.strike(event.alternate, Math.min(1, elapsed / 800));
           if (!impacted && elapsed >= impact) {
             impacted = true;
@@ -209,6 +234,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   }
   return {
     ready,
+    get portraits() {
+      return portraits;
+    },
     play,
     reset,
     highlight(data: Highlights) {

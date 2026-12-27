@@ -8,6 +8,7 @@ export const rules = {
   attackCost: 1,
   range: 1,
   boltRange: 6,
+  shotRange: 8,
   penalties: [0, 5, 10],
   proficiency: 2,
   weaponDie: 8,

@@ -113,7 +113,7 @@ export class CombatManager {
         ? ` · d${unit.weaponDie} (${roll.damageRoll}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
         : " · miss";
       this.log.push(
-        `${unit.name}${unit.magic ? " · Magic Bolt" : ""} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${target.ac} · ${roll.degree}${damage}`,
+        `${unit.name}${unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${target.ac} · ${roll.degree}${damage}`,
       );
       if (!target.hp) {
         target.tile.occupant = null;
