@@ -14,6 +14,7 @@ export const rules = {
   weaponDie: 8,
   criticalMargin: 10,
   baseAC: 10,
+  reinforcementHpMultiplier: 1.5,
   blocked: [
     [3, 4],
     [4, 4],

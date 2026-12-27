@@ -74,7 +74,21 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await page.getByTestId("hex-unit-2").click();
   await expect(page.getByTestId("hex-log")).toContainText("Victory");
   await expect(queue).toHaveCount(0);
+  const advance = dialog.getByRole("button", { name: "Next round" });
+  await advance.click();
+  await expect(dialog).toContainText("Wave 2/2");
+  await expect(page.getByTestId("hex-unit-1")).toHaveAccessibleName(/Imp, 17 HP/);
+  await expect(page.getByTestId("hex-unit-2")).toHaveAccessibleName(/Brute, 30 HP/);
+  await expect(page.getByTestId("hex-log")).toContainText("Mage · Magic Bolt → Imp");
+  for (const target of [null, 1, 1, 1, 1, 2, 2, null, 2, 2, 2, null, 2, 2]) {
+    if (target === null) await end.click();
+    else await page.getByTestId(`hex-unit-${target}`).click();
+  }
+  await expect(dialog).toContainText("Both waves cleared!");
+  await expect(advance).toHaveCount(0);
   await dialog.getByRole("button", { name: "Play again" }).click();
+  await expect(dialog).toContainText("Wave 1/2");
+  await expect(page.getByTestId("hex-log")).not.toContainText("Victory");
   await expect(impacts).toHaveCount(0);
   await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Brute"]);
   await expect(turn).toContainText("Knight");

@@ -31,11 +31,14 @@ export class CombatManager {
   constructor(
     private random: Random = Math.random,
     readonly config: Rules = rules,
+    readonly wave: 1 | 2 = 1,
   ) {
     const { columns, rows, radius, blocked, actions } = config;
     this.grid = new HexGrid(columns, rows, radius);
     this.paths = new Pathfinder(this.grid);
-    this.units = party.map(({ cell: [col, row] }, id) => {
+    this.log.push(`Wave ${wave} of 2`);
+    this.units = party.map(({ cell, reinforcementCell }, id) => {
+      const [col, row] = wave === 2 && reinforcementCell ? reinforcementCell : cell;
       const spawn = this.grid.cell(col, row);
       const tile =
         spawn?.occupant === null ? spawn : this.grid.tiles.find((t) => t.occupant === null);
@@ -43,6 +46,10 @@ export class CombatManager {
       tile.occupant = id;
       const roll = die(random, 20);
       const unit = character(id, tile, roll, config);
+      if (wave === 2 && !unit.player) {
+        unit.maxHP = Math.ceil(unit.maxHP * config.reinforcementHpMultiplier);
+        unit.hp = unit.maxHP;
+      }
       this.log.push(
         `${unit.name} initiative · d20 (${roll}) + ${unit.initiative - roll} = ${unit.initiative}`,
       );
@@ -54,6 +61,15 @@ export class CombatManager {
     }
     this.turns = new TurnManager(this.units, actions);
     this.announce();
+  }
+  get canAdvance() {
+    return this.result === "Victory" && this.wave === 1;
+  }
+  nextWave() {
+    if (!this.canAdvance) return null;
+    const next = new CombatManager(this.random, this.config, 2);
+    next.log.unshift(...this.log);
+    return next;
   }
   get active() {
     return this.turns.active;

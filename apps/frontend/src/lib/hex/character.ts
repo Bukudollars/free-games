@@ -31,6 +31,7 @@ export const party = [
     name: "Imp",
     player: false,
     cell: [8, 8],
+    reinforcementCell: [9, 5],
     baseHP: 11,
     armor: 0,
     attributes: {
@@ -46,6 +47,7 @@ export const party = [
     name: "Brute",
     player: false,
     cell: [10, 4],
+    reinforcementCell: [6, 8],
     baseHP: 18,
     armor: 2,
     attributes: {

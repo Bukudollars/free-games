@@ -37,6 +37,7 @@ function snapshot(game: CombatManager) {
     order: game.turns.order.map((unit) => ({ ...unit })),
     round: game.turns.round,
     result: game.result,
+    canAdvance: game.canAdvance,
     log: game.log
       .slice()
       .reverse()
@@ -167,10 +168,11 @@ export function CombatUI({ close }: { close: () => void }) {
       path,
     });
   });
-  function restart() {
+  function resetBattle(advance: boolean) {
     if (locked.current || !scene.current) return;
+    const fresh = advance ? current.current.nextWave() : start();
+    if (!fresh) return;
     setImpacts([]);
-    const fresh = start();
     current.current = fresh;
     scene.current.reset(fresh);
     setView(snapshot(fresh));
@@ -262,7 +264,9 @@ export function CombatUI({ close }: { close: () => void }) {
           </div>
         )}
         <div className="ml-auto flex items-center justify-end gap-1 sm:flex-1 sm:gap-2">
-          <span className="text-right text-xs text-muted-foreground sm:text-sm">Round {round}</span>
+          <span className="text-right text-xs text-muted-foreground sm:text-sm">
+            <span className="block">Wave {game.wave}/2</span>Round {round}
+          </span>
           <Button
             size="sm"
             variant="outline"
@@ -281,7 +285,7 @@ export function CombatUI({ close }: { close: () => void }) {
             variant="ghost"
             aria-label="Restart combat"
             disabled={busy || status !== "ready"}
-            onClick={restart}
+            onClick={() => resetBattle(false)}
           >
             <RotateCcw />
           </Button>
@@ -429,7 +433,16 @@ export function CombatUI({ close }: { close: () => void }) {
               {result && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/70">
                   <h3 className="text-3xl font-bold">{result}</h3>
-                  <Button onClick={restart}>Play again</Button>
+                  <p className="text-center text-sm">
+                    {view.canAdvance
+                      ? "Party heals before the stronger second wave."
+                      : game.wave === 2 && result === "Victory"
+                        ? "Both waves cleared!"
+                        : `Wave ${game.wave} of 2`}
+                  </p>
+                  <Button onClick={() => resetBattle(view.canAdvance)}>
+                    {view.canAdvance ? "Next round" : "Play again"}
+                  </Button>
                 </div>
               )}
             </div>

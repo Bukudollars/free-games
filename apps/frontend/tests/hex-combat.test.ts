@@ -83,6 +83,7 @@ it.each([
   [1816, "Victory"],
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
   const game = new CombatManager(seededRandom(seed));
+  expect(game.nextWave()).toBeNull();
   for (const id of [79, 92])
     expect(game.execute({ type: "move", tile: game.grid.tiles[id] })).toBeTruthy();
   for (let n = 0; n < 80 && !game.result; n++) {
@@ -98,6 +99,34 @@ it.each([
     ).toBeTruthy();
   }
   expect(game.result).toBe(result);
+  const next = game.nextWave();
+  if (result === "Defeat") expect(next).toBeNull();
+  else {
+    expect(next).toBeTruthy();
+    if (!next) throw Error("Second wave unavailable");
+    expect(next.wave).toBe(2);
+    expect(next.turns.round).toBe(1);
+    expect(next.log.slice(0, game.log.length)).toEqual(game.log);
+    for (const unit of next.units) {
+      expect(unit.tile.occupant).toBe(unit.id);
+      expect(unit.tile.blocked).toBe(false);
+      expect(unit.hp).toBe(unit.maxHP);
+      expect(unit.ap).toBe(unit === next.active ? 3 : 0);
+      expect(unit.attacks).toBe(0);
+    }
+    for (let n = 0; n < 100 && !next.result; n++) {
+      const target = next.targets()[0];
+      next.execute(
+        !next.active.player
+          ? enemyAction(next)
+          : target
+            ? { type: "attack", tile: target.tile }
+            : { type: "end" },
+      );
+    }
+    expect(next.result).toBe("Victory");
+    expect(next.nextWave()).toBeNull();
+  }
   expect(game.turns.order).toEqual(expect.arrayContaining(game.units.filter((u) => u.hp)));
   for (const unit of game.units.filter((u) => !u.hp)) {
     expect(game.turns.order).not.toContain(unit);
