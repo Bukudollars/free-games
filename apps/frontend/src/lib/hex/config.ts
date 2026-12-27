@@ -1,3 +1,15 @@
+import type { Terrain } from "./cover";
+
+const low: Terrain = {
+  cover: "partial",
+  height: 0.52,
+  fireOver: true,
+  shelter: true,
+  destructible: true,
+};
+const rock: Terrain = { cover: "heavy", height: 1.05 };
+const wall: Terrain = { cover: "full", height: 1.6 };
+const trench: Terrain = { cover: "none", height: 0.1 };
 export const rules = {
   columns: 12,
   rows: 12,
@@ -12,6 +24,21 @@ export const rules = {
   potionCost: 1,
   potionBase: 5,
   enemyPotionThreshold: 0.25,
+  coverCost: 1,
+  coverBonus: { partial: 2, heavy: 4 },
+  terrain: {
+    "3,4": rock,
+    "4,4": low,
+    "4,5": low,
+    "4,6": low,
+    "6,7": low,
+    "7,7": rock,
+    "7,8": trench,
+    "8,4": trench,
+    "8,3": rock,
+    "2,8": wall,
+    "9,7": wall,
+  } as Record<string, Terrain>,
   defendCost: 1,
   defendBonus: 2,
   range: 1,

@@ -1,4 +1,5 @@
 import { rules } from "./config";
+import type { Terrain } from "./cover";
 export interface Axial {
   q: number;
   r: number;
@@ -6,6 +7,8 @@ export interface Axial {
 export interface HexTile extends Axial {
   id: number;
   blocked: boolean;
+  terrain?: Terrain;
+  solidEdges?: number[];
   occupant: number | null;
 }
 export const directions = [

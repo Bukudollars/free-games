@@ -55,26 +55,48 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   ground.material = paint("#263145");
   let board = grid;
   const draw = gridMesh(scene, grid, config.colors);
-  const block = CreateBox(
-    "Barricade",
-    { width: 1.16 * radius, height: 0.7 * radius, depth: 1.06 * radius },
-    scene,
-  );
-  block.material = paint("#505972");
-  const cap = CreateBox(
-    "Hazard stripe",
-    { width: 1.18 * radius, height: 0.06 * radius, depth: 0.27 * radius },
-    scene,
-  );
-  cap.material = paint("#fc9950");
-  block.setEnabled(false);
-  cap.setEnabled(false);
-  for (const tile of grid.tiles.filter((t) => t.blocked)) {
-    const { x, z } = grid.world(tile);
-    for (const source of [block, cap]) {
-      const mesh = source.createInstance(source.name);
-      mesh.position.set(x, (source === block ? 0.36 : 0.73) * radius, z);
-      mesh.setEnabled(true);
+  // Share one Babylon instance source per piece across all matching tiles.
+  for (const kind of ["none", "partial", "heavy", "full"] as const) {
+    const tiles = grid.tiles.filter((t) => t.blocked && (t.terrain?.cover ?? "none") === kind);
+    const height = tiles[0]?.terrain?.height ?? 0.1;
+    function piece(
+      name: string,
+      color: string,
+      w: number,
+      h: number,
+      d: number,
+      x = 0,
+      y = h / 2,
+      z = 0,
+    ) {
+      const base = CreateBox(
+        name,
+        { width: w * radius, height: h * radius, depth: d * radius },
+        scene,
+      );
+      base.material = paint(color);
+      base.setEnabled(false);
+      for (const tile of tiles) {
+        const pos = grid.world(tile);
+        const mesh = base.createInstance(name);
+        mesh.position.set(pos.x + x * radius, (y + 0.05) * radius, pos.z + z * radius);
+        mesh.setEnabled(true);
+      }
+    }
+    if (kind === "partial") {
+      piece("Wooden crate", "#a46134", 1.17, height, 1);
+      for (const x of [-0.42, 0.42]) piece("Brass band", "#ffbe62", 0.11, height + 0.04, 1.04, x);
+    } else if (kind === "heavy") {
+      piece("Boulder", "#596f90", 1.28, height * 0.72, 1.12);
+      piece("Stone crown", "#97afca", 0.91, height * 0.32, 0.86, -0.1, height * 0.86);
+    } else if (kind === "full") {
+      piece("Solid wall", "#773746", 1.44, height, 0.55);
+      piece("Parapet", "#fc727b", 1.5, 0.12, 0.64, 0, height);
+      for (const x of [-0.59, 0.59]) piece("Pillar", "#b95260", 0.24, height, 0.76, x);
+    } else {
+      piece("Grate", "#141822", 1.25, height, 1.1);
+      for (const x of [-0.48, -0.16, 0.16, 0.48])
+        piece("Slat", "#65748a", 0.12, height + 0.02, 1.1, x);
     }
   }
   function position(tile: HexTile) {
@@ -161,7 +183,12 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     event: Resolution,
     onImpact: (attack: Extract<Resolution, { type: "attack" }>) => void,
   ): Promise<void> {
-    if (event.type === "end" || event.type === "defend" || event.type === "potion")
+    if (
+      event.type === "cover" ||
+      event.type === "end" ||
+      event.type === "defend" ||
+      event.type === "potion"
+    )
       return Promise.resolve();
     const { actor } = event;
     const body = bodies[actor],

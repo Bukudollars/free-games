@@ -110,9 +110,18 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await page.getByTestId("hex-action-attack").click();
   await expect(page.getByTestId("hex-log")).toContainText("Cleric · Holy Light → Brute");
   await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/2 of 3 AP/);
-  for (const target of [2, 2, 2, 1, 1, null, 1]) {
+  // The Ranger's first basic shot would miss through the crate. Aim past it.
+  for (const target of [2, 2, "aim", 1, null, 1, 1]) {
     if (target === null) await end.click();
-    else {
+    else if (target === "aim") {
+      await page.getByTestId("hex-unit-2").click();
+      const odds = page.getByTestId("hex-odds");
+      await expect(odds).toContainText("partial cover +2");
+      const aimed = page.getByTestId("hex-action-aimed");
+      await aimed.focus();
+      await expect(odds).toContainText("partial cover ignored");
+      await aimed.click();
+    } else {
       await page.getByTestId(`hex-unit-${target}`).click();
       await page.getByTestId("hex-action-attack").click();
     }
@@ -376,4 +385,17 @@ test("Hex Tactics previews Ranger Aimed Shot and spends two AP", async ({ page }
   await expect(ranger).toHaveAccessibleName(/1 of 3 AP/);
   await expect(page.getByTestId("hex-log")).toContainText("Ranger · Aimed Shot → Brute");
   await expect(page.getByTestId("hex-log")).toContainText("+ 2 (aim)");
+});
+
+test("Hex Tactics takes directional cover and drops it on attack", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=2");
+  await page.getByTestId("hex-launch").click();
+  await page.getByTestId("hex-cover").click();
+  await page.getByTestId("hex-action-cover").click();
+  const ranger = page.getByTestId("hex-unit-4");
+  await expect(ranger).toHaveAccessibleName(/2 of 3 AP, taking cover/);
+  await expect(page.getByTestId("hex-log")).toContainText("Ranger takes cover");
+  await page.getByTestId("hex-unit-2").click();
+  await page.getByTestId("hex-action-attack").click();
+  await expect(ranger).toHaveAccessibleName(/1 of 3 AP$/);
 });

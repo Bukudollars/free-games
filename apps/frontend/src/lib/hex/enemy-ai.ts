@@ -1,17 +1,41 @@
 import type { CombatManager, Command } from "./combat-manager";
+import { sight } from "./cover";
+import { distance } from "./hex-grid";
+
 export function enemyAction(game: CombatManager): Command {
   const actor = game.active,
     target = game.targets()[0];
   if (game.potionHealing && actor.hp <= actor.maxHP * game.config.enemyPotionThreshold)
     return { type: "potion" };
+  // Spend the last action on directional shelter when a heavily penalized
+  // attack is unlikely to hit and a ranged opponent threatens this position.
+  if (
+    actor.ap === game.config.coverCost &&
+    (!target || (actor.attacks > 0 && (game.preview(target).stats?.hit ?? 0) <= 25))
+  ) {
+    const sources = game.coverSources();
+    if (sources.length)
+      for (const hero of game.turns.order) {
+        if (
+          hero.player === actor.player ||
+          hero.attack === "melee" ||
+          distance(hero.tile, actor.tile) > hero.range
+        )
+          continue;
+        const line = sight(game.grid, hero, actor, game.config);
+        if (line.cover === "partial" && line.source && sources.includes(line.source))
+          return { type: "cover", tile: line.source };
+      }
+  }
   if (target) return { type: "attack", tile: target.tile };
   if (actor.speed > 0 && actor.ap >= game.config.moveCost) {
     const [path] = game.turns.order
       .filter((u) => u.player)
-      .map((hero) => game.paths.path(actor.tile, hero.tile, actor.range))
+      .map((hero) => game.approach(hero, actor.range))
       .filter((route) => route !== null)
       .sort((a, b) => a.length - b.length);
     if (path?.length) return { type: "move", tile: path[Math.min(actor.speed, path.length) - 1] };
   }
-  return { type: "end" };
+  const [tile] = game.coverSources();
+  return tile ? { type: "cover", tile } : { type: "end" };
 }

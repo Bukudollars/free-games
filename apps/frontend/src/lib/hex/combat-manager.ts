@@ -7,8 +7,16 @@ import {
   party,
   statsAtLevel,
 } from "./character";
-import { type Ability, calculateAttack, die, type Random } from "./combat-calculator";
+import {
+  type Ability,
+  attackStats,
+  calculateAttack,
+  die,
+  previewAttack,
+  type Random,
+} from "./combat-calculator";
 import { type Rules, rules } from "./config";
+import { eligible, protection, sight } from "./cover";
 import { distance, HexGrid, type HexTile } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { TurnManager } from "./turn-manager";
@@ -23,11 +31,14 @@ interface TargetedAbility {
 
 export type Command =
   | { type: "move" | Ability; tile: HexTile }
+  | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
   | { type: "end" };
 export interface TileAction {
-  type: "move" | "approach" | `approach-${Ability}` | Ability | "defend" | "potion";
+  type: "move" | "approach" | `approach-${Ability}` | Ability | "defend" | "potion" | "cover";
+  source?: HexTile;
+  ability?: Ability;
   label?: string;
   cost: number;
   path: HexTile[];
@@ -47,6 +58,7 @@ export type Resolution =
       critical: boolean;
       dead: boolean;
     }
+  | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
   | { type: "end" };
@@ -88,7 +100,10 @@ export class CombatManager {
     });
     for (const [column, row] of blocked) {
       const tile = this.grid.cell(column, row);
-      if (tile && tile.occupant === null) tile.blocked = true;
+      if (tile && tile.occupant === null) {
+        tile.blocked = true;
+        tile.terrain = config.terrain[`${column},${row}`];
+      }
     }
     this.turns = new TurnManager(this.units, actions);
     this.announce();
@@ -155,12 +170,33 @@ export class CombatManager {
       });
     return abilities;
   }
+  coverSources() {
+    const actor = this.active;
+    if (this.result || actor.ap < this.config.coverCost || protection(actor)) return [];
+    return this.grid.neighbors(actor.tile).filter(eligible);
+  }
+  preview(target: Character, ability: Ability = "attack", from = this.active.tile) {
+    const line = sight(this.grid, this.active, target, this.config, ability, from);
+    if (line.cover === "full") return { ...line, stats: null };
+    return { ...line, stats: previewAttack(this.active, target, this.config, ability, line.bonus) };
+  }
+  approach(target: Character, range: number) {
+    return this.paths.path(
+      this.active.tile,
+      target.tile,
+      range,
+      (from) => sight(this.grid, this.active, target, this.config, "attack", from).cover !== "full",
+    );
+  }
   targets(type: Ability = "attack") {
     const unit = this.active;
     const ability = this.abilities().find((a) => a.type === type);
     if (this.result || !ability || unit.ap < ability.cost) return [];
     return this.turns.order.filter(
-      (target) => ability.accepts(target) && distance(unit.tile, target.tile) <= ability.range,
+      (target) =>
+        ability.accepts(target) &&
+        distance(unit.tile, target.tile) <= ability.range &&
+        sight(this.grid, unit, target, this.config, type).cover !== "full",
     );
   }
   get potionHealing() {
@@ -183,9 +219,18 @@ export class CombatManager {
   }
   tileActions(tile: HexTile): TileAction[] {
     const actor = this.active;
-    if (this.result || !actor.player || this.grid.tiles[tile.id] !== tile || tile.blocked)
-      return [];
+    if (this.result || !actor.player || this.grid.tiles[tile.id] !== tile) return [];
     const { moveCost } = this.config;
+    const shelters = this.coverSources().map(
+      (source): TileAction => ({
+        type: "cover",
+        source,
+        cost: this.config.coverCost,
+        path: [],
+        commands: [{ type: "cover", tile: source }],
+      }),
+    );
+    if (tile.blocked) return shelters.filter((action) => action.source === tile);
     if (tile === actor.tile) {
       const actions: TileAction[] = this.canDefend
         ? [
@@ -204,7 +249,7 @@ export class CombatManager {
           path: [],
           commands: [{ type: "potion" }],
         });
-      return actions;
+      return [...actions, ...shelters];
     }
     const occupant = tile.occupant === null ? undefined : this.units[tile.occupant];
     const choices: TileAction[] = [];
@@ -212,7 +257,11 @@ export class CombatManager {
     // legal destination separately for each distinct ability range.
     const routes = new Map<number, HexTile[] | null>();
     const route = (range: number) => {
-      if (!routes.has(range)) routes.set(range, this.paths.path(actor.tile, tile, range));
+      if (!routes.has(range))
+        routes.set(
+          range,
+          occupant ? this.approach(occupant, range) : this.paths.path(actor.tile, tile),
+        );
       return routes.get(range);
     };
     if (!occupant) {
@@ -229,7 +278,11 @@ export class CombatManager {
       if (cost > actor.ap) continue;
       const destination = path.at(-1) ?? actor.tile;
       for (const target of occupant ? [occupant] : this.turns.order) {
-        if (!ability.accepts(target) || distance(destination, target.tile) > ability.range)
+        if (
+          !ability.accepts(target) ||
+          distance(destination, target.tile) > ability.range ||
+          sight(this.grid, actor, target, this.config, ability.type, destination).cover === "full"
+        )
           continue;
         const commands: Command[] = [];
         for (let step = 1; step <= moves; step++) {
@@ -240,6 +293,7 @@ export class CombatManager {
         }
         commands.push({ type: ability.type, tile: target.tile });
         choices.push({
+          ability: ability.type,
           type: !moves
             ? ability.type
             : ability.type === "attack"
@@ -266,6 +320,12 @@ export class CombatManager {
     if (command.type === "end") {
       event = { type: "end" };
       this.log.push(`${unit.name} ended the turn.`);
+    } else if (command.type === "cover") {
+      if (!this.coverSources().includes(command.tile)) return null;
+      unit.ap -= this.config.coverCost;
+      unit.shelter = { source: command.tile, position: from, terrain: command.tile.terrain };
+      event = command;
+      this.log.push(`${unit.name} takes cover · heavy protection across hex ${command.tile.id}.`);
     } else if (command.type === "potion") {
       const healed = this.potionHealing;
       if (!healed) return null;
@@ -286,6 +346,7 @@ export class CombatManager {
       if (unit.ap < moveCost || this.grid.tiles[command.tile.id] !== command.tile) return null;
       const path = this.paths.path(from, command.tile);
       if (!path?.length || path.length > unit.speed) return null;
+      unit.shelter = undefined;
       from.occupant = null;
       command.tile.occupant = unit.id;
       unit.tile = command.tile;
@@ -298,10 +359,13 @@ export class CombatManager {
       if (!ability) return null;
       const target = this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
-      const roll = calculateAttack(unit, target, this.config, this.random, ability.type);
+      const line = sight(this.grid, unit, target, this.config, ability.type);
+      const stats = attackStats(unit, target, this.config, ability.type, line.bonus);
       unit.ap -= ability.cost;
-      unit.attacks += power ? 2 : 1;
+      unit.shelter = undefined;
+      const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
       target.hp = Math.max(0, target.hp - roll.damage);
+      unit.attacks += power ? 2 : 1;
       event = {
         type: "attack",
         actor: unit.id,
@@ -317,17 +381,21 @@ export class CombatManager {
         ? ` · ${power ? "2" : ""}d${unit.weaponDie} (${roll.dice.join(" + ")}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
         : " · miss";
       this.log.push(
-        `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${armorClass(target)} · ${roll.degree}${damage}`,
+        `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
       );
       if (!target.hp) {
         target.tile.occupant = null;
+        target.shelter = undefined;
         target.ap = 0;
         this.turns.remove(target);
         this.log.push(`${target.name} defeated.`);
         if (this.turns.order.every((u) => u.player === unit.player)) {
           this.result = unit.player ? "Victory" : "Defeat";
           this.log.push(this.result);
-          for (const member of this.units) member.defenseBonus = 0;
+          for (const member of this.units) {
+            member.defenseBonus = 0;
+            member.shelter = undefined;
+          }
           if (this.result === "Victory") this.levelUpParty();
         }
       }
@@ -335,7 +403,10 @@ export class CombatManager {
     if (
       !this.result &&
       (event.type === "end" ||
-        (unit.ap < Math.min(moveCost, attackCost) && !this.canDefend && !this.potionHealing))
+        (unit.ap < Math.min(moveCost, attackCost) &&
+          !this.canDefend &&
+          !this.potionHealing &&
+          !this.coverSources().length))
     ) {
       this.turns.advance();
       this.announce();

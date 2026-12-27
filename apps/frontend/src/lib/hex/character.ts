@@ -183,6 +183,9 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     weaponDie: config.weaponDie,
     ap: 0,
     potionCharges: 1,
+    shelter: undefined as
+      | { source: HexTile; position: HexTile; terrain: HexTile["terrain"] }
+      | undefined,
     defenseBonus: 0,
     attacks: 0,
     swings: 0,

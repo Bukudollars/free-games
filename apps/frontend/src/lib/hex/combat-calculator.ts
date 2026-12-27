@@ -7,18 +7,7 @@ const degrees = ["Critical failure", "Failure", "Success", "Critical success"] a
 export function attackPenalty(unit: Character, config: Rules) {
   return config.penalties[Math.min(unit.attacks, config.penalties.length - 1)];
 }
-export function calculateAttack(
-  attacker: Character,
-  target: Character,
-  config: Rules,
-  random: Random,
-  ability: Ability = "attack",
-) {
-  const roll = die(random, 20);
-  const penalty = attackPenalty(attacker, config);
-  const aimBonus = ability === "aimed" ? config.aimedShotBonus : 0;
-  const total = roll + attacker.attackBonus + aimBonus - penalty;
-  const margin = total - armorClass(target);
+function outcome(roll: number, margin: number, config: Rules) {
   let degree =
     margin >= config.criticalMargin
       ? 3
@@ -29,10 +18,62 @@ export function calculateAttack(
           : 1;
   if (roll === 20) degree = Math.min(3, degree + 1);
   if (roll === 1) degree = Math.max(0, degree - 1);
+  return degree;
+}
+export function attackStats(
+  attacker: Character,
+  target: Character,
+  config: Rules,
+  ability: Ability,
+  bonus: number,
+) {
+  const penalty = attackPenalty(attacker, config);
+  const aimBonus = ability === "aimed" ? config.aimedShotBonus : 0;
+  const modifier = attacker.attackBonus + aimBonus - penalty;
+  const ac = armorClass(target) + bonus;
+  const count = ability === "power" ? 2 : 1;
+  return {
+    penalty,
+    aimBonus,
+    modifier,
+    ac,
+    count,
+    degree: (roll: number) => outcome(roll, roll + modifier - ac, config),
+  };
+}
+export function previewAttack(
+  attacker: Character,
+  target: Character,
+  config: Rules,
+  ability: Ability,
+  bonus: number,
+) {
+  const stats = attackStats(attacker, target, config, ability, bonus);
+  let hit = 0,
+    critical = 0;
+  for (let roll = 1; roll <= 20; roll++) {
+    const degree = stats.degree(roll);
+    if (degree >= 2) hit += 5;
+    if (degree === 3) critical += 5;
+  }
+  const min = Math.max(1, stats.count + attacker.damageBonus);
+  const max = Math.max(1, stats.count * attacker.weaponDie + attacker.damageBonus);
+  return { ...stats, hit, critical, min, max };
+}
+export function calculateAttack(
+  attacker: Character,
+  target: Character,
+  config: Rules,
+  random: Random,
+  ability: Ability = "attack",
+  stats = attackStats(attacker, target, config, ability, 0),
+) {
+  const roll = die(random, 20);
+  const { penalty, aimBonus } = stats;
+  const total = roll + stats.modifier;
+  const degree = stats.degree(roll);
   const dice =
-    degree >= 2
-      ? Array.from({ length: ability === "power" ? 2 : 1 }, () => die(random, attacker.weaponDie))
-      : [];
+    degree >= 2 ? Array.from({ length: stats.count }, () => die(random, attacker.weaponDie)) : [];
   const damageRoll = dice.reduce((sum, value) => sum + value, 0);
   const damage = damageRoll
     ? Math.max(1, damageRoll + attacker.damageBonus) * (degree === 3 ? 2 : 1)

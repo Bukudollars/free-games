@@ -16,7 +16,12 @@ export class Pathfinder {
   }
   // A* to a tile or to the closest free tile in weapon range.
   // Paths exclude the origin, so their length is the movement cost in hexes.
-  path(start: HexTile, goal: HexTile, range = 0): HexTile[] | null {
+  path(
+    start: HexTile,
+    goal: HexTile,
+    range = 0,
+    legal: (tile: HexTile) => boolean = () => true,
+  ): HexTile[] | null {
     const heuristic = (tile: HexTile) => Math.max(0, distance(tile, goal) - range);
     const open = new Map([[start, heuristic(start)]]);
     const costs = new Map([[start, 0]]);
@@ -30,7 +35,7 @@ export class Pathfinder {
           current = tile;
         }
       open.delete(current);
-      if (distance(current, goal) <= range) {
+      if (distance(current, goal) <= range && legal(current)) {
         const path: HexTile[] = [];
         while (current !== start) {
           path.push(current);
