@@ -72,6 +72,7 @@ it("alternates attacks, exhausts AP and resets penalties next turn", () => {
   expect(game.active).toBe(imp);
   game.execute({ type: "end" });
   game.execute({ type: "end" });
+  game.execute({ type: "end" });
   expect(game.active).toMatchObject({ id: 0, attacks: 0, ap: 3 });
 });
 
@@ -85,7 +86,13 @@ it.each([
   for (let n = 0; n < 80 && !game.result; n++) {
     const target = game.targets()[0];
     expect(
-      game.execute(game.active.player ? { type: "attack", tile: target.tile } : enemyAction(game)),
+      game.execute(
+        !game.active.player
+          ? enemyAction(game)
+          : target && result === "Victory"
+            ? { type: "attack", tile: target.tile }
+            : { type: "end" },
+      ),
     ).toBeTruthy();
   }
   expect(game.result).toBe(result);
@@ -95,4 +102,21 @@ it.each([
     expect(unit.tile.occupant).not.toBe(unit.id);
   }
   expect(game.execute({ type: "end" })).toBeNull();
+});
+
+it("lets the Mage attack at range without targeting allies or distant enemies", () => {
+  const game = new CombatManager(() => 0);
+  const [knight, imp, brute, mage] = game.units;
+  game.execute({ type: "end" });
+  game.execute({ type: "end" });
+  expect(game.active).toBe(mage);
+  expect(mage).toMatchObject({ attackBonus: 6, damageBonus: 4, range: 6, ap: 3 });
+  expect(game.targets()).toEqual([imp]);
+  for (const unit of [brute, knight])
+    expect(game.execute({ type: "attack", tile: unit.tile })).toBeNull();
+  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
+    actor: mage.id,
+    target: imp.id,
+  });
+  expect(mage.ap).toBe(2);
 });

@@ -8,6 +8,7 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { AnimationController } from "./animation-controller";
@@ -103,6 +104,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     base.parent = body;
     return body;
   });
+  const bolt = CreateSphere("Magic Bolt", { diameter: 0.38 * radius, segments: 8 }, scene);
+  const glow = paint("#83eaff");
+  glow.emissiveColor = Color3.FromHexString("#83eaff");
+  bolt.material = glow;
+  bolt.setEnabled(false);
   const controllers = bodies.map(() => new AnimationController());
   function reset(state: CombatManager) {
     board = state.grid;
@@ -141,7 +147,10 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const origin = position(event.from);
     const route =
       event.type === "move" ? [origin, ...event.path.map(position)] : [origin, position(event.to)];
-    const duration = event.type === "move" ? event.path.length * 220 : event.dead ? 1270 : 850;
+    const magic = game.units[actor].magic;
+    const impact = magic ? 740 : 250;
+    const duration =
+      event.type === "move" ? event.path.length * 220 : impact + (event.dead ? 1020 : 600);
     const start = performance.now();
     if (event.type === "move") animation.walk();
     return new Promise((resolve) => {
@@ -163,9 +172,15 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           const yaw = Math.atan2(origin.x - route[1].x, origin.z - route[1].z);
           body.rotation.y = turn(startAngle, yaw, elapsed / 120);
           bodies[target].rotation.y = turn(targetAngle, yaw + Math.PI, elapsed / 120);
-          animation.strike(event.alternate, Math.min(1, elapsed / 800));
-          if (damage && elapsed >= 250)
-            controllers[target].react(dead, Math.min(1, (elapsed - 250) / (dead ? 1000 : 550)));
+          if (magic) {
+            animation.cast(Math.min(1, elapsed / 600));
+            const t = Math.max(0, Math.min(1, (elapsed - 480) / (impact - 480)));
+            bolt.setEnabled(t > 0 && t < 1);
+            Vector3.LerpToRef(origin, route[1], t, bolt.position);
+            bolt.position.y += radius * (1 + Math.sin(Math.PI * t));
+          } else animation.strike(event.alternate, Math.min(1, elapsed / 800));
+          if (damage && elapsed >= impact)
+            controllers[target].react(dead, Math.min(1, (elapsed - impact) / (dead ? 1000 : 550)));
           if (progress === 1) {
             if (dead) bodies[target].setEnabled(false);
             else controllers[target].idle();

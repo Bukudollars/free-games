@@ -3,9 +3,12 @@ export function enemyAction(game: CombatManager): Command {
   const actor = game.active,
     target = game.targets()[0];
   if (target) return { type: "attack", tile: target.tile };
-  const hero = game.turns.order.find((u) => u.player);
-  if (hero && actor.speed > 0 && actor.ap >= game.config.moveCost) {
-    const path = game.paths.path(actor.tile, hero.tile, game.config.range);
+  if (actor.speed > 0 && actor.ap >= game.config.moveCost) {
+    const [path] = game.turns.order
+      .filter((u) => u.player)
+      .map((hero) => game.paths.path(actor.tile, hero.tile, actor.range))
+      .filter((route) => route !== null)
+      .sort((a, b) => a.length - b.length);
     if (path?.length) return { type: "move", tile: path[Math.min(actor.speed, path.length) - 1] };
   }
   return { type: "end" };

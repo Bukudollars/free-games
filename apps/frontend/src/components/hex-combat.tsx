@@ -167,9 +167,11 @@ export function CombatUI({ close }: { close: () => void }) {
           : "Choose a blue hex to move"
         : mode === "attack"
           ? targets.length
-            ? "Choose a red target"
-            : "No adjacent targets"
-          : "Select the Knight or choose an action");
+            ? active.magic
+              ? `Magic Bolt · Range ${active.range} · Choose a red target`
+              : "Choose a red target"
+            : "No targets in range"
+          : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
@@ -331,7 +333,7 @@ export function CombatUI({ close }: { close: () => void }) {
               onClick={() => select("attack")}
             >
               <Swords />
-              Attack
+              {active.magic ? "Magic Bolt" : "Attack"}
             </Button>
             <Button
               size="sm"
@@ -381,7 +383,8 @@ export function CombatUI({ close }: { close: () => void }) {
             </div>
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
-            Weapon 1d{active.weaponDie} + {active.damageBonus} · Penalty −{penalty}
+            {active.magic ? "Magic Bolt" : "Weapon"} 1d{active.weaponDie} + {active.damageBonus} ·
+            Penalty −{penalty}
           </div>
           <div className="border-t pt-2">
             <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">

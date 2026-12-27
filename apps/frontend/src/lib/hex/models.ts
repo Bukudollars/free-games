@@ -6,11 +6,12 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader";
 import { loadAnimations } from "../animations";
+import { chooseHair } from "../hair";
 import { AnimationController, animationMap } from "./animation-controller";
 import { party } from "./character";
 import type { HexGrid } from "./hex-grid";
 
-const assets = import.meta.glob<string>("../../models/{Paladin,Imp,Puglin,Downtown}.glb", {
+const assets = import.meta.glob<string>("../../models/{Paladin,Imp,Puglin,Downtown,Mage}.glb", {
   query: "?url",
   import: "default",
   eager: true,
@@ -19,6 +20,7 @@ const rigs = [
   { file: "Paladin", index: 0 },
   { file: "Imp", index: 3 },
   { file: "Puglin", index: 4 },
+  { file: "Mage", index: 1 },
 ];
 async function load(scene: Scene, name: string) {
   const url = assets[`../../models/${name}.glb`];
@@ -67,12 +69,35 @@ export async function loadModels(
       root.setEnabled(false);
       const bind = await library;
       if (!bind || scene.isDisposed) return;
-      const play = bind(root, party[i].name, index, [
-        ...Object.values(animationMap),
-        ...(index === 0 ? ["Sword_Idle"] : []),
-        `${animationMap.Attack1}_Rec`,
-        `${animationMap.Attack2}_Rec`,
-      ]);
+      const mage = file === "Mage";
+      if (mage) {
+        const hair = chooseHair("female");
+        for (const mesh of meshes)
+          if (mesh.name.startsWith("Hair_")) mesh.isVisible = hair.includes(mesh.name);
+      }
+      const play = bind(
+        root,
+        party[i].name,
+        index,
+        mage
+          ? [
+              "Spell_Simple_Idle_Loop",
+              animationMap.Cast,
+              animationMap.Walk,
+              animationMap.Hit,
+              animationMap.Death,
+            ]
+          : [
+              animationMap.Walk,
+              animationMap.Hit,
+              animationMap.Death,
+              animationMap.Attack1,
+              animationMap.Attack2,
+              index === 0 ? "Sword_Idle" : animationMap.Idle,
+              `${animationMap.Attack1}_Rec`,
+              `${animationMap.Attack2}_Rec`,
+            ],
+      );
       controllers[i] = new AnimationController(play);
       for (const mesh of meshes)
         if (mesh.material instanceof PBRMaterial)

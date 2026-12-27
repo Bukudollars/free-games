@@ -57,10 +57,26 @@ export const party = [
       charisma: 7,
     },
   },
+  {
+    name: "Mage",
+    player: true,
+    cell: [2, 7],
+    baseHP: 20,
+    armor: 0,
+    magic: true,
+    attributes: {
+      strength: 8,
+      dexterity: 12,
+      constitution: 12,
+      intelligence: 18,
+      wisdom: 14,
+      charisma: 12,
+    },
+  },
 ];
 export function character(id: number, tile: HexTile, roll: number, config: Rules) {
-  const { name, player, baseHP, armor, attributes } = party[id];
-  const strength = modifier(attributes.strength),
+  const { name, player, baseHP, armor, attributes, magic = false } = party[id];
+  const power = modifier(magic ? attributes.intelligence : attributes.strength),
     dexterity = modifier(attributes.dexterity);
   const maxHP = baseHP + modifier(attributes.constitution);
   return {
@@ -74,9 +90,11 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     ac: config.baseAC + dexterity + armor,
     speed: config.speed,
     initiative: roll + dexterity,
-    attackBonus: strength + config.proficiency,
+    magic,
+    range: magic ? config.boltRange : config.range,
+    attackBonus: power + config.proficiency,
     weaponDie: config.weaponDie,
-    damageBonus: strength,
+    damageBonus: power,
     ap: 0,
     attacks: 0,
     swings: 0,
