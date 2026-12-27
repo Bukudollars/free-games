@@ -100,7 +100,8 @@ Do not execute a short rest followed by a long rest when only a long rest is req
 | Permanent character bonuses | Unchanged      | Unchanged           |
 | Equipment                   | Unchanged      | Unchanged           |
 | Equipped weapon set         | Unchanged      | Unchanged           |
-| Consumables                 | No recovery    | No recovery         |
+| Healing Potion charge       | Unchanged      | Refill to 1         |
+| Inventory consumables       | No recovery    | No recovery         |
 | Learned spells              | Unchanged      | Unchanged           |
 | Experience points           | Unchanged      | Unchanged           |
 | Currency                    | Unchanged      | Unchanged           |
@@ -162,7 +163,7 @@ A long rest restores eligible characters to their current maximum HP.
 
 Mana recovery uses the character's current applicable maximum mana.
 
-Maximum mana remains determined by class progression, spellcasting attributes, and applicable equipment bonuses as documented in [the magic rules](MAGIC_RULES.md#mana-progression).
+Maximum mana remains determined by class level, the permanent spellcasting modifier and explicit equipment, class feature and other bonuses as documented in [the magic rules](MAGIC_RULES.md#mana-progression).
 
 ### Short Rest Mana Recovery
 
@@ -182,15 +183,18 @@ For eligible characters with a positive maximum mana value, restore a minimum of
 
 Characters without mana do not gain mana through resting.
 
-| Maximum MP | Current MP | Allowance | Final MP |
-| ---------- | ---------- | --------- | -------- |
-| 16         | 0          | 8         | 8        |
-| 16         | 3          | 8         | 11       |
-| 16         | 12         | 8         | 16       |
-| 22         | 4          | 11        | 15       |
-| 28         | 10         | 14        | 24       |
-| 40         | 5          | 20        | 25       |
-| 70         | 20         | 35        | 55       |
+| Maximum MP | Current MP | Calculated Recovery | Actual Recovery | Final MP |
+| ---------- | ---------- | ------------------- | --------------- | -------- |
+| 9          | 0          | 4                   | 4               | 4        |
+| 9          | 2          | 4                   | 4               | 6        |
+| 9          | 3          | 4                   | 4               | 7        |
+| 9          | 7          | 4                   | 2               | 9        |
+| 9          | 9          | 4                   | 0               | 9        |
+| 12         | 3          | 6                   | 6               | 9        |
+| 15         | 2          | 7                   | 7               | 9        |
+| 21         | 5          | 10                  | 10              | 15       |
+| 36         | 10         | 18                  | 18              | 28       |
+| 66         | 20         | 33                  | 33              | 53       |
 
 ### Long Rest Mana Recovery
 
@@ -232,7 +236,13 @@ Do not assign recovery behavior to future classes or abilities without an establ
 
 ### Current Class Resource Rules
 
-See the [Wizard](classes/WIZARD.md#wizard-resource-recovery) and [Cleric](classes/CLERIC.md#cleric-resource-recovery) for spell and ability details. The [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) use standard HP recovery without MP. The prototype Drink Potion action allowance uses ENCOUNTER_START. A rest never replaces a consumed item.
+See the [Wizard](classes/WIZARD.md#wizard-resource-recovery) and [Cleric](classes/CLERIC.md#cleric-resource-recovery) for spell and ability details. The [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) use standard HP recovery without MP.
+
+### Healing Potion
+
+Each hero starts a fresh run with one Healing Potion charge. Only a long rest refills it to one (`LONG_REST`). Short rests and wave entry preserve the remaining charge. Unused charges never accumulate. Combat and intermission share this charge. Drinking after a rest spends the charge for the next wave as well. Inventory consumables remain separate and do not restock.
+
+### Class recovery summary
 
 | Class  | Resource         | Short Rest  | Long Rest |
 | ------ | ---------------- | ----------- | --------- |
@@ -373,38 +383,40 @@ Include the final victory. The rest manager checks the stable key and commits th
 
 ## 9. Example Resource Management
 
-These examples hold maxima constant to isolate recovery. The illustrative Wizard uses the INT 16 example in [Wizard progression](classes/WIZARD.md#spellcasting-and-progression). The playable INT 18 Wizard starts with 7 HP and 18 MP. In a run, apply victory progression before resting and use the resulting maxima.
+These examples hold maxima constant to isolate recovery. The illustrative Wizard uses the INT 16 example in [Wizard progression](classes/WIZARD.md#spellcasting-and-progression). The playable INT 18 Wizard starts with 7 HP and a documented capacity of 10 MP. In a run, apply victory progression before resting and use the resulting maxima.
 
 ### Level 1 Wizard
 
+- INT 16 (+3).
 - Maximum HP: 8.
-- Maximum Mana: 16.
+- Maximum Mana: 9.
 
-| Event        | HP  | Mana  |
-| ------------ | --- | ----- |
-| Start Wave 1 | 8/8 | 16/16 |
-| End Wave 1   | 3/8 | 2/16  |
-| Short Rest   | 5/8 | 10/16 |
-| Start Wave 2 | 5/8 | 10/16 |
-| End Wave 2   | 2/8 | 1/16  |
-| Long Rest    | 8/8 | 16/16 |
-| Start Wave 3 | 8/8 | 16/16 |
+| Event        | HP  | MP  |
+| ------------ | --- | --- |
+| Start Wave 1 | 8/8 | 9/9 |
+| End Wave 1   | 3/8 | 3/9 |
+| Short Rest   | 5/8 | 7/9 |
+| Start Wave 2 | 5/8 | 7/9 |
+| End Wave 2   | 2/8 | 0/9 |
+| Long Rest    | 8/8 | 9/9 |
+| Start Wave 3 | 8/8 | 9/9 |
 
 ### Level 1 Cleric
 
+- WIS 16 (+3).
 - Maximum HP: 10.
-- Maximum Mana: 16.
+- Maximum Mana: 9.
 - Maximum Channel Divinity Charges: 1.
 
-| Event        | HP    | Mana  | Channel Divinity |
-| ------------ | ----- | ----- | ---------------- |
-| Start Wave 1 | 10/10 | 16/16 | 1/1              |
-| End Wave 1   | 4/10  | 3/16  | 0/1              |
-| Short Rest   | 6/10  | 11/16 | 1/1              |
-| Start Wave 2 | 6/10  | 11/16 | 1/1              |
-| End Wave 2   | 3/10  | 2/16  | 0/1              |
-| Long Rest    | 10/10 | 16/16 | 1/1              |
-| Start Wave 3 | 10/10 | 16/16 | 1/1              |
+| Event        | HP    | MP  | Channel Divinity |
+| ------------ | ----- | --- | ---------------- |
+| Start Wave 1 | 10/10 | 9/9 | 1/1              |
+| End Wave 1   | 4/10  | 3/9 | 0/1              |
+| Short Rest   | 6/10  | 7/9 | 1/1              |
+| Start Wave 2 | 6/10  | 7/9 | 1/1              |
+| End Wave 2   | 3/10  | 1/9 | 0/1              |
+| Long Rest    | 10/10 | 9/9 | 1/1              |
+| Start Wave 3 | 10/10 | 9/9 | 1/1              |
 
 ### Example Martial Character
 
@@ -488,11 +500,11 @@ HP: 5/12 → 8/12 (+3)
 
 Wizard
 HP: 3/8 → 5/8 (+2)
-MP: 2/16 → 10/16 (+8)
+MP: 3/9 → 7/9 (+4)
 
 Cleric
 HP: 4/10 → 6/10 (+2)
-MP: 3/16 → 11/16 (+8)
+MP: 3/9 → 7/9 (+4)
 Channel Divinity: 0/1 → 1/1
 
 Next Encounter: Wave 2
@@ -682,7 +694,8 @@ Future implementation tests must cover these cases.
 - Channel Divinity restoration.
 - Appropriate condition removal.
 - Persistent conditions remaining when required.
-- Consumables remaining unchanged.
+- Verify a spent Healing Potion stays empty through a short rest and wave entry. A long rest restores exactly one charge. Drinking during preparation leaves zero on entry.
+- Inventory consumables remaining unchanged.
 
 ### Wave-Based Development Recovery
 

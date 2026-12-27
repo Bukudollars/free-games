@@ -74,7 +74,7 @@ for (const [name, seed, actor, action, target, choice, key, cost] of [
     await id(`action-${choice}`).press("Enter");
     await expect(unit).toHaveAccessibleName(new RegExp(`${3 - cost} of 3 AP`));
     if (name === "Cleric")
-      await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "13");
+      await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "6");
   });
 }
 

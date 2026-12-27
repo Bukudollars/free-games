@@ -32,7 +32,7 @@ test("Burning Hands previews a cone, cancels and moves before resolving one cast
   await expect(action).toContainText("3 AP");
   await page.keyboard.press("Escape");
   await expect(id("unit-3")).toHaveAccessibleName(/3 of 3 AP/);
-  await expect(page.getByRole("meter", { name: "Wizard mana" })).toHaveAttribute("value", "18");
+  await expect(page.getByRole("meter", { name: "Wizard mana" })).toHaveAttribute("value", "10");
   await id("unit-1").click();
   await expect(action).toContainText("Move 4");
   await page.keyboard.press("Backspace");

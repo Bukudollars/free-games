@@ -42,18 +42,18 @@ it("validates every missile target and pays once for three independent hits", ()
     additionalHits: [{ damage: 2 }],
   });
   expect(random).toHaveBeenCalledTimes(3);
-  expect(wizard).toMatchObject({ mp: 15, ap: 1, attacks: 1 });
+  expect(wizard).toMatchObject({ mp: 7, ap: 1, attacks: 1 });
   expect(game.execute(cast)).toBeNull();
   for (let i = 0; i < game.units.length; i++) game.execute({ type: "end" });
-  expect(wizard.mp).toBe(15);
+  expect(wizard.mp).toBe(7);
 });
 it("applies capped short-rest mana recovery at victory and never from an individual kill", () => {
   const { game, wizard, imp, brute, cleric, fighter } = setup();
   expect(fighter.maxMP).toBe(0);
-  expect(cleric.maxMP).toBe(16);
+  expect(cleric.maxMP).toBe(9);
   imp.hp = 1;
   game.execute(game.focusedMissiles(imp));
-  expect(wizard.mp).toBe(15);
+  expect(wizard.mp).toBe(7);
   brute.tile.occupant = null;
   brute.tile = imp.tile;
   brute.tile.occupant = brute.id;
@@ -63,10 +63,10 @@ it("applies capped short-rest mana recovery at victory and never from an individ
   for (let i = 0; i < game.turns.order.length; i++) game.execute({ type: "end" });
   game.execute(game.focusedMissiles(brute));
   expect(game.result).toBe("Victory");
-  expect(wizard).toMatchObject({ mp: 18, maxMP: 18 });
-  expect(cleric).toMatchObject({ mp: 8, maxMP: 16, channelDivinityCharges: 1 });
-  expect(game.nextWave()?.units[cleric.id].mp).toBe(8);
-  expect(game.nextWave()?.units[wizard.id].mp).toBe(18);
+  expect(wizard).toMatchObject({ mp: 9, maxMP: 10 });
+  expect(cleric).toMatchObject({ mp: 4, maxMP: 9, channelDivinityCharges: 1 });
+  expect(game.nextWave()?.units[cleric.id].mp).toBe(4);
+  expect(game.nextWave()?.units[wizard.id].mp).toBe(9);
 });
 
 it("rejects full cover and plans a legal move before casting", () => {
@@ -79,10 +79,10 @@ it("rejects full cover and plans a legal move before casting", () => {
   const plan = game.tileActions(imp.tile).find((a) => a.type === "approach-missile");
   expect(plan?.cost).toBe(3);
   expect(random).not.toHaveBeenCalled();
-  expect(wizard).toMatchObject({ ap: 3, mp: 18 });
+  expect(wizard).toMatchObject({ ap: 3, mp: 10 });
   if (!plan) throw Error("Missing move to Magic Missile");
   for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
-  expect(wizard).toMatchObject({ ap: 0, mp: 15, attacks: 0 });
+  expect(wizard).toMatchObject({ ap: 0, mp: 7, attacks: 0 });
 });
 
 function clericTurn() {
@@ -132,7 +132,7 @@ it("casts Healing Word on living allies and self with one roll, capped HP and un
   });
   expect(fighter.hp).toBe(7);
   expect(game.execute({ type: "heal", tile: cleric.tile })).toMatchObject({ healing: 1 });
-  expect(cleric).toMatchObject({ hp: 10, mp: 10, ap: 1, attacks: 1, potionCharges: 1 });
+  expect(cleric).toMatchObject({ hp: 10, mp: 3, ap: 1, attacks: 1, potionCharges: 1 });
   expect(random).toHaveBeenCalledTimes(2);
   expect(game.log.at(-1)).toContain("Healing Word → Cleric");
 });
@@ -228,7 +228,7 @@ it("requires touch or an affordable approach for Cure Wounds", () => {
   expect(random).not.toHaveBeenCalled();
   expect(game.execute(plan.commands[1])).toMatchObject({ type: "heal", healing: 8 });
   expect(fighter.hp).toBe(9);
-  expect(cleric).toMatchObject({ ap: 0, mp: 13 });
+  expect(cleric).toMatchObject({ ap: 0, mp: 6 });
   expect(game.active).not.toBe(cleric);
 });
 
@@ -243,7 +243,7 @@ it("reuses a spell with the casting attribute of the class that knows it", () =>
   caster.hp = 1;
   expect(other.healingPreview("cure", caster)).toEqual({ bonus: 4, min: 5, max: 6 });
   expect(other.execute({ type: "cure", tile: caster.tile })).toMatchObject({ type: "heal" });
-  expect(caster).toMatchObject({ ap: 1, mp: 15 });
+  expect(caster).toMatchObject({ ap: 1, mp: 7 });
   expect(other.log.at(-1)).toContain("+ 4 INT");
   expect(wizard.spellIds).not.toContain("cure");
 });

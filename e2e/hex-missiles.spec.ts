@@ -25,7 +25,7 @@ for (const ids of [
     const confirm = controls.getByRole("button", { name: "Confirm" });
     const mana = page.getByRole("meter", { name: "Wizard mana" });
     const unchanged = async () => {
-      await expect(mana).toHaveAttribute("value", "18");
+      await expect(mana).toHaveAttribute("value", "10");
       await expect(id("unit-6")).toHaveAccessibleName(/3 of 3 AP/);
       await expect(id("log")).not.toContainText("Magic Missile →");
     };
@@ -67,7 +67,7 @@ for (const ids of [
     await confirm.press("Enter");
     await expect(controls).toHaveCount(0);
     await expect(id("unit-6")).toHaveAccessibleName(/1 of 3 AP/);
-    await expect(mana).toHaveAttribute("value", "15");
+    await expect(mana).toHaveAttribute("value", "7");
     await expect(id("impact")).toHaveCount(new Set(ids).size);
     await expect(id("log").getByText(/Magic Missile →/)).toHaveCount(new Set(ids).size);
     await expect(id("log").getByText(/Magic Missile · −3 MP/)).toHaveCount(1);
@@ -90,7 +90,7 @@ test("Confirm rechecks an allocation that went stale on the default board", asyn
   await confirm.press("Enter");
   await expect(id("missiles")).toHaveCount(0);
   await expect(id("unit-3")).toHaveAccessibleName(/3 of 3 AP/);
-  await expect(page.getByRole("meter", { name: "Wizard mana" })).toHaveAttribute("value", "18");
+  await expect(page.getByRole("meter", { name: "Wizard mana" })).toHaveAttribute("value", "10");
   expect(await id("log").innerText()).toBe(before);
 });
 

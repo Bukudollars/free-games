@@ -18,7 +18,7 @@ it("gives repeated monsters separate identities, tiles, rolls and mutable resour
     classId: "wizard",
     player: false,
     hp: 11,
-    mp: 8,
+    mp: 5,
     spellIds: [
       "fireBolt",
       "missile",
@@ -44,7 +44,7 @@ it("gives repeated monsters separate identities, tiles, rolls and mutable resour
   expect(b).toMatchObject({
     attributes: { intelligence: 8 },
     hp: 11,
-    mp: 8,
+    mp: 5,
     potionCharges: 1,
     spellIds: [
       "fireBolt",

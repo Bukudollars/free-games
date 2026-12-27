@@ -170,6 +170,7 @@ export function Intermission({
                             · MP {gain.mp.before} → {gain.mp.after}/{gain.mp.max} (+{gain.mp.gain})
                           </>
                         )}
+                        {gain.potion.gain > 0 && " · Potion refilled"}
                         {gain.channel.gain > 0 && <> · Channel Divinity +{gain.channel.gain}</>}
                       </div>
                     )}
@@ -214,7 +215,8 @@ export function Intermission({
               </p>
             ) : (
               <p className="mt-2 text-xs text-muted-foreground">
-                Use an unspent potion for 0 AP. Each hero gets one fresh charge next wave.
+                Drink for 0 AP. Potions refill only on a long rest. Drinking now uses your charge
+                for the next wave.
               </p>
             )}
             <p role="status" className="text-xs font-medium text-primary not-empty:mt-2">

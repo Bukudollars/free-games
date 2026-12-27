@@ -44,7 +44,7 @@ it("uses one shared roll and independent saves, includes allies, pays once and p
   // 12 fire, halved by the successful save, then by resistance.
   expect(fighter.hp).toBe(fighter.maxHP - 3);
   expect(random).toHaveBeenCalledTimes(6);
-  expect(wizard).toMatchObject({ ap: 1, mp: 15, attacks: 1 });
+  expect(wizard).toMatchObject({ ap: 1, mp: 7, attacks: 1 });
   expect(game.execute(cast)).toBeNull();
 });
 it("blocks flames behind solid terrain and rejects illegal casts before payment", () => {
@@ -87,5 +87,5 @@ it("aims from a fixed center through empty ground and rejects unaffordable or oc
   expect(random).not.toHaveBeenCalled();
   if (!plan) throw Error("Missing plan");
   expect(game.execute(plan.commands[0])).toMatchObject({ type: "attack", direction: aim });
-  expect(wizard).toMatchObject({ ap: 0, mp: 15 });
+  expect(wizard).toMatchObject({ ap: 0, mp: 7 });
 });

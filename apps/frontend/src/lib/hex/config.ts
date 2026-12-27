@@ -32,6 +32,12 @@ export const rules = {
   wavesPerLevel: 2,
   rest: restDefaults,
   monsters,
+  mana: {
+    baseStartingMana: 6,
+    spellcastingModifierContribution: 1,
+    manaPerAdditionalClassLevel: 3,
+  },
+  maxPotionCharges: 1,
   potionCost: 1,
   enemyPotionThreshold: 0.25,
   coverCost: 1,

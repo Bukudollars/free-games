@@ -17,7 +17,7 @@ for (const [seed, spell, name, cost, mp, ally, approach] of [
     const id = (key: string) => page.getByTestId(`hex-${key}`);
     const actor = id(seed === 1 ? "unit-3" : "unit-5");
     const meter = page.getByRole("meter", { name: seed === 1 ? "Wizard mana" : "Cleric mana" });
-    const start = seed === 1 ? 18 : 16;
+    const start = seed === 1 ? 10 : 9;
     if (ally)
       await page.setViewportSize(
         spell === "resistance" ? { width: 320, height: 568 } : { width: 375, height: 740 },
@@ -68,11 +68,11 @@ test("Blink Step selects an open tile by keyboard and spends only after confirma
   await expect(id("action-blinkStep")).toBeFocused();
   await page.keyboard.press("Backspace");
   const mana = page.getByRole("meter", { name: "Wizard mana" });
-  await expect(mana).toHaveAttribute("value", "18");
+  await expect(mana).toHaveAttribute("value", "10");
   await expect(id("blinkStep")).toBeEnabled();
   await id("blinkStep").press("Enter");
   await id("board").press("Enter");
   await id("action-blinkStep").click();
   await expect(id("unit-3")).toHaveAccessibleName(/2 of 3 AP/);
-  await expect(mana).toHaveAttribute("value", "15");
+  await expect(mana).toHaveAttribute("value", "7");
 });

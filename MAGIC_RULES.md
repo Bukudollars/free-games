@@ -2,7 +2,7 @@
 
 This is the authoritative reference for shared magic mechanics in Hex Tactics. Apply it alongside [general combat](COMBAT_RULES.md) and the relevant [class specification](#class-documentation-index).
 
-**Implementation status.** The Wizard and Cleric have MP bars. Mana persists between encounters and recovers through [scheduled rests](REST_RULES.md). Current actions are listed in the class files. Spell selection, reactions, modifiers and the spellbook remain planned.
+**Implementation status.** The Wizard and Cleric use the reduced capacity below. The Wizard and Cleric have MP bars. Mana persists between encounters and recovers through [scheduled rests](REST_RULES.md). Current actions are listed in the class files. Spell selection, reactions, modifiers and the spellbook remain planned.
 
 ## Table of Contents
 
@@ -11,6 +11,7 @@ This is the authoritative reference for shared magic mechanics in Hex Tactics. A
 1. [Mana System](#mana-system)
    - [Mana Progression](#mana-progression)
    - [Mana Recovery](#mana-recovery)
+   - [Spell Availability Reference](#spell-availability-reference)
 1. [Spell Knowledge and Progression](#spell-knowledge-and-progression)
    - [Spell Progression Table](#spell-progression-table)
 1. [Hybrid Cantrip System](#hybrid-cantrip-system)
@@ -80,50 +81,100 @@ Use the permanent attribute score for maximum MP. Class level and spell level ar
 
 `Spell Save DC = 8 + Spellcasting Modifier + Proficiency Bonus + applicable DC bonuses`
 
-`Starting Maximum Mana = 10 + (Spellcasting Modifier × 2)`
-
-`Additional Mana Per Class Level = 3 + Spellcasting Modifier`
-
-`Maximum Mana = 10 + (Spellcasting Modifier × 2) + ((Class Level - 1) × (3 + Spellcasting Modifier))`
-
-Recalculate maximum mana when the spellcasting attribute permanently changes.
-
-Current mana must never fall below zero or exceed maximum mana.
-
 ## Mana System
 
 ### Mana Progression
 
-This progression holds the spellcasting attribute at 16.
+The Wizard (INT) and Cleric (WIS) share this standard. The reduced pool makes the choice between spending now and saving for a later encounter consequential. Cantrips provide sustained offense while leveled spells buy damage, healing, control and utility. Martial characters retain an endurance advantage. Casters should mix cantrips with high-impact casts and budget for healing and consumables. Fixed growth limits late-game inflation and makes upcasting a deliberate investment. The existing short and long rests still govern recovery.
 
-| Class Level | Maximum Mana |
-| ----------- | ------------ |
-| 1           | 16           |
-| 2           | 22           |
-| 3           | 28           |
-| 4           | 34           |
-| 5           | 40           |
-| 6           | 46           |
-| 7           | 52           |
-| 8           | 58           |
-| 9           | 64           |
-| 10          | 70           |
-| 11          | 76           |
-| 12          | 82           |
-| 13          | 88           |
-| 14          | 94           |
-| 15          | 100          |
-| 16          | 106          |
-| 17          | 112          |
-| 18          | 118          |
-| 19          | 124          |
-| 20          | 130          |
+- `Spellcasting Modifier = floor((Spellcasting Attribute - 10) / 2)`
+- `Starting Maximum Mana = 6 + Spellcasting Modifier`
+- `Additional Mana Per Class Level = 3`
+- `Base Maximum Mana = 6 + Spellcasting Modifier + ((Class Level - 1) × 3)`
+- `Total Maximum Mana = Base Maximum Mana + Applicable Equipment Mana Bonuses + Applicable Class Feature Mana Bonuses + Other Explicit Maximum Mana Modifiers`
+
+```js
+function calculateBaseMaximumMana(classLevel, spellcastingModifier) {
+  return 6 + spellcastingModifier + (classLevel - 1) * 3;
+}
+```
+
+Apply the permanent modifier once. Increasing INT from 16 (+3) to 18 (+4) permanently adds 1 MP of capacity at any level. Each additional class level independently adds 3 MP. Never multiply the modifier by level or recalculate past gains with a higher rate.
+
+Keep current MP between zero and total maximum. A lower maximum clamps current MP. Raising capacity, changing equipment, recomputing stats or leveling up never restores spent MP. Only a separate recovery rule can grant MP. Classes without mana gain none. Future classes may explicitly define exceptions in their class sheets.
+
+#### Standard Full-Caster Mana Progression
+
+Hold the score at 16 (+3) with no bonuses. Short rest shows the allowance before clamping to missing MP. Long rest shows final MP. [REST_RULES.md](REST_RULES.md#5-mana-recovery) governs recovery.
+
+| Class Level | Maximum Mana | Short Rest Recovery | Long Rest Maximum |
+| ----------- | ------------ | ------------------- | ----------------- |
+| 1           | 9            | 4                   | 9                 |
+| 2           | 12           | 6                   | 12                |
+| 3           | 15           | 7                   | 15                |
+| 4           | 18           | 9                   | 18                |
+| 5           | 21           | 10                  | 21                |
+| 6           | 24           | 12                  | 24                |
+| 7           | 27           | 13                  | 27                |
+| 8           | 30           | 15                  | 30                |
+| 9           | 33           | 16                  | 33                |
+| 10          | 36           | 18                  | 36                |
+| 11          | 39           | 19                  | 39                |
+| 12          | 42           | 21                  | 42                |
+| 13          | 45           | 22                  | 45                |
+| 14          | 48           | 24                  | 48                |
+| 15          | 51           | 25                  | 51                |
+| 16          | 54           | 27                  | 54                |
+| 17          | 57           | 28                  | 57                |
+| 18          | 60           | 30                  | 60                |
+| 19          | 63           | 31                  | 63                |
+| 20          | 66           | 33                  | 66                |
+
+#### Starting Mana by Spellcasting Attribute
+
+| Spellcasting Attribute | Modifier | Level 1 Maximum Mana |
+| ---------------------- | -------- | -------------------- |
+| 8                      | -1       | 5                    |
+| 10                     | +0       | 6                    |
+| 12                     | +1       | 7                    |
+| 14                     | +2       | 8                    |
+| 16                     | +3       | 9                    |
+| 18                     | +4       | 10                   |
+| 20                     | +5       | 11                   |
+
+#### Mana Progression by Attribute
+
+| Level | +2 Modifier | +3 Modifier | +4 Modifier | +5 Modifier |
+| ----- | ----------- | ----------- | ----------- | ----------- |
+| 1     | 8           | 9           | 10          | 11          |
+| 2     | 11          | 12          | 13          | 14          |
+| 3     | 14          | 15          | 16          | 17          |
+| 5     | 20          | 21          | 22          | 23          |
+| 10    | 35          | 36          | 37          | 38          |
+| 15    | 50          | 51          | 52          | 53          |
+| 20    | 65          | 66          | 67          | 68          |
+
+#### Mana Economy and Balancing Reference
+
+For a level 1 caster with a +3 modifier and no bonuses, assume the full short-rest allowance fits below the cap. The budget ends before the long rest.
+
+| Resource                                  | Value |
+| ----------------------------------------- | ----- |
+| Maximum Mana                              | 9     |
+| Standard Level 1 Spell Cost               | 3     |
+| Standard Spells from Full Mana            | 3     |
+| Short Rest Mana Recovery                  | 4     |
+| Maximum Mana Available Across Two Waves   | 13    |
+| Standard Level 1 Spells Across Two Waves  | 4     |
+| Remaining Mana After Four Standard Spells | 1     |
+
+These figures guide encounter balance. Actual cast counts depend on spell costs, equipment, class features, consumables and explicit recovery. A Cleric spending MP on offense has less available for healing.
 
 ### Mana Recovery
 
 Begin a fresh development session with full MP. Spend mana when a spell is successfully committed. Mana persists through turns, rounds, enemy defeats and encounter boundaries without passive regeneration. Prepared cantrips remain available at zero MP. Explicit effects such as mana potions or class abilities may restore MP.
 
-The temporary scheduler requests a [rest](REST_RULES.md#5-mana-recovery) after each successful wave. A short rest adds 50% of current maximum MP and a long rest fills MP. Use the applicable maximum after permanent level and attribute changes and relevant equipment bonuses. Changing equipment grants no MP. See the [Wizard example](classes/WIZARD.md#wave-example).
+The temporary scheduler requests a [rest](REST_RULES.md#5-mana-recovery) after each successful wave. A short rest adds 50% of current maximum MP and a long rest fills MP. Use the applicable maximum after permanent level and attribute changes and relevant equipment bonuses. Changing equipment grants no MP. See the [Wizard example](classes/WIZARD.md#wizard-resource-management-example).
 
 ### Standard Spell Mana Costs
 
@@ -143,6 +194,22 @@ The temporary scheduler requests a [rest](REST_RULES.md#5-mana-recovery) after e
 Individual spells may override these costs based on their power, utility, duration, area of effect, and targeting requirements.
 
 Explicit spell-specific mana costs take precedence over the standard mana cost table.
+
+### Spell Availability Reference
+
+At each existing rank unlock, a caster with a constant +3 modifier starts at full MP without bonuses and casts once at the standard cost. Higher ranks take a growing share of the pool. Spell overrides and upcasting prices still apply.
+
+| Class Level | Maximum Spell Rank | Maximum Mana | Highest Rank Cost | Remaining MP After One Cast |
+| ----------- | ------------------ | ------------ | ----------------- | --------------------------- |
+| 1           | 1                  | 9            | 3                 | 6                           |
+| 3           | 2                  | 15           | 5                 | 10                          |
+| 5           | 3                  | 21           | 8                 | 13                          |
+| 7           | 4                  | 27           | 12                | 15                          |
+| 9           | 5                  | 33           | 17                | 16                          |
+| 11          | 6                  | 39           | 23                | 16                          |
+| 13          | 7                  | 45           | 30                | 15                          |
+| 15          | 8                  | 51           | 38                | 13                          |
+| 17          | 9                  | 57           | 47                | 10                          |
 
 ## Spell Knowledge and Progression
 
@@ -781,6 +848,7 @@ Extend the definition above with equivalent fields for these groups.
 - Use data-driven spell definitions.
 - Avoid hardcoding individual spells throughout combat logic.
 - Centralize mana calculations and resource validation.
+- Centralize standard capacity in `ManaSystem` with `baseStartingMana: 6`, `spellcastingModifierContribution: 1` and `manaPerAdditionalClassLevel: 3`. Class definitions supply the attribute and any explicit exception. Use one shared calculation.
 - Keep mana recovery separate from spellcasting calculations.
 - Route rest recovery through [RestManager](REST_RULES.md#13-resting-architecture). ManaSystem never listens for wave completion.
 - Prevent duplicate wave completion events from restoring resources multiple times.
@@ -796,7 +864,21 @@ Cover the following cases when implementing magic.
 
 ### Mana
 
-- Starting mana calculations.
+Use these regression cases at +3 with no bonuses.
+
+| Class Level | Expected Maximum Mana |
+| ----------- | --------------------- |
+| 1           | 9                     |
+| 2           | 12                    |
+| 3           | 15                    |
+| 5           | 21                    |
+| 10          | 36                    |
+| 15          | 51                    |
+| 20          | 66                    |
+
+- Check level 1 modifiers +2, +3, +4 and +5 against 8, 9, 10 and 11 MP. A change from +3 to +4 adds exactly 1 capacity at any level. Gaining a level at fixed modifier adds exactly 3.
+- Verify equipment bonuses, clamping on removal and no free MP from repeated swaps, leveling or stat recalculation. Check both bounds, including zero.
+- Verify unchanged spell prices, overrides, unlocks, upcasting prices, cantrip AP and damage progression. Empowered Spell and Divine Grace add no MP cost. Channel Divinity works at zero MP with a charge and valid target.
 - Spellcasting modifier changes.
 - Level-up mana progression.
 - Spell-specific mana costs.
@@ -806,6 +888,8 @@ Cover the following cases when implementing magic.
 - Invalid casts consuming no mana.
 
 ### Mana Recovery Tests
+
+- Verify short-rest gains of 4, 7 and 10 MP from empty pools of 9, 15 and 21. At 7/9 gain only 2. A long rest fills the pool.
 
 - Full MP on a fresh session and carryover into subsequent encounters.
 - Mana remaining unchanged between normal turns.

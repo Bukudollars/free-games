@@ -162,7 +162,8 @@ export class CombatManager {
       if (unit.player) unit.spellIds = loadout(unit, this.config, hero?.spellIds);
       if (hero) {
         unit.hp = hero.hp;
-        unit.mp = hero.mp;
+        unit.mp = Math.min(hero.mp, unit.maxMP);
+        unit.potionCharges = hero.potionCharges;
         unit.channelDivinityCharges = hero.channelDivinityCharges;
         if (!unit.hp) tile.occupant = null;
       }
@@ -232,6 +233,7 @@ export class CombatManager {
         statsAtLevel(slots[hero.id], hero.level + 1, this.config, hero.activeSet),
         { spellIds: hero.spellIds },
       );
+      hero.mp = Math.min(hero.mp, hero.maxMP);
       const { gain } = hero;
       const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
       this.log.push(
@@ -245,7 +247,7 @@ export class CombatManager {
     if (type) {
       const summary = this.rest.resolve(type, this.wave, this.units, this.config);
       this.log.push(
-        `${type === "short" ? "Short" : "Long"} rest · ${summary.members.map(({ name, hp, mp }) => `${name} +${hp.gain} HP${mp.max ? ` +${mp.gain} MP` : ""}`).join(" · ")}`,
+        `${type === "short" ? "Short" : "Long"} rest · ${summary.members.map(({ name, hp, mp, potion }) => `${name} +${hp.gain} HP${mp.max ? ` +${mp.gain} MP` : ""}${potion.gain ? " · Potion refilled" : ""}`).join(" · ")}`,
       );
     }
   }

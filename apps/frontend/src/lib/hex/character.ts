@@ -18,6 +18,14 @@ export const attributeNames = {
 
 type AttributeGain = { stat: keyof Attributes; before: number; after: number };
 
+export function baseMaximumMana(level: number, modifier: number, mana: Rules["mana"]) {
+  return (
+    mana.baseStartingMana +
+    modifier * mana.spellcastingModifierContribution +
+    (level - 1) * mana.manaPerAdditionalClassLevel
+  );
+}
+
 // Build a fresh stat block before initiative is sorted. Replaying the deterministic
 // gains keeps party templates and previous combat snapshots untouched.
 export function statsAtLevel(source: number | Slot, level: number, config: Rules, set: SetId = 1) {
@@ -80,9 +88,7 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     spellSaveDC: spellAttackBonus === undefined ? undefined : 8 + spellAttackBonus,
     maxMP:
       monster?.maxMP ??
-      (castingModifier === undefined
-        ? 0
-        : 10 + 2 * castingModifier + (level - 1) * (3 + castingModifier)),
+      (castingModifier === undefined ? 0 : baseMaximumMana(level, castingModifier, config.mana)),
   };
 }
 
@@ -147,7 +153,7 @@ export function character(
     mp: stats.maxMP,
     initiative: roll + stats.initiativeBonus,
     ap: 0,
-    potionCharges: 1,
+    potionCharges: config.maxPotionCharges,
     channelDivinityCharges: stats.classId
       ? (config.classes[stats.classId].channelDivinityCharges ?? 0)
       : 0,

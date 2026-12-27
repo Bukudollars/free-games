@@ -89,7 +89,7 @@ it("checks the chosen weapon or spell even after switching sets", () => {
   expect(game.preview(brute, "divine").stats).toMatchObject({ adjacentPenalty: 3, modifier: 2 });
   game.execute({ type: "switch", set: 2 });
   expect(game.preview(brute).stats).toMatchObject({ modifier: -1, adjacentPenalty: 3 });
-  expect(actor).toMatchObject({ mp: 16, ap: 2, attacks: 0, spellSaveDC: 13 });
+  expect(actor).toMatchObject({ mp: 9, ap: 2, attacks: 0, spellSaveDC: 13 });
 });
 
 it("penalizes Fire Bolt but preserves auto hits, damage, costs and save DC", () => {
@@ -98,7 +98,7 @@ it("penalizes Fire Bolt but preserves auto hits, damage, costs and save DC", () 
   expect(game.preview(brute, "missile").stats).toMatchObject({ hit: 100, adjacentPenalty: 0 });
   expect(game.preview(brute).stats).toMatchObject({ modifier: 1, adjacentPenalty: 0 });
   game.execute(game.focusedMissiles(brute));
-  expect(actor).toMatchObject({ mp: 15, ap: 1, attacks: 0, spellSaveDC: 14 });
+  expect(actor).toMatchObject({ mp: 7, ap: 1, attacks: 0, spellSaveDC: 14 });
 });
 
 it("combines a Wizard staff strike and Fire Bolt without changing equipment", () => {
@@ -128,7 +128,7 @@ it("combines a Wizard staff strike and Fire Bolt without changing equipment", ()
     mainHand: "Quarterstaff",
     activeSet: 1,
     ap: 0,
-    mp: 18,
+    mp: 10,
     attacks: 2,
   });
 });

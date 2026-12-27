@@ -69,7 +69,7 @@ it.each(elements)("requires a choice and resolves %s Orb against the chosen defe
   expect(game.execute({ type: "chromaticOrb", tile })).toBeNull();
   expect(random).not.toHaveBeenCalled();
   expect(game.execute({ type: "chromaticOrb", tile, element })).toMatchObject({ damage: 30 });
-  expect(wizard).toMatchObject({ ap: 1, mp: 15, attacks: 1 });
+  expect(wizard).toMatchObject({ ap: 1, mp: 7, attacks: 1 });
 });
 it("teleports without a route, respecting walls, occupancy and range", () => {
   const { game, wizard, brute, tile } = encounter(1, "blinkStep");
@@ -82,7 +82,7 @@ it("teleports without a route, respecting walls, occupancy and range", () => {
   expect(game.execute({ type: "blinkStep", tile: landing })).toBeNull();
   tile.terrain = undefined;
   expect(game.execute({ type: "blinkStep", tile: landing })).toBeTruthy();
-  expect(wizard).toMatchObject({ ap: 2, mp: 15, attacks: 0 });
+  expect(wizard).toMatchObject({ ap: 2, mp: 7, attacks: 0 });
   expect(from.occupant).toBeNull();
   expect(landing.occupant).toBe(wizard.id);
 });
@@ -104,7 +104,7 @@ it("validates the entire Bless group, charges once and adds a d4 on attacks", ()
     expect(game.execute({ ...cast, extra })).toBeNull();
   expect(random).not.toHaveBeenCalled();
   expect(game.execute({ ...cast, extra: [wizard.tile, ranger.tile] })).toBeTruthy();
-  expect(cleric).toMatchObject({ ap: 1, mp: 13, attacks: 0 });
+  expect(cleric).toMatchObject({ ap: 1, mp: 6, attacks: 0 });
   for (const u of [fighter, ranger, wizard]) expect(u.effects.bless?.turns).toBe(3);
   while (game.active !== ranger) game.execute({ type: "end" });
   expect(game.execute({ type: "attack", tile: imp.tile })).toBeTruthy();
@@ -117,7 +117,7 @@ it("applies Shield of Faith and Resistance to allies without healing, spending c
   expect(armorClass(fighter)).toBe(ac + 2);
   expect(game.execute({ type: "resistance", tile: wizard.tile })).toBeTruthy();
   expect(wizard.effects.resistance?.value).toBe(4);
-  expect(cleric).toMatchObject({ ap: 1, mp: 14, attacks: 0, potionCharges: 1 });
+  expect(cleric).toMatchObject({ ap: 1, mp: 7, attacks: 0, potionCharges: 1 });
   for (let n = 0; n < 3; n++) {
     while (game.active !== fighter) game.execute({ type: "end" });
     game.execute({ type: "end" });

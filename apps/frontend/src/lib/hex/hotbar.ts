@@ -152,12 +152,12 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
     group: "utility",
     ap: rules.potionCost,
     count: actor.potionCharges,
-    detail: `Restore 2d${sides}+${bonus} HP · One charge per wave`,
+    detail: `Restore 2d${sides}+${bonus} HP · Refills on long rest`,
     reason: game.potionHealingLimit
       ? undefined
       : actor.potionCharges
         ? "Already at full HP"
-        : "Potion used this wave",
+        : "Empty · Refills on long rest",
   });
   return slots;
 }

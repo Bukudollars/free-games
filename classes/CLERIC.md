@@ -13,7 +13,9 @@ This is the authoritative Cleric specification for Hex Tactics. Follow the [shar
 1. [Starting Equipment](#starting-equipment)
 1. [Divine Spellcasting](#divine-spellcasting)
    - [Spell Knowledge and Progression](#spell-knowledge-and-progression)
+   - [Cleric Mana Progression](#cleric-mana-progression)
 1. [Cleric Resource Recovery](#cleric-resource-recovery)
+   - [Cleric Resource Management Example](#cleric-resource-management-example)
 1. [Cleric Class Abilities](#cleric-class-abilities)
    - [Divine Grace](#divine-grace)
    - [Channel Divinity](#channel-divinity)
@@ -82,23 +84,26 @@ These are default starting attributes and must remain configurable.
 
 ## Level 1 Derived Statistics
 
-| Statistic                | Value   |
-| ------------------------ | ------- |
-| Maximum HP               | 10      |
-| Maximum Mana             | 16      |
-| Armor Class              | 16      |
-| Movement Speed           | 6 hexes |
-| Action Points            | 3       |
-| Proficiency Bonus        | +2      |
-| Melee Attack Bonus       | +4      |
-| Spell Attack Bonus       | +5      |
-| Spell Save DC            | 13      |
-| Initiative               | +0      |
-| Channel Divinity Charges | 1       |
+| Statistic                        | Value   |
+| -------------------------------- | ------- |
+| Maximum HP                       | 10      |
+| Wisdom                           | 16      |
+| Wisdom Modifier                  | +3      |
+| Maximum Mana                     | 9       |
+| Mana Gained Per Additional Level | 3       |
+| Short Rest Mana Recovery         | 4       |
+| Long Rest Mana Recovery          | Full    |
+| Armor Class                      | 16      |
+| Movement Speed                   | 6 hexes |
+| Action Points                    | 3       |
+| Proficiency Bonus                | +2      |
+| Melee Attack Bonus               | +4      |
+| Spell Attack Bonus               | +5      |
+| Spell Save DC                    | 13      |
+| Initiative                       | +0      |
+| Channel Divinity Charges         | 1       |
 
 `Starting HP = 8 + Constitution Modifier`
-
-`Starting Mana = 10 + (Wisdom Modifier × 2)`
 
 `Spell Attack Bonus = Wisdom Modifier + Proficiency Bonus + applicable spell accuracy bonuses`
 
@@ -106,13 +111,13 @@ These are default starting attributes and must remain configurable.
 
 ## Starting Equipment
 
-| Equipment      | Effect                                |
-| -------------- | ------------------------------------- |
-| Mace           | 1d6 + STR modifier bludgeoning damage |
-| Scale Mail     | 14 AC + DEX modifier, maximum +2      |
-| Shield         | +2 AC                                 |
-| Holy Symbol    | Carried symbol, optional for casting  |
-| Healing Potion | Restore 2d4+2 HP                      |
+| Equipment      | Effect                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Mace           | 1d6 + STR modifier bludgeoning damage                                                       |
+| Scale Mail     | 14 AC + DEX modifier, maximum +2                                                            |
+| Shield         | +2 AC                                                                                       |
+| Holy Symbol    | Carried symbol, optional for casting                                                        |
+| Healing Potion | Restore 2d4+2 HP. One charge [refills only on a long rest](../REST_RULES.md#healing-potion) |
 
 The secondary set uses a light crossbow (1d8 + DEX piercing, range 8) without the shield, for AC 14. Switching preserves divine spells.
 
@@ -135,6 +140,16 @@ Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [stand
 - Clerics do not automatically gain access to Wizard-exclusive spells.
 - Clerics do not receive Empowered Spell.
 
+### Cleric Mana Progression
+
+Use the [shared capacity calculation](../MAGIC_RULES.md#mana-progression) with Wisdom as the primary spellcasting attribute.
+
+- `Wisdom Modifier = floor((Wisdom - 10) / 2)`
+- `Starting Maximum Mana = 6 + Wisdom Modifier`
+- `Base Maximum Mana = 6 + Wisdom Modifier + ((Cleric Level - 1) × 3)`
+
+Each additional Cleric level grants 3 MP of capacity. Add equipment, class feature and other explicit bonuses separately. Apply [rest recovery](../REST_RULES.md#5-mana-recovery) after recalculation.
+
 ## Cleric Resource Recovery
 
 Follow the [standard rest rules](../REST_RULES.md). Mana persists across encounters. See the [level 1 Cleric example](../REST_RULES.md#level-1-cleric).
@@ -148,6 +163,32 @@ Follow the [standard rest rules](../REST_RULES.md). Mana persists across encount
 Turn Undead and Divine Restoration share one short-rest pool. Both rest types refill it, so the temporary schedule makes it available after every successful wave. Encounter completion alone grants no charges.
 
 Divine Grace costs 1 additional AP and zero additional MP and needs no recharge. Healing spells retain their normal costs. Resting spends no spells or MP and preserves known spells.
+
+### Cleric Resource Management Example
+
+Hold level 1 and Wisdom 16 (+3) constant to isolate spending. These examples include planned abilities and assume eligible targets and the listed spells available in each wave. They show selected actions across turns and need not spend every AP.
+
+#### Wave 1
+
+| Turn  | Action             | Mana Spent | Remaining MP | Channel Divinity |
+| ----- | ------------------ | ---------- | ------------ | ---------------- |
+| Start | Full resources     | 0          | 9            | 1                |
+| 1     | Bless              | 3          | 6            | 1                |
+| 2     | Sacred Flame       | 0          | 6            | 1                |
+| 3     | Cure Wounds        | 3          | 3            | 1                |
+| 4     | Divine Restoration | 0          | 3            | 0                |
+| Rest  | Short Rest         | Recover 4  | 7            | 1                |
+
+#### Wave 2
+
+| Turn  | Action                     | Mana Spent | Remaining MP | Channel Divinity |
+| ----- | -------------------------- | ---------- | ------------ | ---------------- |
+| Start | Previous resources         | 0          | 7            | 1                |
+| 1     | Guiding Bolt               | 3          | 4            | 1                |
+| 2     | Divine Bolt                | 0          | 4            | 1                |
+| 3     | Divine Grace + Cure Wounds | 3          | 1            | 1                |
+| 4     | Divine Restoration         | 0          | 1            | 0                |
+| Rest  | Long Rest                  | Recover 8  | 9            | 1                |
 
 ## Cleric Class Abilities
 

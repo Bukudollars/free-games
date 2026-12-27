@@ -86,7 +86,7 @@ it("refreshes incompatibility, potion charges and approach choices from live sta
   actor.hp--;
   expect(slot("potion")?.reason).toBeUndefined();
   game.execute({ type: "potion" });
-  expect(slot("potion")).toMatchObject({ count: 0, reason: "Potion used this wave" });
+  expect(slot("potion")).toMatchObject({ count: 0, reason: "Empty · Refills on long rest" });
   expect(actor.ap).toBe(1);
 });
 it("shows mana and target restrictions and uses customized spell costs", () => {

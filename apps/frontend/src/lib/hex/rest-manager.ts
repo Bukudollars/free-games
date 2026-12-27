@@ -30,12 +30,14 @@ function recovery(before: number, max: number, rate: number, minimum: number) {
   return { before, after, max, gain: after - before };
 }
 
-function plan(hero: Character, rates: Settings["short"], rules: Rules) {
+function plan(hero: Character, type: RestType, rules: Rules) {
+  const rates = rules.rest[type];
   const charges = hero.classId ? (rules.classes[hero.classId].channelDivinityCharges ?? 0) : 0;
   return {
     name: hero.name,
     hp: recovery(hero.hp, hero.maxHP, rates.hp, rules.rest.minimum),
     mp: recovery(hero.mp, hero.maxMP, rates.mp, rules.rest.minimum),
+    potion: recovery(hero.potionCharges, rules.maxPotionCharges, type === "long" ? 1 : 0, 1),
     channel: recovery(hero.channelDivinityCharges, charges, 1, 1),
   };
 }
@@ -59,13 +61,14 @@ export class RestManager {
     )
       throw Error("Invalid rest recovery settings.");
     const party = units.filter((u) => u.player);
-    const members = party.map((hero) => plan(hero, rates, rules));
+    const members = party.map((hero) => plan(hero, type, rules));
     for (const [i, hero] of party.entries()) {
-      const { hp, mp, channel } = members[i];
+      const { hp, mp, channel, potion } = members[i];
       hero.ap = hero.maxAP;
       hero.attacks = 0;
       hero.hp = hp.after;
       hero.mp = mp.after;
+      hero.potionCharges = potion.after;
       hero.channelDivinityCharges = channel.after;
     }
     this.completed = { wave, type, members };

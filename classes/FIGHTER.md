@@ -25,7 +25,7 @@ The Fighter is a Strength-based front-line combatant. Close to one hex, then cho
 
 ## Starting Equipment and Proficiencies
 
-The Fighter starts with a one-handed [longsword](https://roll20.net/compendium/dnd5e/Longsword) (1d8 + STR slashing), chain mail (AC 16 without DEX), a shield (+2 AC), two handaxes, an explorer’s pack and one Healing Potion action charge per encounter.
+The Fighter starts with a one-handed [longsword](https://roll20.net/compendium/dnd5e/Longsword) (1d8 + STR slashing), chain mail (AC 16 without DEX), a shield (+2 AC), two handaxes, an explorer’s pack and one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion).
 
 The secondary set uses a greatsword (2d6 + STR slashing, 3d6 + STR for Power Attack). Switching to it removes the shield and ends Raise Shield, leaving AC 16.
 
@@ -44,7 +44,7 @@ Both rolls use the current attack penalty. Power Attack counts as two attacks ev
 
 ## Resource Recovery
 
-The Fighter uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes consumables.
+The Fighter uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes inventory consumables.
 
 ## Weapon Mastery
 

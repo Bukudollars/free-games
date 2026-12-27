@@ -84,7 +84,7 @@ async function reachIntermission(page: Page) {
   await expect(dialog.getByRole("button", { name: "Fire Bolt" })).toBeDisabled();
   await expect(move).toBeEnabled();
   await expect(queue).toHaveText(["Ranger", "Cleric", "Brute", "Fighter"]);
-  await expect(dialog.getByRole("meter", { name: "Wizard mana" })).toHaveAttribute("value", "18");
+  await expect(dialog.getByRole("meter", { name: "Wizard mana" })).toHaveAttribute("value", "10");
   await expect(page.getByTestId("hex-log")).toContainText("Wizard · Fire Bolt → Imp");
   await end.click();
   await expect(turn).toContainText("Ranger");
@@ -114,7 +114,7 @@ async function reachIntermission(page: Page) {
   const recovery = page.getByTestId("hex-rest");
   await expect(recovery).toContainText("Wave 1 complete · Short rest");
   await expect(recovery).toContainText("HP 0 → 3/13 (+3)");
-  await expect(recovery).toContainText("MP 18 → 18/18 (+0)");
+  await expect(recovery).toContainText("MP 10 → 10/10 (+0)");
   const reward = page.getByTestId("hex-level-up");
   await expect(reward).toHaveCount(0);
   return { dialog, fighter, turn, queue, end, recovery, reward, impacts };
@@ -153,7 +153,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(turn).toContainText("Cleric");
   await expect(dialog.getByText("Level 1 · WIS 16")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Divine Bolt" })).toBeEnabled();
-  await expect(dialog.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "16");
+  await expect(dialog.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "9");
   await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/Cleric, 10 HP/);
   for (const target of [
     "bolt2",
@@ -208,7 +208,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(dialog).toContainText("Both waves cleared!");
   await expect(recovery).toContainText("Wave 2 complete · Long rest");
   await expect(recovery).toContainText("HP 0 → 17/17 (+17)");
-  await expect(recovery).toContainText("MP 16 → 25/25 (+9)");
+  await expect(recovery).toContainText("MP 9 → 13/13 (+4)");
   await expect(reward).toContainText("Level 2");
   await expect(reward.getByRole("listitem")).toHaveText([
     "Fighter+9 max HPSTR 18 → 20",
@@ -242,7 +242,7 @@ test("a fallen Fighter recovers, receives both spells and acts in wave two", asy
   const log = page.getByTestId("hex-log");
   const toggle = page.getByTestId("game-fullscreen");
   await expect(panel).toContainText("Recovered · returns next wave");
-  await expect(panel).toContainText("+4–7 HP · 3 MP (13 left)");
+  await expect(panel).toContainText("+4–7 HP · 3 MP (6 left)");
   await page.setViewportSize({ width: 375, height: 740 });
   await panel.getByRole("button", { name: "Cast Healing Word" }).press("Enter");
   await expect(recovery).toContainText("HP 7/13");
@@ -250,11 +250,11 @@ test("a fallen Fighter recovers, receives both spells and acts in wave two", asy
   await toggle.click();
   await expect(toggle).toHaveAccessibleName("Exit fullscreen");
   await panel.getByRole("combobox", { name: "Healing ability" }).selectOption("cure");
-  await expect(panel).toContainText("+4–6 HP · 3 MP (10 left)");
+  await expect(panel).toContainText("+4–6 HP · 3 MP (3 left)");
   await panel.getByRole("button", { name: "Cast Cure Wounds" }).click();
   await expect(log).toContainText("Cleric · Cure Wounds → Fighter");
   await expect(recovery).toContainText("HP 11/13");
-  await expect(recovery).toContainText("MP 10/16");
+  await expect(recovery).toContainText("MP 3/9");
   await expect(recovery).toContainText("HP 0 → 3/13 (+3)");
   await expect(panel.getByRole("status")).toContainText("Fighter +4 HP");
   await toggle.click();
@@ -265,7 +265,7 @@ test("a fallen Fighter recovers, receives both spells and acts in wave two", asy
   await expect(fighter).toBeVisible();
   await expect(fighter).toHaveAccessibleName(/Fighter, 11 HP/);
   await expect(turn).toContainText("Cleric");
-  await expect(dialog.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "10");
+  await expect(dialog.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "3");
   await end.click();
   await expect(turn).toContainText("Wizard");
   await end.click();
@@ -601,22 +601,22 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
   await id("unit-1").click();
   await id("action-missile").focus();
   await expect(id("odds")).toContainText("Automatic hit");
-  await expect(id("odds")).toContainText("15 MP left");
+  await expect(id("odds")).toContainText("7 MP left");
   await page.keyboard.press("Escape");
-  await expect(mana).toHaveAttribute("value", "18");
+  await expect(mana).toHaveAttribute("value", "10");
   await id("unit-1").click();
   await id("action-missile").click();
   const controls = id("missiles");
   await expect(controls).toContainText("2 remaining");
   await expect(id("missile-count-1")).toHaveText("×1");
-  await expect(mana).toHaveAttribute("value", "18");
+  await expect(mana).toHaveAttribute("value", "10");
   await controls.getByRole("button", { name: "Undo" }).click();
   await expect(controls).toContainText("3 remaining");
   for (let i = 0; i < 3; i++) await id("unit-1").click();
   await expect(id("missile-count-1")).toHaveText("×3");
-  await expect(mana).toHaveAttribute("value", "18");
+  await expect(mana).toHaveAttribute("value", "10");
   await controls.getByRole("button", { name: "Confirm" }).press("Enter");
-  await expect(mana).toHaveAttribute("value", "15");
+  await expect(mana).toHaveAttribute("value", "7");
   await expect(id("unit-3")).toHaveAccessibleName(/1 of 3 AP/);
   await expect(id("log")).toContainText("Magic Missile → Imp");
 });
@@ -638,7 +638,7 @@ test("Cleric previews, cancels and casts Healing Word without Power Attack", asy
   await id("unit-5").click();
   await id("action-heal").click();
   await expect(id("unit-5")).toHaveAccessibleName(/6 HP, 2 of 3 AP/);
-  await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "13");
+  await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "6");
   await expect(id("log")).toContainText("Healing Word → Cleric");
   await expect(id("potion")).toBeEnabled();
 });
@@ -662,7 +662,7 @@ test("Cure Wounds can be cancelled and confirmed on self for two AP", async ({ p
   await page.keyboard.press("Enter");
   await expect(id("log")).toContainText("Cure Wounds → Cleric");
   await expect(id("unit-5")).toHaveAccessibleName(/1 of 3 AP/);
-  await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "13");
+  await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "6");
   await expect(id("cure-wounds")).toBeDisabled();
   await expect(id("healing-word")).toBeEnabled();
 });
@@ -817,4 +817,9 @@ test("prepares the opening hotbar and spends the remaining potion after victory"
   await drink.click();
   await expect(drink).toBeDisabled();
   await expect(page.getByRole("status")).toContainText("Fighter drank");
+  await page.getByTestId("hex-start-wave").click();
+  await page.getByRole("button", { name: "Party details" }).click();
+  const sheet = page.getByTestId("hex-character-sheet");
+  await sheet.getByRole("button", { name: /Fighter/ }).click();
+  await expect(sheet).toContainText("Healing Potion × 0");
 });

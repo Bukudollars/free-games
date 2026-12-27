@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { baseMaximumMana, statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { formation } from "../src/lib/hex/encounters";
 import { RestManager, restDefaults, scheduledRest } from "../src/lib/hex/rest-manager";
@@ -26,7 +27,7 @@ it("rounds down, clamps, and applies one rest to the party only", () => {
   imp.hp = 1;
   Object.assign(wizard, { hp: 1, mp: 0, maxMP: 1 });
   ranger.hp--;
-  Object.assign(cleric, { hp: 0, mp: 15, channelDivinityCharges: 0 });
+  Object.assign(cleric, { hp: 0, mp: 8, channelDivinityCharges: 0 });
   const rest = new RestManager();
   const summary = rest.resolve("short", 1, game.units, game.config);
   expect(summary.members).toHaveLength(4);
@@ -35,7 +36,7 @@ it("rounds down, clamps, and applies one rest to the party only", () => {
   expect(imp.hp).toBe(1);
   expect(wizard).toMatchObject({ hp: 2, mp: 1 });
   expect(ranger.hp).toBe(ranger.maxHP);
-  expect(cleric).toMatchObject({ hp: 2, mp: 16, channelDivinityCharges: 1 });
+  expect(cleric).toMatchObject({ hp: 2, mp: 9, channelDivinityCharges: 1 });
   expect(rest.resolve("long", 1, game.units, game.config)).toBe(summary);
   expect(fighter.hp).toBe(4);
 });
@@ -69,4 +70,42 @@ it("carries resources through a victory and equipment changes without scheduled 
   expect(next?.units[0]).toMatchObject({ hp: 1, activeSet: 2 });
   expect(next?.units[3].mp).toBe(2);
   expect(next?.units[5].channelDivinityCharges).toBe(0);
+});
+
+it("adds three MP per class level and applies the casting modifier once", () => {
+  const config = skirmishRules();
+  for (const [level, max] of [
+    [1, 9],
+    [2, 12],
+    [3, 15],
+    [5, 21],
+    [10, 36],
+    [15, 51],
+    [20, 66],
+  ]) {
+    expect(baseMaximumMana(level, 3, config.mana)).toBe(max);
+    expect(baseMaximumMana(level, 4, config.mana)).toBe(max + 1);
+  }
+  expect(statsAtLevel(3, 2, config).maxMP).toBe(14);
+  expect(statsAtLevel(5, 2, config).maxMP).toBe(13);
+  expect(statsAtLevel(0, 20, config).maxMP).toBe(0);
+});
+
+it("refills a spent potion once on long rest, with no second refill on wave entry", () => {
+  const config = skirmishRules();
+  config.rest.longRestWaveInterval = 1;
+  config.waves[1] = formation(["imp", 1, 5]);
+  const game = new CombatManager(() => 0.999, config);
+  const [fighter, imp, wizard] = game.units;
+  fighter.potionCharges = 0;
+  wizard.mp = 0;
+  for (let i = 0; i < game.units.length && game.active !== fighter; i++)
+    game.execute({ type: "end" });
+  game.execute({ type: "attack", tile: imp.tile });
+  expect(game.recovery?.members[0].potion).toEqual({ before: 0, after: 1, max: 1, gain: 1 });
+  expect(wizard.mp).toBe(10);
+  expect(fighter.potionCharges).toBe(1);
+  fighter.hp--;
+  expect(game.drinkBetweenWaves(fighter.id)).toBe(1);
+  expect(game.nextWave()?.units[0].potionCharges).toBe(0);
 });

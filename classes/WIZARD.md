@@ -6,14 +6,15 @@ This is the authoritative Wizard specification for Hex Tactics. Use the [shared 
 
 ## Starting Equipment
 
-Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion action charge per encounter. The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt, Magic Missile and Burning Hands remain separate spell actions with no focus or weapon switch required.
+Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion). The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt, Magic Missile and Burning Hands remain separate spell actions with no focus or weapon switch required.
 
 ## Table of Contents
 
 1. [Class Overview](#class-overview)
    - [Class Identity](#class-identity)
 1. [Spellcasting and Progression](#spellcasting-and-progression)
-   - [Wave Example](#wave-example)
+   - [Wizard Mana Progression](#wizard-mana-progression)
+   - [Wizard Resource Management Example](#wizard-resource-management-example)
 1. [Wizard Resource Recovery](#wizard-resource-recovery)
 1. [Empowered Spell](#empowered-spell)
    - [Empowered Spell Rules](#empowered-spell-rules)
@@ -57,7 +58,7 @@ The current level 1 Wizard has STR 8, DEX 12, CON 12, INT 18, WIS 14 and CHA 12.
 
 ### Level 1 Derived Statistics
 
-The playable Wizard starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes of movement per Move, 3 AP and one Healing Potion action charge per encounter. With INT 18 and +2 proficiency, the Wizard has 18 MP, +6 spell attack and spell save DC 14.
+The playable Wizard starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes of movement per Move, 3 AP and one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion). With INT 18 and +2 proficiency, the Wizard has +6 spell attack and spell save DC 14. The reduced capacity is 10 MP, with 5 MP recoverable on a short rest.
 
 ## Spellcasting and Progression
 
@@ -65,23 +66,56 @@ Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT
 
 Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). Prepare up to three cantrips separately, rising to four at level 4 and five at level 10. Empowered Spell is a class ability outside these counts.
 
-The following example uses a level 1 Wizard with 16 Intelligence.
+### Wizard Mana Progression
 
-| Statistic             | Value |
-| --------------------- | ----- |
-| Intelligence          | 16    |
-| Intelligence Modifier | +3    |
-| Proficiency Bonus     | +2    |
-| Spell Attack Bonus    | +5    |
-| Spell Save DC         | 13    |
-| Maximum Mana          | 16    |
-| Action Points         | 3     |
+Use the [shared capacity calculation](../MAGIC_RULES.md#mana-progression) with Intelligence as the primary spellcasting attribute.
 
-### Wave Example
+- `Intelligence Modifier = floor((Intelligence - 10) / 2)`
+- `Starting Maximum Mana = 6 + Intelligence Modifier`
+- `Base Maximum Mana = 6 + Intelligence Modifier + ((Wizard Level - 1) × 3)`
 
-A level 1 Wizard begins Wave 1 with 16/16 MP. Across several turns the Wizard casts Chromatic Orb (3 MP), Burning Hands (3 MP), Magic Missile (3 MP) and Arcane Blast (4 MP). The remaining balance is `16 − 3 − 3 − 3 − 4 = 3 MP`.
+Each additional Wizard level grants 3 MP of capacity. Add equipment, class feature and other explicit bonuses separately. Apply [rest recovery](../REST_RULES.md#5-mana-recovery) after recalculation.
 
-At fixed level and INT, the scheduled short rest adds 8 MP. The Wizard enters Wave 2 with 11/16 MP. In play, recalculate the maximum after progression first.
+The standard level 1 example uses 16 Intelligence.
+
+| Statistic                        | Value |
+| -------------------------------- | ----- |
+| Intelligence                     | 16    |
+| Intelligence Modifier            | +3    |
+| Proficiency Bonus                | +2    |
+| Spell Attack Bonus               | +5    |
+| Spell Save DC                    | 13    |
+| Maximum Mana                     | 9     |
+| Mana Gained Per Additional Level | 3     |
+| Short Rest Mana Recovery         | 4     |
+| Long Rest Mana Recovery          | Full  |
+| Action Points                    | 3     |
+
+### Wizard Resource Management Example
+
+Hold level 1 and Intelligence 16 (+3) constant to isolate spending. These examples include planned abilities and assume eligible targets and the listed spells available in each wave. They show selected actions across turns and need not spend every AP.
+
+#### Wave 1
+
+| Turn  | Action              | Mana Spent | Remaining MP |
+| ----- | ------------------- | ---------- | ------------ |
+| Start | Full resources      | 0          | 9            |
+| 1     | Chromatic Orb       | 3          | 6            |
+| 2     | Fire Bolt           | 0          | 6            |
+| 3     | Burning Hands       | 3          | 3            |
+| 4     | Empowered Fire Bolt | 0          | 3            |
+| Rest  | Short Rest          | Recover 4  | 7            |
+
+#### Wave 2
+
+| Turn  | Action              | Mana Spent | Remaining MP |
+| ----- | ------------------- | ---------- | ------------ |
+| Start | Previous resources  | 0          | 7            |
+| 1     | Arcane Blast        | 4          | 3            |
+| 2     | Frost Bolt          | 0          | 3            |
+| 3     | Chromatic Orb       | 3          | 0            |
+| 4     | Empowered Fire Bolt | 0          | 0            |
+| Rest  | Long Rest           | Recover 9  | 9            |
 
 ## Wizard Resource Recovery
 

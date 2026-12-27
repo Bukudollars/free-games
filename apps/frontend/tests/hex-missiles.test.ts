@@ -34,7 +34,7 @@ it.each(
   });
   expect(game.missilePlan(cmd)?.commands).toEqual([cmd]);
   expect(random).not.toHaveBeenCalled();
-  expect(caster).toMatchObject({ ap: 3, mp: 18 });
+  expect(caster).toMatchObject({ ap: 3, mp: 10 });
   const rolls = ids.map((_, i) => 2 + (i % 4));
   for (const n of rolls) random.mockReturnValueOnce((n - 2) / 4);
   const result = game.execute(cmd);
@@ -49,7 +49,7 @@ it.each(
     expect(game.units[hit.target].hp).toBe(Math.max(0, initial[hit.target] - damage));
   }
   expect(random).toHaveBeenCalledTimes(ids.length);
-  expect(caster).toMatchObject({ ap: 1, mp: 15, attacks: 2 });
+  expect(caster).toMatchObject({ ap: 1, mp: 7, attacks: 2 });
   expect(game.execute(cmd)).toBeNull();
   expect(game.log.filter((line) => line.includes("MP remaining"))).toHaveLength(1);
 });
@@ -64,7 +64,7 @@ it("rejects wrong counts, allies, full cover and distant enemies without partial
   }
   expect(random).not.toHaveBeenCalled();
   expect(game.units.map((u) => u.hp)).toEqual(before);
-  expect(caster).toMatchObject({ ap: 3, mp: 18, attacks: 2 });
+  expect(caster).toMatchObject({ ap: 3, mp: 10, attacks: 2 });
 });
 
 it.each([
@@ -162,5 +162,5 @@ it("validates the landing tile and every projected target before offering moveme
   cast.from.blocked = true;
   expect(game.missilePlan(cast)).toBeNull();
   expect(random).not.toHaveBeenCalled();
-  expect(caster.mp).toBe(18);
+  expect(caster.mp).toBe(10);
 });

@@ -327,7 +327,7 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 
 - Consult [REST_RULES.md](REST_RULES.md) before changing health or mana recovery, class resource recharge, encounter or wave recovery, campsites, inns or exploration rests. Update it with any explicitly requested rest changes.
 - Carry the resolved party HP and MP into the next wave. Apply [rest recovery](REST_RULES.md#4-health-recovery) once after victory progression, including for fallen allies.
-- Open [preparation](MAGIC_RULES.md#preparation) before the first battle and between waves. Apply the separate cantrip and leveled spell limits. Keep weapon and spell selection free. Intermission healing and potions cost no AP and still consume MP or charges.
+- Open [preparation](MAGIC_RULES.md#preparation) before the first battle and between waves. Apply the separate cantrip and leveled spell limits. Keep weapon and spell selection free. Intermission healing and potions cost no AP and still consume MP or charges. Carry potion charges across waves and refill only on long rests. Use the [shared mana formula](MAGIC_RULES.md#mana-progression) before rest recovery.
 - Keep [temporary spell effects](MAGIC_RULES.md#implemented-combat-effects) in the combat simulation. Previews must never consume an effect or advance its duration.
 - Use Raise Shield for the equipped shield action. Choose a casting hex and direction for cones, then confirm the complete movement and spell cost.
 - Follow the [Magic Missile allocation rules](classes/WIZARD.md#magic-missile-special-rules). Preserve free targeting and explicit confirmation before moving or casting.

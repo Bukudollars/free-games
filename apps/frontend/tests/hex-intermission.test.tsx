@@ -36,24 +36,24 @@ it("uses post-rest resources once without an action, animation or turn change", 
   cleric.channelDivinityCharges = 0;
   const ap = game.units.map((u) => u.ap);
   expect(fighter.hp).toBe(4);
-  expect(cleric.mp).toBe(8);
+  expect(cleric.mp).toBe(4);
   expect(game.healBetweenWaves(cleric.id, "heal", fighter.id)).toBe(4);
   expect(game.log.at(-1)).toContain("Cleric · Healing Word → Fighter");
-  expect(game.healBetweenWaves(cleric.id, "cure", fighter.id)).toBe(4);
-  expect(fighter.hp).toBe(12);
-  expect(cleric).toMatchObject({ mp: 2, attacks: 2, channelDivinityCharges: 0, potionCharges: 1 });
+  expect(game.healBetweenWaves(cleric.id, "cure", fighter.id)).toBeNull();
+  expect(fighter.hp).toBe(8);
+  expect(cleric).toMatchObject({ mp: 1, attacks: 2, channelDivinityCharges: 0, potionCharges: 1 });
   expect(game.units.map((u) => u.ap)).toEqual(ap);
   expect(game.turns.order).toEqual(order);
   expect(game.turns.round).toBe(round);
   expect(game.active).toBe(active);
   expect(game.healBetweenWaves(cleric.id, "heal", fighter.id)).toBeNull();
-  expect(random).toHaveBeenCalledTimes(2);
+  expect(random).toHaveBeenCalledTimes(1);
   expect(game.execute({ type: "end" })).toBeNull();
   expect(game.recovery).toBe(receipt);
   expect(receipt?.members[0].hp.after).toBe(4);
   const next = game.nextWave();
-  expect(next?.units[0].hp).toBe(12);
-  expect(next?.units[5]).toMatchObject({ mp: 2, channelDivinityCharges: 0 });
+  expect(next?.units[0].hp).toBe(8);
+  expect(next?.units[5]).toMatchObject({ mp: 1, channelDivinityCharges: 0 });
   expect(next?.log).toContain(game.log.at(-1));
 });
 
@@ -71,7 +71,7 @@ it("rejects invalid, dead, full, hostile and unknown targets or casters without 
   expect(game.healBetweenWaves(cleric.id, "heal", fighter.id)).toBeNull();
   expect(random).not.toHaveBeenCalled();
   expect(game.log).toHaveLength(count);
-  expect(cleric.mp).toBe(8);
+  expect(cleric.mp).toBe(4);
   expect(fighter.hp).toBe(4);
 });
 
@@ -112,7 +112,7 @@ it("offers learned spells per healer and caps self-healing at missing HP", async
   expect(screen.getByText(/\+1 HP · 3 MP/)).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Cast Cure Wounds" }));
   expect(wizard.hp).toBe(wizard.maxHP);
-  expect(wizard.mp).toBe(15);
+  expect(wizard.mp).toBe(7);
   expect(screen.getByRole("button", { name: "Cast Cure Wounds" })).toBeDisabled();
   expect(screen.getByText("Choose an injured ally.")).toBeVisible();
 });
@@ -164,7 +164,7 @@ it("locks combat until prepared and limits active spells independently per caste
   expect(game.prepareSpell(wizard.id, "blinkStep", false)).toBe(false);
 });
 
-it("carries preparation across reordered spawns and refreshes potions only on battle entry", () => {
+it("carries preparation across reordered spawns and keeps spent potions empty on battle entry", () => {
   const { game, wizard, fighter, cleric, imp, random } = win();
   const ap = fighter.ap;
   for (const unit of [wizard, imp]) expect(game.drinkBetweenWaves(unit.id)).toBeNull();
@@ -175,7 +175,7 @@ it("carries preparation across reordered spawns and refreshes potions only on ba
   expect(fighter).toMatchObject({ ap, potionCharges: 0 });
   expect(random).toHaveBeenCalledTimes(2);
   const next = game.nextWave();
-  expect(next?.units[0]).toMatchObject({ hp: fighter.hp, potionCharges: 1 });
+  expect(next?.units[0]).toMatchObject({ hp: fighter.hp, potionCharges: 0 });
   expect(next?.units[5].spellIds).toEqual(cleric.spellIds);
 });
 

@@ -562,7 +562,7 @@ export function CombatUI({ close }: { close: () => void }) {
   const { sides, bonus } = game.config.equipment.healingPotion;
   const potionDice = `2d${sides}+${bonus}`;
   const potionHint = !active.potionCharges
-    ? "Potion used this wave"
+    ? "Empty · Refills on long rest"
     : active.hp === active.maxHP
       ? "Drink Potion · Already at full HP"
       : `Drink Potion · ${potionDice} HP (up to ${game.potionHealingLimit}) · ${game.config.potionCost} AP`;
@@ -1339,7 +1339,7 @@ export function CombatUI({ close }: { close: () => void }) {
                         {view.recovery.type === "short" ? "Short" : "Long"} rest
                       </h4>
                       <ul className="mx-2 divide-y rounded-lg border bg-card px-2 text-left tabular-nums">
-                        {view.recovery.members.map(({ name, hp, mp, channel }) => (
+                        {view.recovery.members.map(({ name, hp, mp, channel, potion }) => (
                           <li key={name} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
                             <strong className="w-12">{name}</strong>
                             <span>
@@ -1350,6 +1350,7 @@ export function CombatUI({ close }: { close: () => void }) {
                                 MP {mp.before} → {mp.after}/{mp.max} (+{mp.gain})
                               </span>
                             )}
+                            {potion.gain > 0 && <div>Healing Potion +{potion.gain}</div>}
                             {channel.gain > 0 && (
                               <span>
                                 Channel Divinity {channel.before} → {channel.after}/{channel.max}

@@ -37,7 +37,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await member("Wizard").click();
   await expect(sheet).toContainText("Magic Missile");
   await expect(sheet).toContainText("Quarterstaff");
-  await expect(sheet).toContainText("18/18");
+  await expect(sheet).toContainText("10/10");
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(party).toBeFocused();
@@ -67,7 +67,7 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
   await id("healing-word").click();
   await party.click();
   await expect(sheet).toContainText("2/10");
-  await expect(sheet).toContainText("16/16");
+  await expect(sheet).toContainText("9/9");
   await page.keyboard.press("PageDown");
   await expect
     .poll(() => sheet.getByRole("region").evaluate((el) => el.scrollTop))
@@ -88,7 +88,7 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
     await expect(id("dialog")).toHaveAttribute("data-fullscreen", "true");
     await party.click();
     await expect(sheet).toContainText("6/10");
-    await expect(sheet).toContainText("13/16");
+    await expect(sheet).toContainText("6/9");
     await expect(sheet).toContainText("2/3");
 
     await expect(close).toBeInViewport();

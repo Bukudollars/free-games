@@ -25,7 +25,7 @@ The Ranger is a Dexterity-based ranged combatant. Use Longbow Shot to conserve A
 
 ## Starting Equipment and Proficiencies
 
-The Ranger starts with a [longbow](https://roll20.net/compendium/dnd5e/Longbow) (1d8 + DEX piercing), a quiver with 20 arrows, leather armor, two shortswords, an explorer’s pack and one Healing Potion action charge per encounter. Ammunition is not tracked.
+The Ranger starts with a [longbow](https://roll20.net/compendium/dnd5e/Longbow) (1d8 + DEX piercing), a quiver with 20 arrows, leather armor, two shortswords, an explorer’s pack and one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion). Ammunition is not tracked.
 
 The secondary set uses both shortswords (one melee attack for 1d6 + DEX piercing, reach 1). Aimed Shot requires switching back to the longbow.
 
@@ -44,7 +44,7 @@ Both shots use the current attack penalty and count as one attack. Aimed Shot ad
 
 ## Resource Recovery
 
-The Ranger uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes consumables.
+The Ranger uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes inventory consumables.
 
 ## Weapon Mastery
 

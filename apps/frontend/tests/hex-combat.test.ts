@@ -34,7 +34,7 @@ it("derives the four level-one profiles from their class sheets", () => {
       weaponDie: 6,
       weaponDice: 1,
       range: 1,
-      maxMP: 18,
+      maxMP: 10,
       spellAttackBonus: 6,
       spellSaveDC: 14,
     },
@@ -58,7 +58,7 @@ it("derives the four level-one profiles from their class sheets", () => {
       damageBonus: 2,
       weaponDie: 6,
       range: 1,
-      maxMP: 16,
+      maxMP: 9,
       spellAttackBonus: 5,
       spellSaveDC: 13,
     },
@@ -449,7 +449,7 @@ it("equips the Cleric and uses Strength for mace strikes", () => {
       charisma: 12,
     },
     hp: 10,
-    mp: 16,
+    mp: 9,
     ac: 16,
     spellSaveDC: 13,
     attackBonus: 4,
@@ -467,10 +467,10 @@ it("equips the Cleric and uses Strength for mace strikes", () => {
     damage: 6,
     spellId: undefined,
   });
-  expect(cleric).toMatchObject({ ap: 2, attacks: 1, mp: 16 });
+  expect(cleric).toMatchObject({ ap: 2, attacks: 1, mp: 9 });
 });
 
-it("rolls 2d4+2 only on confirmed drinks and refreshes only on a new wave", () => {
+it("rolls 2d4+2 only on confirmed drinks and preserves a spent charge across wave entry", () => {
   const random = vi.fn(seededRandom(4480));
   const game = new CombatManager(random);
   random.mockClear().mockReturnValue(0.5);
@@ -497,7 +497,7 @@ it("rolls 2d4+2 only on confirmed drinks and refreshes only on a new wave", () =
   expect(game.active).toBe(fighter);
   expect(game.execute(drink)).toBeNull();
   game.result = "Victory";
-  expect(game.nextWave()?.units.every((unit) => unit.potionCharges === 1)).toBe(true);
+  expect(game.nextWave()?.units[0].potionCharges).toBe(0);
 });
 
 it("caps potion healing at missing HP", () => {
@@ -610,7 +610,7 @@ it("uses configured class templates and keeps runtime attributes and grants inde
     hp: 14,
     channelDivinityCharges: 2,
     spellAttackBonus: 3,
-    mp: 12,
+    mp: 7,
   });
   expect(statsAtLevel(cleric.id, 2, config).maxHP).toBe(23);
   cleric.attributes.wisdom = 8;
