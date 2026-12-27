@@ -1,7 +1,7 @@
 import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { type Action, strikeFrame } from "./action";
+import { battleCamera } from "./battle-camera";
 import "@babylonjs/loaders/glTF/2.0";
-import "@babylonjs/loaders/glTF/glTFFileLoader";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
@@ -17,10 +17,13 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
+import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader";
+import cityUrl from "../models/Downtown.glb?url";
 import propsUrl from "../models/FantasyProps.glb?url";
+import pistolUrl from "../models/Gun_Pistol.glb?url";
 import impUrl from "../models/Imp.glb?url";
-import knightUrl from "../models/Knight.glb?url";
 import mageUrl from "../models/Mage.glb?url";
+import knightUrl from "../models/Paladin.glb?url";
 import bruteUrl from "../models/Puglin.glb?url";
 import scoutUrl from "../models/Scout.glb?url";
 import { loadAnimations, type PlayAnimation } from "./animations";
@@ -30,16 +33,28 @@ import { chooseHair } from "./hair";
 export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
   if (!Engine.isSupported()) return null;
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
-  engine.setSize(1400, 840);
+  const software = /swiftshader|llvmpipe|softpipe/i.test(engine.getGlInfo().renderer);
+  engine.setSize(software ? 640 : 1400, software ? 384 : 840);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.035, 0.035, 0.1, 1);
   const camera = new FreeCamera("view", new Vector3(0, 13, -16), scene);
-  camera.setTarget(new Vector3(0, 1, 0));
   camera.mode = 1;
-  camera.orthoLeft = -7;
-  camera.orthoRight = 7;
-  camera.orthoTop = 4.2;
-  camera.orthoBottom = -4.2;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const focus = new Vector3();
+  function frameCamera(action?: Action, ms = 0) {
+    const { x, y, z, yaw, lift, width, blend } = battleCamera(
+      reducedMotion.matches ? undefined : action,
+      ms,
+    );
+    camera.position.set(x + 16 * Math.sin(yaw), y + lift, z - 16 * Math.cos(yaw));
+    camera.setTarget(focus.set(x, y, z));
+    camera.orthoLeft = -width / 2;
+    camera.orthoRight = width / 2;
+    camera.orthoTop = width * 0.3;
+    camera.orthoBottom = -width * 0.3;
+    canvas.parentElement?.style.setProperty("--hud-opacity", String(Math.max(0, 1 - blend * 6)));
+    cursor.setEnabled(blend < 0.05);
+  }
   new HemisphericLight("sky", new Vector3(0, 1, 0), scene).intensity = 0.8;
   new DirectionalLight("key", new Vector3(1, -2, 1), scene).intensity = 1.1;
   function material(hex: string, glow = 0) {
@@ -49,7 +64,7 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     m.specularColor = Color3.Black();
     return m;
   }
-  const stone = material("#3c4670"),
+  const shade = material("#101222"),
     edge = material("#19203e"),
     gold = material("#ffcb68", 0.45),
     magic = material("#9d93ff", 0.7);
@@ -69,40 +84,14 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     mesh.material = m;
     return mesh;
   }
-  disk(6, -0.55, 1, edge);
-  disk(6.02, -0.24, 0.09, magic);
-  disk(5.86, -0.05, 0.1, stone);
-  for (const diameter of [11.45, 10.9, 3.2, 2.85]) ring(diameter, 0, magic);
-  for (let i = 0; i < 24; i++) {
-    const a = (i * Math.PI) / 12;
-    const rune = CreateBox("inlay", { width: 0.16, height: 0.025, depth: 0.16 }, scene);
-    rune.position.set(Math.sin(a) * 5.58, 0, Math.cos(a) * 5.58);
-    rune.rotation.y = a + Math.PI / 4;
-    rune.material = gold;
-    if (i % 3 === 0 && Math.cos(a) > -0.5) {
-      const x = Math.sin(a) * 6.35,
-        z = Math.cos(a) * 6.35;
-      for (const part of [
-        disk(0.42, -0.4, 3, edge, 8),
-        disk(0.47, 1.1, 0.18, stone, 8),
-        disk(0.4, 0.86, 0.06, gold, 8),
-      ]) {
-        part.position.x = x;
-        part.position.z = z;
-      }
-      const crystal = CreateBox("crystal", { size: 0.44 }, scene);
-      crystal.position.set(x, 1.75, z);
-      crystal.rotation.set(0.79, 0, 0.79);
-      crystal.material = magic;
-    }
-  }
+  shade.alpha = 0.55;
   const models: { body: TransformNode; shadow: TransformNode; play?: PlayAnimation }[] =
     fighters.map(({ x, z, color }, i) => {
       const body = new TransformNode("fighter", scene);
       body.position.set(x, 0, z);
-      body.rotation.y = i < 3 ? -0.84 : 0.84;
+      body.rotation.y = i === 2 ? -1.94 : i < 3 ? -0.84 : 0.84;
       const paint = material(color);
-      const shadow = disk(0.72, 0.012, 0.02, edge);
+      const shadow = disk(0.72, 0.012, 0.02, shade);
       shadow.position.set(x, 0.012, z);
       const torso = disk(0.43, 0.55, 0.94, paint, 10);
       torso.parent = body;
@@ -144,19 +133,24 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
   function loadFighter(index: number, url: string, scale = 1.4) {
     const fighter = models[index].body;
     const placeholder = fighter.getChildMeshes();
-    return ImportMeshAsync(url, scene)
+    return ImportMeshAsync(url, scene, {
+      pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
+    })
       .then(async ({ meshes, transformNodes }) => {
+        if (url === knightUrl) {
+          for (const mesh of meshes)
+            if (mesh.material instanceof PBRMaterial) mesh.material.directIntensity = 4;
+        }
         const root = meshes[0];
         root.setEnabled(false);
         const library = await animations;
         if (scene.isDisposed) return;
         // Retarget in the original bind pose, before arena scaling and rotation.
         const model = models[index];
-        const bodyType = url === knightUrl ? "male" : url === mageUrl ? "female" : undefined;
-        if (bodyType) {
+        if (url === mageUrl) {
           const hair = meshes.filter((mesh) => mesh.name.startsWith("Hair_"));
           const randomize = () => {
-            const selected = chooseHair(bodyType);
+            const selected = chooseHair("female");
             for (const mesh of hair) mesh.isVisible = selected.includes(mesh.name);
           };
           randomize();
@@ -185,6 +179,30 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       });
   }
   let potion: TransformNode | undefined;
+  let potionScale = Vector3.One();
+  let muzzle: TransformNode | undefined;
+  async function equipScout() {
+    const { meshes } = await ImportMeshAsync(pistolUrl, scene);
+    if (scene.isDisposed) return;
+    const hand = models[2].body.getChildTransformNodes().find((node) => node.name === "hand_r");
+    const gun = meshes.find((mesh) => mesh.name === "Gun_Pistol");
+    if (hand && gun) {
+      gun.parent = hand;
+      gun.rotationQuaternion = null;
+      // The pistol points along local -X. The hand points along +Y.
+      gun.rotation.copyFrom(
+        Vector3.RotationFromAxis(Axis.Y.negate(), Axis.Z.clone(), Axis.X.negate()),
+      );
+      gun.rotate(Axis.Z, 0.44, Space.LOCAL);
+      gun.position.set(0.012, 0.085, 0);
+      gun.scaling.setAll(1.28);
+      if (gun.material instanceof PBRMaterial) gun.material.directIntensity = 2.5;
+      muzzle = new TransformNode("Muzzle", scene);
+      muzzle.parent = gun;
+      muzzle.position.set(-0.373, 0.118, 0);
+    }
+    meshes[0].dispose();
+  }
   async function equipFighters() {
     const { meshes, transformNodes } = await ImportMeshAsync(propsUrl, scene);
     if (scene.isDisposed) return;
@@ -203,12 +221,6 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       prop.rotationQuaternion = null;
       return prop;
     }
-    const sword = equip(0, "Sword_Bronze");
-    if (sword) {
-      sword.rotation.z = -1.45;
-      sword.position.set(0.095, 0.1, 0);
-      sword.scaling.setAll(1.15);
-    }
     const book = equip(1, "Book_7");
     if (book) {
       book.position.set(0.09, 0.13, 0.03);
@@ -221,11 +233,17 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       potion.setEnabled(false);
       potion.rotationQuaternion = null;
       potion.rotation.z = Math.PI / 2;
-      potion.position.set(0.1, 0.08, 0);
+      potionScale = potion.scaling.clone();
     }
     root.dispose();
   }
   const ready = Promise.all([
+    ImportMeshAsync(cityUrl, scene).catch((error) => {
+      if (!scene.isDisposed) {
+        console.warn("Could not load downtown", error);
+        disk(10, -0.05, 0.1, edge);
+      }
+    }),
     loadFighter(0, knightUrl),
     loadFighter(1, mageUrl),
     loadFighter(2, scoutUrl),
@@ -234,15 +252,19 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
   ]).then(async () => {
     if (scene.isDisposed) return;
     try {
-      await equipFighters();
+      await Promise.all([equipFighters(), equipScout()]);
     } catch (error) {
-      if (!scene.isDisposed) console.warn("Could not equip fantasy props", error);
+      if (!scene.isDisposed) console.warn("Could not equip props", error);
     }
     if (!scene.isDisposed) await scene.whenReadyAsync();
+    if (!scene.isDisposed) engine.runRenderLoop(() => scene.render());
   });
   const cursor = ring(1.75, 0.035, gold, 0.095);
   const orb = CreateSphere("spell", { diameter: 0.45 }, scene);
   orb.material = material("#c68aff", 1.5);
+  const tracer = CreateBox("Tracer", { width: 0.035, height: 0.035, depth: 1 }, scene);
+  const flash = CreateSphere("Muzzle flash", { diameter: 0.27 }, scene);
+  tracer.material = flash.material = material("#78ffec", 1.6);
   const pulse = ring(1, 0, gold, 0.095);
   const green = material("#42ff9e", 1);
   const home = models.map(({ body }) => ({
@@ -256,6 +278,9 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     shadow.position.set(x, 0.012, z);
   }
   function settle(state: Combat) {
+    frameCamera();
+    tracer.setEnabled(false);
+    flash.setEnabled(false);
     potion?.setEnabled(false);
     orb.setEnabled(false);
     pulse.setEnabled(false);
@@ -272,7 +297,6 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     cursor.position.set(active.x, 0.035, active.z);
   }
   settle(initial);
-  engine.runRenderLoop(() => scene.render());
   return {
     ready,
     reset(state: Combat) {
@@ -281,11 +305,13 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     },
     settle,
     animate(action: Action, ms: number) {
+      frameCamera(action, ms);
       const {
         actor,
         target,
         heal,
         spell,
+        shot,
         reach,
         hit,
         windup,
@@ -306,7 +332,7 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       const approach = heal
         ? 0
         : Math.min(clamp(ms / windup), clamp(1 - (ms - windup - duration) / (retreat || 200)));
-      const travel = spell || heal ? 0 : approach * (1 - reach / distance);
+      const travel = !reach ? 0 : approach * (1 - reach / distance);
       const base = home[actor].rotation;
       const angle = Math.atan2(-dx, -dz) - base;
       place(
@@ -326,11 +352,15 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
         play?.(frame.clip, frame.progress);
       }
       if (heal && potion && !potion.isEnabled()) {
+        // The Paladin's Mixamo rig uses centimeters.
+        const units = actor === 0 ? 100 : 1;
         const hand = models[actor].body
           .getChildTransformNodes()
-          .find((node) => node.name === "hand_l");
+          .find((node) => node.name === (actor === 0 ? "mixamorig:LeftHand" : "hand_l"));
         if (hand) {
           potion.parent = hand;
+          potion.position.set(0.1 * units, 0.08 * units, 0);
+          potionScale.scaleToRef(units, potion.scaling);
           potion.setEnabled(true);
         }
       }
@@ -343,6 +373,19 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
           from.z + dz * flight,
         );
         orb.scaling.setAll(0.25 + 0.9 * clamp(ms / windup));
+      }
+      if (shot) {
+        const firing = ms >= windup && ms < impact + 160;
+        tracer.setEnabled(firing);
+        flash.setEnabled(firing);
+        if (firing) {
+          const origin = muzzle?.getAbsolutePosition() ?? new Vector3(from.x, 1.8, from.z);
+          const end = new Vector3(to.x, 1.42, to.z);
+          flash.position.copyFrom(origin);
+          tracer.position.copyFrom(Vector3.Center(origin, end));
+          tracer.scaling.z = Vector3.Distance(origin, end);
+          tracer.lookAt(end);
+        }
       }
       if (ms < impact) return;
       const elapsed = ms - impact;

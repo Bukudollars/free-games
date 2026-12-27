@@ -7,6 +7,35 @@ import libraryUrl from "../animations/UAL1_Standard.glb?url";
 import combatUrl from "../animations/UAL2_Standard.glb?url";
 import { attacks } from "./action";
 
+// Paladin uses a Mixamo skeleton with a separate joint for each weapon.
+const paladinBones = new Map(
+  Object.entries({
+    pelvis: "mixamorig:Hips",
+    spine_01: "mixamorig:Spine",
+    spine_02: "mixamorig:Spine1",
+    spine_03: "mixamorig:Spine2",
+    neck_01: "mixamorig:Neck",
+    Head: "mixamorig:Head",
+  }),
+);
+for (const [side, prefix] of [
+  ["l", "Left"],
+  ["r", "Right"],
+] as const) {
+  for (const [bone, target] of Object.entries({
+    clavicle: "Shoulder",
+    upperarm: "Arm",
+    lowerarm: "ForeArm",
+    hand: "Hand",
+    thigh: "UpLeg",
+    calf: "Leg",
+    foot: "Foot",
+    ball: "ToeBase",
+  })) {
+    paladinBones.set(`${bone}_${side}`, `mixamorig:${prefix}${target}`);
+  }
+}
+
 export async function loadAnimations(scene: Scene) {
   // Keep the source mannequin outside the arena. Each fighter owns its retargeted clip.
   const libraries = await Promise.all(
@@ -25,7 +54,14 @@ export async function loadAnimations(scene: Scene) {
   );
   return function bind(root: TransformNode, name: string, index: number) {
     const avatar = new AnimatorAvatar(name, root, false, false);
-    const ready = index === 0 ? "Sword_Idle" : index === 1 ? "Spell_Simple_Idle_Loop" : "Idle_Loop";
+    const ready =
+      index === 0
+        ? "Sword_Idle"
+        : index === 1
+          ? "Spell_Simple_Idle_Loop"
+          : index === 2
+            ? "Pistol_Idle_Loop"
+            : "Idle_Loop";
     const clips = new Map<string, AnimationGroup>();
     // Retarget only this rig's actions while it is still in its bind pose.
     const attack = attacks[index];
@@ -33,7 +69,7 @@ export async function loadAnimations(scene: Scene) {
       ready,
       attack.clip,
       ...(attack.recovery ? [`${attack.clip}_Rec`] : []),
-      ...(index !== 1 ? ["Jog_Fwd_Loop"] : []),
+      ...(attack.reach ? ["Jog_Fwd_Loop"] : []),
       "Death01",
       "Hit_Chest",
       "Dance_Loop",
@@ -46,6 +82,7 @@ export async function loadAnimations(scene: Scene) {
         rootNodeName: "pelvis",
         groundReferenceNodeName: "ball_l",
         fixAnimations: true,
+        ...(index === 0 ? { mapNodeNames: paladinBones, checkHierarchy: false } : {}),
       });
       if (!group.targetedAnimations.length) throw new Error(`No matching bones for ${name}`);
       clips.set(key, group);

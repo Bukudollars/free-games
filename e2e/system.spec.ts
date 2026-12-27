@@ -157,6 +157,8 @@ test("Solitaire remembers the draw count and deals three cards per move", async 
 });
 
 test("Rune Arena resolves hero and enemy turns and restarts after victory", async ({ page }) => {
+  // Rendering a complete battle on software WebGL can take about a minute.
+  test.slow();
   await page.goto("/");
   await page.getByRole("heading", { name: "Rune Arena" }).click();
   const dialog = page.getByRole("dialog", { name: "Rune Arena" });
@@ -175,6 +177,8 @@ test("Rune Arena resolves hero and enemy turns and restarts after victory", asyn
 });
 
 test("restarting Rune Arena cancels an attack in progress", async ({ page }) => {
+  // This also loads the full 3D scene and runs combat animations.
+  test.slow();
   await page.goto("/");
   await page.getByRole("heading", { name: "Rune Arena" }).click();
   const dialog = page.getByRole("dialog", { name: "Rune Arena" });
@@ -186,4 +190,27 @@ test("restarting Rune Arena cancels an attack in progress", async ({ page }) => 
   await expect(dialog).toContainText("Mage’s turn");
   await expect(dialog).toContainText("65 HP");
   await expect(dialog).toContainText("34 HP");
+});
+
+test("Rune Arena shows the loading artwork until the arena is ready", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/src/lib/arena.ts*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Rune Arena" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rune Arena" });
+  try {
+    await expect(dialog.getByRole("status")).toHaveText("Loading arena…");
+    await expect(dialog.locator("img")).toHaveJSProperty("naturalWidth", 1672);
+    await expect(dialog.getByRole("button", { name: "Attack Imp" })).toBeHidden();
+  } finally {
+    release();
+  }
+  await expect(dialog.getByRole("button", { name: "Attack Imp" })).toBeEnabled({ timeout: 30000 });
+  await expect(dialog.getByRole("status")).toBeHidden();
 });

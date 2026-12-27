@@ -5,7 +5,7 @@ import { startBattle, takeTurn } from "../src/lib/combat";
 it.each([
   [0, "Sword_Regular_A"],
   [1, "Spell_Simple_Shoot"],
-  [2, "Melee_Hook"],
+  [2, "Pistol_Shoot"],
   [3, "Sword_Regular_B"],
   [4, "Sword_Regular_A"],
 ] as const)("times fighter %i %s damage during the strike", (actor, clip) => {
@@ -18,14 +18,14 @@ it.each([
   expect(action.finish).toBeGreaterThanOrEqual(action.impact + action.reaction);
   expect(strikeFrame(action, action.impact).clip).toBe(clip);
   expect(action.hit).toBe(actor === 4 ? "Hit_Knockback" : "Hit_Chest");
-  if (actor !== 1) {
+  if (actor !== 1 && actor !== 2) {
     expect(strikeFrame(action, action.windup + action.strike)).toEqual({
       clip: `${clip}_Rec`,
       progress: 0,
     });
     expect(strikeFrame(action, action.windup + action.duration).progress).toBe(1);
   }
-  expect(action.retreat > 0).toBe(actor !== 1);
+  expect(action.retreat > 0).toBe(actor !== 1 && actor !== 2);
 });
 it("allows the death clip to finish before advancing", () => {
   const state = startBattle();
@@ -39,4 +39,11 @@ it("uses a healing animation without attacking or moving", () => {
   state.hp[0] = 10;
   const action = planAction(state, takeTurn(state, 0));
   expect(action).toMatchObject({ heal: true, clip: "Consume", retreat: 0, reaction: 0 });
+});
+
+it("keeps the Scout at range and leaves healing independent of the pistol", () => {
+  const state = { ...startBattle(), actor: 2 };
+  state.hp[2] = 12;
+  expect(planAction(state, takeTurn(state, 4))).toMatchObject({ shot: true, reach: 0, retreat: 0 });
+  expect(planAction(state, takeTurn(state, 2))).toMatchObject({ shot: false, clip: "Consume" });
 });

@@ -1,21 +1,19 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useGameDialog } from "./game-dialog";
 import { Button } from "./ui/button";
 export function Player({ id, name, close }: { id: number; name: string; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { dialogProps, fullscreenButton } = useGameDialog(close);
   const [round, restart] = useState(0);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
     <dialog
       aria-label={name}
-      ref={dialog}
-      onCancel={close}
-      className="m-auto w-[min(94vw,420px)] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/80"
+      {...dialogProps}
+      className="arcade m-auto w-[min(94vw,420px)] rounded-2xl bg-card p-5 text-foreground backdrop:bg-black/80"
     >
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xl font-bold">{name}</h2>
+        <h2 className="mr-auto text-xl font-bold">{name}</h2>
+        {fullscreenButton}
         <Button size="icon" aria-label="Close" variant="ghost" onClick={close}>
           <X />
         </Button>
@@ -42,17 +40,19 @@ function Pairs() {
   return (
     <>
       <p>{open.length === 16 && !mismatch ? "You won!" : "Find all eight pairs."}</p>
-      <div className="mt-4 grid grid-cols-4 gap-2">
-        {deck.map((v, i) => (
-          <Button
-            className="h-auto aspect-square text-2xl"
-            key={i.toString() + v}
-            disabled={open.includes(i)}
-            onClick={() => set([...(mismatch ? open.slice(0, -2) : open), i])}
-          >
-            {open.includes(i) ? v : "?"}
-          </Button>
-        ))}
+      <div className="game-stage">
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          {deck.map((v, i) => (
+            <Button
+              className="h-auto aspect-square text-2xl"
+              key={i.toString() + v}
+              disabled={open.includes(i)}
+              onClick={() => set([...(mismatch ? open.slice(0, -2) : open), i])}
+            >
+              {open.includes(i) ? v : "?"}
+            </Button>
+          ))}
+        </div>
       </div>
     </>
   );
@@ -206,12 +206,14 @@ function Arcade({ id }: { id: number }) {
                 : "Use arrows to dodge cars."}
       </p>
       <p className="my-2 font-bold">{status}</p>
-      <canvas
-        width={330}
-        height={330}
-        ref={canvas}
-        className="mx-auto w-full max-w-[50vh] rounded-lg"
-      />
+      <div className="game-stage">
+        <canvas
+          width={330}
+          height={330}
+          ref={canvas}
+          className="mx-auto w-full max-w-[50vh] rounded-lg"
+        />
+      </div>
       <div className="mt-3 flex gap-2">
         {(snake
           ? ["←", "↑", "↓", "→"]

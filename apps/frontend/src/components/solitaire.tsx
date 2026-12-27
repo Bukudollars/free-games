@@ -15,6 +15,7 @@ import {
   waste,
   won,
 } from "@/lib/klondike";
+import { useGameDialog } from "./game-dialog";
 import { Button } from "./ui/button";
 
 const width = 1050,
@@ -279,8 +280,8 @@ function table(
   };
 }
 export function Solitaire({ close }: { close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null),
-    host = useRef<HTMLCanvasElement>(null);
+  const { dialogProps, fullscreenButton } = useGameDialog(close);
+  const host = useRef<HTMLCanvasElement>(null);
   const [count, setCount] = useState<DrawCount>(() => {
     const n = Number(localStorage.getItem("solitaire.draw"));
     return n === 2 || n === 3 ? n : 1;
@@ -289,9 +290,10 @@ export function Solitaire({ close }: { close: () => void }) {
   const controls = useRef<ReturnType<typeof table> | null>(null);
   const [state, set] = useState({ moves: 0, message: "Loading table…" });
   useEffect(() => {
-    dialog.current?.showModal();
     let disposed = false,
       game: Phaser.Game | undefined;
+    const observer = new ResizeObserver(() => game?.scale.updateBounds());
+    if (host.current) observer.observe(host.current);
     import("phaser")
       .then(({ default: P }) => {
         if (disposed || !host.current) return;
@@ -320,13 +322,13 @@ export function Solitaire({ close }: { close: () => void }) {
       );
     return () => {
       disposed = true;
+      observer.disconnect();
       game?.destroy(false);
     };
   }, []);
   return (
     <dialog
-      ref={dialog}
-      onCancel={close}
+      {...dialogProps}
       aria-label="Solitaire"
       className="m-auto max-h-[98dvh] w-[min(98vw,105dvh,980px)] max-w-none rounded-2xl border border-white/20 bg-radial from-emerald-700 to-emerald-950 text-white shadow-2xl backdrop:bg-black/80"
     >
@@ -336,57 +338,62 @@ export function Solitaire({ close }: { close: () => void }) {
         <span className="text-xs tabular-nums sm:mr-4 sm:text-sm">
           {state.moves} {state.moves === 1 ? "move" : "moves"}
         </span>
-        <fieldset className="flex items-center gap-1 max-sm:order-last max-sm:w-full max-sm:justify-center">
-          <legend className="sr-only">Cards per draw</legend>
-          <span className="mr-1 text-sm">Draw</span>
-          {([1, 2, 3] as const).map((n) => (
-            <Button
-              key={n}
-              size="icon-sm"
-              variant="ghost"
-              aria-label={n === 1 ? "Draw 1 card" : `Draw ${n} cards`}
-              aria-pressed={count === n}
-              className="bg-white/10 aria-pressed:bg-amber-200 aria-pressed:text-emerald-950"
-              onClick={() => {
-                countRef.current = n;
-                setCount(n);
-                localStorage.setItem("solitaire.draw", String(n));
-              }}
-            >
-              {n}
-            </Button>
-          ))}
-        </fieldset>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!state.moves}
-          onClick={() => controls.current?.undo()}
-        >
-          <Undo2 />
-          Undo
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => controls.current?.reset()}>
-          <RotateCcw />
-          New deal
-        </Button>
+        <div className="order-last flex w-full flex-wrap items-center justify-between sm:contents">
+          <fieldset className="flex items-center gap-1">
+            <legend className="sr-only">Cards per draw</legend>
+            <span className="mr-1 text-sm">Draw</span>
+            {([1, 2, 3] as const).map((n) => (
+              <Button
+                key={n}
+                size="icon-sm"
+                variant="ghost"
+                aria-label={n === 1 ? "Draw 1 card" : `Draw ${n} cards`}
+                aria-pressed={count === n}
+                className="bg-white/10 aria-pressed:bg-amber-200 aria-pressed:text-emerald-950"
+                onClick={() => {
+                  countRef.current = n;
+                  setCount(n);
+                  localStorage.setItem("solitaire.draw", String(n));
+                }}
+              >
+                {n}
+              </Button>
+            ))}
+          </fieldset>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!state.moves}
+            onClick={() => controls.current?.undo()}
+          >
+            <Undo2 />
+            Undo
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => controls.current?.reset()}>
+            <RotateCcw />
+            New deal
+          </Button>
+        </div>
+        {fullscreenButton}
         <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={close}>
           <X />
         </Button>
       </header>
-      <div className="mx-auto my-2 w-[96%] aspect-[1050/810]">
-        <canvas
-          ref={host}
-          aria-label="Klondike table. Arrow keys cycle cards. Enter selects or places."
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key.startsWith("Arrow") || e.key === "Enter") {
-              e.preventDefault();
-              controls.current?.key(e.key);
-            }
-          }}
-          className="block h-auto! w-full! touch-none [image-rendering:auto]!"
-        />
+      <div className="game-stage table-stage">
+        <div className="mx-auto my-2 w-[96%] aspect-[1050/810]">
+          <canvas
+            ref={host}
+            aria-label="Klondike table. Arrow keys cycle cards. Enter selects or places."
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key.startsWith("Arrow") || e.key === "Enter") {
+                e.preventDefault();
+                controls.current?.key(e.key);
+              }
+            }}
+            className="block h-auto! w-full! touch-none [image-rendering:auto]!"
+          />
+        </div>
       </div>
       <p aria-live="polite" className="min-h-16 bg-black/20 p-3 text-center text-sm sm:min-h-11">
         {state.message}

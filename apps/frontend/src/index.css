@@ -148,3 +148,72 @@ a {
 canvas {
   image-rendering: pixelated;
 }
+
+.game-stage {
+  display: contents;
+}
+dialog[data-fullscreen="true"] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+dialog[data-fullscreen="true"] .game-stage {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  container-type: size;
+  flex: 1;
+  min-height: 120px;
+  --ratio: 1;
+}
+dialog[data-fullscreen="true"] .table-stage {
+  --ratio: calc(1050 / 810);
+}
+dialog[data-fullscreen="true"] .arena-stage {
+  --ratio: calc(5 / 3);
+}
+dialog[data-fullscreen="true"] .loading-stage {
+  --ratio: calc(16 / 9);
+}
+dialog[data-fullscreen="true"] .game-stage > * {
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  max-width: none;
+  margin: 0;
+  aspect-ratio: var(--ratio);
+}
+dialog.arcade[data-fullscreen="true"] {
+  align-items: center;
+  padding: 12px;
+}
+dialog.arcade[data-fullscreen="true"] > * {
+  width: min(100%, max(340px, 100dvh - 220px));
+}
+.arcade[data-fullscreen="true"] .game-stage button {
+  min-width: 0;
+  min-height: 0;
+  font-size: clamp(1rem, 7cqmin, 4rem);
+}
+@media (max-height: 500px) {
+  dialog[data-fullscreen="true"] > header,
+  dialog[data-fullscreen="true"] > footer {
+    padding-block: 4px;
+  }
+  dialog.arcade[data-fullscreen="true"] {
+    padding-block: 4px;
+  }
+  dialog.arcade[data-fullscreen="true"] > * {
+    margin-block: 2px;
+  }
+  dialog[data-fullscreen="true"] > p[aria-live] {
+    min-height: 0;
+    padding-block: 4px;
+  }
+}
