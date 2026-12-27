@@ -14,6 +14,7 @@ export const modifier = (score: number) => Math.floor((score - 10) / 2);
 export const party = [
   {
     name: "Knight",
+    progression: "fighter" as const,
     player: true,
     cell: [2, 5],
     baseHP: 36,
@@ -61,6 +62,7 @@ export const party = [
   },
   {
     name: "Mage",
+    progression: "wizard" as const,
     player: true,
     cell: [2, 7],
     baseHP: 20,
@@ -77,6 +79,7 @@ export const party = [
   },
   {
     name: "Ranger",
+    progression: "ranger" as const,
     player: true,
     cell: [3, 3],
     baseHP: 24,
@@ -93,7 +96,15 @@ export const party = [
   },
 ];
 export function character(id: number, tile: HexTile, roll: number, config: Rules) {
-  const { name, player, baseHP, armor, attributes, attack = "melee" as const } = party[id];
+  const {
+    name,
+    player,
+    baseHP,
+    armor,
+    attributes,
+    progression,
+    attack = "melee" as const,
+  } = party[id];
   const dexterity = modifier(attributes.dexterity);
   const profile = {
     melee: { power: modifier(attributes.strength), range: config.range, label: "Attack" },
@@ -105,13 +116,16 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     shot: { power: dexterity, range: config.shotRange, label: "Pistol Shot" },
   }[attack];
   const { power, range, label } = profile;
-  const maxHP = baseHP + modifier(attributes.constitution);
+  const constitution = modifier(attributes.constitution);
+  const maxHP = baseHP + constitution;
   return {
     id,
     name,
     player,
     attributes,
     tile,
+    level: 1,
+    hpPerLevel: progression ? Math.max(1, config.hpPerLevel[progression] + constitution) : 0,
     hp: maxHP,
     maxHP,
     ac: config.baseAC + dexterity + armor,

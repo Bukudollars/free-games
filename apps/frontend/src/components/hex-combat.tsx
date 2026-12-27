@@ -38,6 +38,12 @@ function snapshot(game: CombatManager) {
     round: game.turns.round,
     result: game.result,
     canAdvance: game.canAdvance,
+    rewards:
+      game.result === "Victory"
+        ? game.units
+            .filter((u) => u.player)
+            .map(({ name, level, hpPerLevel }) => ({ name, level, hpPerLevel }))
+        : [],
     log: game.log
       .slice()
       .reverse()
@@ -431,9 +437,24 @@ export function CombatUI({ close }: { close: () => void }) {
                 </div>
               )}
               {result && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/70">
-                  <h3 className="text-3xl font-bold">{result}</h3>
-                  <p className="text-center text-sm">
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center-safe gap-1 overflow-y-auto bg-background/85 p-1 text-center sm:gap-2">
+                  <h3 className="text-xl font-bold sm:text-3xl">{result}</h3>
+                  {view.rewards.length > 0 && (
+                    <div role="status" data-testid="hex-level-up" className="text-xs sm:text-sm">
+                      <p className="font-bold text-primary">
+                        Party level up · Level {view.rewards[0].level}
+                      </p>
+                      <ul className="mt-1 flex gap-3">
+                        {view.rewards.map((hero) => (
+                          <li key={hero.name}>
+                            {hero.name}
+                            <strong className="block">+{hero.hpPerLevel} max HP</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="text-center text-xs sm:text-sm">
                     {view.canAdvance
                       ? "Party heals before the stronger second wave."
                       : game.wave === 2 && result === "Victory"
@@ -494,6 +515,9 @@ export function CombatUI({ close }: { close: () => void }) {
           <div>
             <div className="flex items-center justify-between">
               <h3 className="font-bold">{active.name}</h3>
+              {active.player && (
+                <span className="ml-2 text-xs text-muted-foreground">Level {active.level}</span>
+              )}
               <span className="ml-auto mr-2 text-xs text-muted-foreground">{active.ap} AP</span>
               <div role="img" aria-label={`${active.ap} action points`} className="flex gap-1">
                 {Array.from({ length: game.config.actions }, (_, i) => (

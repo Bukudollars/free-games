@@ -68,8 +68,24 @@ export class CombatManager {
   nextWave() {
     if (!this.canAdvance) return null;
     const next = new CombatManager(this.random, this.config, 2);
+    for (const hero of next.units.filter((unit) => unit.player)) {
+      const previous = this.units[hero.id];
+      hero.level = previous.level;
+      hero.hp = hero.maxHP = previous.maxHP;
+    }
     next.log.unshift(...this.log);
     return next;
+  }
+  private levelUpParty() {
+    // Include fallen allies without returning them to the finished encounter.
+    for (const hero of this.units) {
+      if (!hero.player) continue;
+      hero.level++;
+      hero.maxHP += hero.hpPerLevel;
+      this.log.push(
+        `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})`,
+      );
+    }
   }
   get active() {
     return this.turns.active;
@@ -139,6 +155,7 @@ export class CombatManager {
         if (this.turns.order.every((u) => u.player === unit.player)) {
           this.result = unit.player ? "Victory" : "Defeat";
           this.log.push(this.result);
+          if (this.result === "Victory") this.levelUpParty();
         }
       }
     }

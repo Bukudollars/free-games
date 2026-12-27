@@ -83,6 +83,12 @@ it.each([
   [1816, "Victory"],
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
   const game = new CombatManager(seededRandom(seed));
+  const initial = game.units.map(({ attackBonus, ac, speed, damageBonus }) => ({
+    attackBonus,
+    ac,
+    speed,
+    damageBonus,
+  }));
   expect(game.nextWave()).toBeNull();
   for (const id of [79, 92])
     expect(game.execute({ type: "move", tile: game.grid.tiles[id] })).toBeTruthy();
@@ -100,14 +106,23 @@ it.each([
   }
   expect(game.result).toBe(result);
   const next = game.nextWave();
-  if (result === "Defeat") expect(next).toBeNull();
-  else {
+  if (result === "Defeat") {
+    expect(next).toBeNull();
+    expect(game.units.every((u) => u.level === 1)).toBe(true);
+  } else {
     expect(next).toBeTruthy();
     if (!next) throw Error("Second wave unavailable");
+    expect(game.units.map((u) => u.level)).toEqual([2, 1, 1, 2, 2]);
+    expect(game.units.map((u) => u.maxHP)).toEqual([48, 11, 20, 26, 34]);
+    expect(game.execute({ type: "end" })).toBeNull();
+    expect(game.log.filter((line) => line.includes("reached level 2"))).toHaveLength(3);
     expect(next.wave).toBe(2);
     expect(next.turns.round).toBe(1);
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
     for (const unit of next.units) {
+      expect(unit).toMatchObject(initial[unit.id]);
+      expect(unit.level).toBe(unit.player ? 2 : 1);
+      if (unit.player) expect(unit.maxHP).toBe(game.units[unit.id].maxHP);
       expect(unit.tile.occupant).toBe(unit.id);
       expect(unit.tile.blocked).toBe(false);
       expect(unit.hp).toBe(unit.maxHP);
@@ -125,6 +140,8 @@ it.each([
       );
     }
     expect(next.result).toBe("Victory");
+    expect(next.units.map((u) => u.level)).toEqual([3, 1, 1, 3, 3]);
+    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([57, 31, 42]);
     expect(next.nextWave()).toBeNull();
   }
   expect(game.turns.order).toEqual(expect.arrayContaining(game.units.filter((u) => u.hp)));

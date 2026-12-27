@@ -297,6 +297,69 @@ The game uses a custom turn-based tactical RPG combat system inspired by D&D 5e 
 - Character customization through future feats and abilities.
 - These are design inspirations. Do not automatically introduce additional tabletop rules unless explicitly requested.
 
+### External Rules References
+
+Use these sources for design guidance when researching, implementing, or expanding Hex Tactics. The topics below assign a primary reference to each mechanic. Listing a topic does not authorize its implementation.
+
+#### Pathfinder 2e — Archives of Nethys
+
+Use [Archives of Nethys](https://2e.aonprd.com/) for tactical mechanics and action economy. Prefer Pathfinder 2e Remastered rules unless the project explicitly specifies otherwise.
+
+- Three-action economy, combat actions, multiple attack penalties, and action-based spellcasting.
+- Four degrees of success, critical successes and failures, and natural 20 and natural 1 adjustments.
+- Tactical combat and positioning, flanking, cover, concealment, and difficult terrain.
+- Reactions, attacks of opportunity, and special combat maneuvers.
+- Character feats, weapon traits, conditions, and status effects.
+
+#### Dungeons & Dragons 5e — 5e SRD
+
+Use the [5e SRD](https://www.5esrd.com/) for character statistics and numerical scaling. Prefer the 2014-era rules unless explicitly instructed otherwise.
+
+- Core ability scores and modifiers, bounded accuracy, Armor Class, proficiency bonus progression, and initiative.
+- Hit points, hit dice, weapon damage dice, saving throws, and skill checks.
+- Character level progression and experience points.
+- Equipment and armor statistics, damage types, resistances, and immunities.
+- Monster statistics and baseline numerical balancing.
+
+### Rules Precedence
+
+Resolve gameplay decisions in descending order of authority.
+
+1. Explicit user instructions.
+2. Established custom rules in `AGENTS.md`.
+3. Existing intentional project-specific design decisions.
+4. The designated external reference for the mechanic.
+5. A proposed custom solution consistent with the design philosophy.
+
+External references never automatically override established project rules. If the sources disagree, use the tactical and numerical responsibilities above. Avoid combining incompatible bonuses, progression systems, or calculations. For example, the automatic leveling rule below takes precedence over external XP and proficiency tables.
+
+### Research Requirements
+
+For a new gameplay mechanic or an ambiguous rule, first check for a project override. When web access is available, consult the designated site and verify the specific rule, action, condition, feat, spell, item, or creature entry before implementation. If a reference is inaccessible, disclose the limitation and identify any unverified claims.
+
+Document significant deviations from the source and include direct entry URLs in design documentation where useful. Routine refactoring and changes that leave gameplay rules intact require no external research.
+
+### Hybrid Ruleset Restrictions
+
+Require an explicit design decision before introducing any of these mechanics.
+
+- Pathfinder's level-based proficiency scaling or full numerical progression.
+- D&D's standard action, bonus action, and movement economy.
+- D&D's automatic critical hits or advantage and disadvantage system.
+- Square-grid movement assumptions or tabletop mechanics that conflict with existing game systems.
+
+### Digital Game Adaptation
+
+Adapt mechanics to the Babylon.js turn-based browser game. Convert spatial measurements to hex distances using a configurable conversion. Preserve the three-action economy, bounded accuracy, and consistent numerical scaling.
+
+Keep calculations deterministic, testable, and independent of rendering and animation. Automate tabletop bookkeeping and avoid complexity that adds no gameplay value.
+
+### Content and Licensing
+
+Use both websites as rules and design references. Write original implementation code and game-facing descriptions. Do not indiscriminately copy site content, artwork, character descriptions, lore, or proprietary assets. Verify applicable licensing and attribution requirements before incorporating third-party content.
+
+Keep game data independent of website availability. Never introduce a runtime dependency on either reference website without explicit authorization.
+
 ### Core Attributes
 
 Every character has six core attributes.
@@ -310,9 +373,9 @@ Every character has six core attributes.
 
 Calculate each modifier with `Math.floor((attributeScore - 10) / 2)`.
 
-| Score | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Modifier | -1 | +0 | +1 | +2 | +3 | +4 | +5 |
+| Score    | 8   | 10  | 12  | 14  | 16  | 18  | 20  |
+| -------- | --- | --- | --- | --- | --- | --- | --- |
+| Modifier | -1  | +0  | +1  | +2  | +3  | +4  | +5  |
 
 ### Derived Statistics
 
@@ -334,6 +397,14 @@ Every character must support the following statistics.
 Use bounded accuracy. Do not automatically add character level to attack rolls, defenses, or skill checks.
 
 Starting proficiency bonus is +2.
+
+### Automatic Leveling
+
+- Heroes start each run at level 1. Award one level to every party member on each wave victory, including the final victory and fallen allies. Defeat and individual kills grant no levels.
+- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Knight uses Fighter (6), Mage uses Wizard (4), and Ranger uses Ranger (6). Configure these values in `lib/hex/config.ts`.
+- Leveling changes maximum HP only. Preserve current HP and defeated status until the next wave restores the party to its new maximum. Keep enemy scaling independent.
+- Show automatic gains on victory and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
+- Keep leveling deterministic. No XP tracking, manual choices, or extra combat rolls are required.
 
 ### Hexagonal Grid
 
@@ -367,16 +438,16 @@ Each character receives 3 action points (AP) at the beginning of their turn.
 
 The table gives the default costs in AP.
 
-| Action | AP Cost |
-|--------|---------|
-| Move | 1 |
-| Basic Attack | 1 |
-| Raise Shield | 1 |
-| Drink Potion | 1 |
-| Power Attack | 2 |
-| Standard Spell | 2 |
-| Powerful Spell | 3 |
-| End Turn | 0 |
+| Action         | AP Cost |
+| -------------- | ------- |
+| Move           | 1       |
+| Basic Attack   | 1       |
+| Raise Shield   | 1       |
+| Drink Potion   | 1       |
+| Power Attack   | 2       |
+| Standard Spell | 2       |
+| Powerful Spell | 3       |
+| End Turn       | 0       |
 
 - Characters may perform actions in any valid order.
 - Characters may repeat actions when sufficient AP remains.
@@ -408,11 +479,11 @@ Resolve a default melee attack with `1d20 + STR modifier + proficiency bonus - m
 
 ### Multiple Attack Penalty
 
-| Attack This Turn | Penalty |
-|------------------|---------|
-| First | 0 |
-| Second | -5 |
-| Third and subsequent | -10 |
+| Attack This Turn     | Penalty |
+| -------------------- | ------- |
+| First                | 0       |
+| Second               | -5      |
+| Third and subsequent | -10     |
 
 - Count all committed attacks, including misses.
 - Movement does not reset the penalty.
@@ -496,18 +567,18 @@ The combat HUD should provide the following information and controls.
 
 Keep these responsibilities separate.
 
-| Component | Responsibility |
-| --- | --- |
-| `HexGrid` | Coordinate conversion, neighbors, and distances |
-| `HexTile` | Tile coordinates, blocking, and occupancy |
-| `Pathfinder` | Reachable tiles and legal routes |
-| `CombatManager` | Authoritative combat state, action validation, and outcomes |
-| `TurnManager` | Initiative order, rounds, and turn resets |
-| `Character` | Attributes and derived statistics |
-| `CombatCalculator` | Dice, attack penalties, degrees of success, and damage |
-| `AnimationController` | Animation mapping and playback |
-| `EnemyAI` | Selection of legal enemy actions |
-| `CombatUI` | Input, HUD, and combat feedback |
+| Component             | Responsibility                                              |
+| --------------------- | ----------------------------------------------------------- |
+| `HexGrid`             | Coordinate conversion, neighbors, and distances             |
+| `HexTile`             | Tile coordinates, blocking, and occupancy                   |
+| `Pathfinder`          | Reachable tiles and legal routes                            |
+| `CombatManager`       | Authoritative combat state, action validation, and outcomes |
+| `TurnManager`         | Initiative order, rounds, and turn resets                   |
+| `Character`           | Attributes and derived statistics                           |
+| `CombatCalculator`    | Dice, attack penalties, degrees of success, and damage      |
+| `AnimationController` | Animation mapping and playback                              |
+| `EnemyAI`             | Selection of legal enemy actions                            |
+| `CombatUI`            | Input, HUD, and combat feedback                             |
 
 Adapt these responsibilities to the existing project architecture without unnecessarily duplicating systems.
 
@@ -558,6 +629,7 @@ When modifying combat-related code, cover the following cases.
 - Character death and tile release.
 - Enemy turn completion.
 - Victory and defeat conditions.
+- One level per victorious wave, class HP gains, carryover, and reset on replay.
 
 ### Change Management
 
