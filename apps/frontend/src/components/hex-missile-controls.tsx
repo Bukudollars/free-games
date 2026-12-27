@@ -6,6 +6,7 @@ export function MissileControls({
   cast,
   plan,
   spell,
+  chooseTarget,
   assign,
   undo,
   cancel,
@@ -14,6 +15,7 @@ export function MissileControls({
   cast: MissileCast;
   plan: ReturnType<CombatManager["missilePlan"]>;
   spell: CombatManager["config"]["spells"]["missile"];
+  chooseTarget: () => void;
   assign: (tile: MissileCast["from"]) => void;
   undo: () => void;
   cancel: () => void;
@@ -46,6 +48,11 @@ export function MissileControls({
           </span>
         </div>
       </div>
+      {!cast.targets.length && (
+        <Button size="sm" variant="outline" onClick={chooseTarget}>
+          Preview target
+        </Button>
+      )}
       {plan?.eligible.map((u, index) => {
         const count = cast.targets.filter((t) => t.unit === u).length;
         return (

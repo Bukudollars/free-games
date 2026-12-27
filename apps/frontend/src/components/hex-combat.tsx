@@ -1,9 +1,6 @@
 import {
-  ArrowLeftRight,
   Ban,
   ChevronRight,
-  FlaskRound,
-  Footprints,
   Hexagon,
   LoaderCircle,
   PanelRightClose,
@@ -12,7 +9,6 @@ import {
   Shield,
   ShieldCheck,
   ShieldHalf,
-  Swords,
   UsersRound,
   X,
 } from "lucide-react";
@@ -30,11 +26,13 @@ import {
 import { protection } from "@/lib/hex/cover";
 import { enemyAction } from "@/lib/hex/enemy-ai";
 import { isFeat } from "@/lib/hex/feats";
-import { directions, type HexTile } from "@/lib/hex/hex-grid";
+import { directions, distance, type HexTile } from "@/lib/hex/hex-grid";
+import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
 import type { HexScene } from "@/lib/hex/scene";
-import { type HealingId, isHealing } from "@/lib/hex/spells";
+import { isHealing } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
+import { HexHotbar } from "./hex-hotbar";
 import { Intermission } from "./hex-intermission";
 import { MissileControls } from "./hex-missile-controls";
 import { WeaponSets } from "./hex-weapon-sets";
@@ -55,15 +53,7 @@ function start() {
 
 // Keep the previous HUD visible while Babylon plays a resolved command.
 function snapshot(game: CombatManager) {
-  const healingTargets = new Map<HealingId, HexTile[]>();
-  for (const id of game.active.spellIds) if (isHealing(id)) healingTargets.set(id, []);
-  if (healingTargets.size)
-    for (const unit of game.turns.order) {
-      if (!unit.player || unit.hp >= unit.maxHP) continue;
-      for (const action of game.tileActions(unit.tile)) {
-        if (isHealing(action.ability)) healingTargets.get(action.ability)?.push(unit.tile);
-      }
-    }
+  const moves = game.reachable();
   return {
     active: { ...game.active },
     threats: game.units.map((u) => game.threatPenalty(u)),
@@ -82,11 +72,8 @@ function snapshot(game: CombatManager) {
       .slice()
       .reverse()
       .map((text, index) => ({ text, id: game.log.length - index })),
-    moves: game.reachable(),
-    healingTargets,
-    fireTargets: game.targets("fireBolt").map((u) => u.tile),
-    divineTargets: game.targets("divine").map((u) => u.tile),
-    targets: game.targets().map((u) => u.tile),
+    moves,
+    slots: buildHotbar(game, moves),
   };
 }
 export function CombatUI({ close }: { close: () => void }) {
@@ -98,11 +85,17 @@ export function CombatUI({ close }: { close: () => void }) {
   const [view, setView] = useState(() => snapshot(initial));
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [allocation, setAllocation] = useState<MissileCast>();
+  const [targeting, setTargeting] = useState(false);
   const [mode, select] = useState<Mode>(null);
+  const [keyboardCursor, setKeyboardCursor] = useState(false);
   const [hover, setHover] = useState<HexTile>();
-  const [menu, setMenu] = useState<{ tile: HexTile; index: number; potionOnly?: boolean }>();
+  const [menu, setMenu] = useState<{
+    tile: HexTile;
+    index: number;
+    utility?: "potion" | "cover" | "defend";
+  }>();
   const menuRef = useRef<HTMLFieldSetElement>(null);
-  const menuKey = menu?.potionOnly ? "potion" : menu?.tile.id;
+  const menuKey = menu?.utility ?? menu?.tile.id;
   useEffect(() => {
     if (menuKey !== undefined)
       menuRef.current
@@ -120,7 +113,8 @@ export function CombatUI({ close }: { close: () => void }) {
   const impactId = useRef(0);
   const [impacts, setImpacts] = useState<Impact[]>([]);
   const game = current.current;
-  const { active, order, round, log, result, moves, targets } = view;
+  const { active, order, round, log, result, moves, slots } = view;
+  const selected = slots.find((s) => s.id === mode);
   const inspected =
     view.party.find((u) => u.instanceKey === (inspectedKey ?? active.instanceKey)) ?? view.party[0];
   const portraits = scene.current?.portraits;
@@ -154,11 +148,23 @@ export function CombatUI({ close }: { close: () => void }) {
       return;
     setWeaponId(view.canAdvance ? view.party[0].id : active.id);
   }
-  const choices = menu
-    ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
-    : [];
+  const aiming = targeting && !!selected?.targets;
+  // Keep default board interactions basic. Explicit targeting never falls back
+  // to movement or a different ability, even on a chosen landing hex.
+  function boardActions(tile: HexTile) {
+    return game
+      .tileActions(tile)
+      .filter((action) =>
+        aiming ? action.ability === mode : !action.ability || action.ability === "attack",
+      );
+  }
+  const choices = !menu
+    ? []
+    : menu.utility
+      ? game.tileActions(menu.tile).filter((action) => action.type === menu.utility)
+      : boardActions(menu.tile);
   const preview = menu && choices[menu.index];
-  const { missile, divine, fireBolt } = game.config.spells;
+  const { missile } = game.config.spells;
   const healingMode = isHealing(mode) ? game.config.spells[mode] : undefined;
   const healing =
     preview?.target && isHealing(preview.ability)
@@ -173,18 +179,26 @@ export function CombatUI({ close }: { close: () => void }) {
     (canAct && !menu && !healingMode
       ? order.find((u) => !u.player && u.tile === hover)
       : undefined);
-  const origin = allocation?.from ?? preview?.path.at(-1) ?? active.tile;
+  // Use the same legal approach as the tile menu, including its firing position.
+  const cursor = canAct && !menu ? hover : undefined;
+  const approach =
+    cursor && !allocation && (aiming || foe)
+      ? boardActions(cursor).find((action) => action.ability)
+      : undefined;
+  const route =
+    cursor && !allocation && !aiming && !cursor.blocked && cursor.occupant === null
+      ? game.paths.path(active.tile, cursor)
+      : undefined;
+  const origin = allocation?.from ?? (preview ?? approach)?.path.at(-1) ?? active.tile;
   const aim =
     foe &&
     game.preview(
       foe,
-      allocation
-        ? "missile"
-        : (preview?.ability ?? (mode === "divine" || mode === "fireBolt" ? mode : "attack")),
+      allocation ? "missile" : (preview?.ability ?? (mode && mode !== "move" ? mode : "attack")),
       origin,
     );
   const stats = aim?.stats;
-  const focus = preview?.source ?? foe?.tile;
+  const focus = preview?.source ?? approach?.target?.tile ?? foe?.tile;
   const lineStart = layout.project(origin);
   const lineEnd = focus && layout.project(focus);
   const anchor = menu && layout.project(menu.tile);
@@ -193,17 +207,70 @@ export function CombatUI({ close }: { close: () => void }) {
   const spending = (i: number) => i < active.ap && i >= active.ap - (pendingCost ?? 0);
   const path =
     missilePlan?.path ??
-    (preview
-      ? preview.path
-      : canAct && mode === "move" && hover && moves.has(hover)
-        ? (game.paths.path(active.tile, hover) ?? [])
-        : []);
+    preview?.path ??
+    approach?.path ??
+    (cursor && moves.has(cursor) ? route : null) ??
+    [];
+  function missileTarget(tile?: HexTile) {
+    return missilePlan?.eligible.find((target) => target.tile === tile);
+  }
+  function cursorHint(tile: HexTile) {
+    const unit = order.find((u) => u.tile === tile);
+    if (allocation) {
+      if (allocation.targets.length >= missile.projectiles) return "Confirm or undo a missile";
+      if (missileTarget(tile)) return "Assign one missile";
+      if (!unit || unit.player) return "Choose a marked enemy";
+      return aim?.cover === "full" ? "Full cover" : "Outside missile range";
+    }
+    if (approach)
+      return [
+        approach.path.length && `Move ${approach.path.length}`,
+        !aiming && active.attackName,
+        approach.target?.name,
+        `${approach.cost} AP`,
+        approach.mp && `${approach.mp} MP`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    if (aiming && selected) {
+      if (!unit || unit.player !== !!healingMode)
+        return healingMode ? "Choose an injured ally" : "Choose a marked enemy";
+      if (healingMode && unit.hp === unit.maxHP) return "Already at full HP";
+      if (aim?.cover === "full") return "Full cover · Line blocked";
+      return `Out of reach · ${distance(active.tile, tile)} hexes · Range ${selected.range}`;
+    }
+    if (unit && !unit.player)
+      return aim?.cover === "full" ? "Full cover · No attack route" : "Basic attack out of reach";
+    if (tile.blocked)
+      return shelters.includes(tile)
+        ? "Take Cover available"
+        : tile.terrain
+          ? `Blocked · ${tile.terrain.cover} cover`
+          : "Blocked";
+    if (unit) return unit.player && unit !== active && !selected?.targets ? "Occupied" : undefined;
+    if (!route) return "No open route";
+    if (route.length > active.speed)
+      return `${route.length} hexes · Limit ${active.speed} per move`;
+    if (!moves.has(tile)) return "Cannot move";
+    return `${route.length} ${route.length === 1 ? "hex" : "hexes"} · ${game.config.moveCost} AP`;
+  }
+  const localHint = cursor && cursorHint(cursor);
+  const point = cursor && layout.project(cursor);
   const cancel = useCallback(() => {
     setMenu(undefined);
     setAllocation(undefined);
+    setTargeting(false);
     select(null);
     setHover(undefined);
   }, []);
+  useEffect(() => {
+    if (
+      allocation &&
+      (!missilePlan ||
+        (allocation.targets.length === missile.projectiles && !missilePlan.commands.length))
+    )
+      cancel();
+  }, [allocation, missilePlan, missile.projectiles, cancel]);
   const resolve = useCallback(
     async (...commands: Command[]) => {
       const renderer = scene.current;
@@ -242,14 +309,7 @@ export function CombatUI({ close }: { close: () => void }) {
           // The focused tile action disappears on commit. Keep board shortcuts available.
           if (document.activeElement === document.body)
             canvas.current?.focus({ preventScroll: true });
-          if (!match.result)
-            select(
-              match.targets().length
-                ? "attack"
-                : match.targets("fireBolt").length
-                  ? "fireBolt"
-                  : "move",
-            );
+          if (!match.result) select(match.targets().length ? "attack" : "move");
         }
       }
     },
@@ -288,20 +348,15 @@ export function CombatUI({ close }: { close: () => void }) {
     scene.current?.highlight({
       selected: result || busy ? undefined : active.tile,
       moves: canAct ? moves : new Map(),
+      dimMoves: !!(aiming || allocation || preview?.target),
       healing: preview ? isHealing(preview.ability) : isHealing(mode),
       targets: allocation
         ? (missilePlan?.eligible.map((u) => u.tile) ?? [])
         : preview?.target
           ? [preview.target.tile]
-          : canAct && isHealing(mode)
-            ? (view.healingTargets.get(mode) ?? [])
-            : canAct && mode === "fireBolt"
-              ? view.fireTargets
-              : canAct && mode === "divine"
-                ? view.divineTargets
-                : canAct && mode === "attack"
-                  ? targets
-                  : [],
+          : canAct && selected?.targets
+            ? [...selected.targets.keys()]
+            : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
@@ -310,15 +365,16 @@ export function CombatUI({ close }: { close: () => void }) {
     if (locked.current || !scene.current) return;
     const fresh = advance ? current.current.nextWave() : start();
     if (!fresh) return;
+    requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
     setImpacts([]);
     current.current = fresh;
     scene.current.reset(fresh);
     setView(snapshot(fresh));
     void resolve();
   }
-  function beginMissiles(from = game.active.tile) {
+  function beginMissiles(from = game.active.tile, first?: typeof active) {
     cancel();
-    setAllocation(game.missileCast([], from));
+    setAllocation(game.missileCast(first ? [first] : [], from));
   }
   function confirmMissiles() {
     if (!allocation || !canAct) return;
@@ -326,26 +382,51 @@ export function CombatUI({ close }: { close: () => void }) {
     if (plan?.commands.length) void resolve(...plan.commands);
     else cancel();
   }
-  function confirm(tile?: HexTile, preferred = mode) {
-    if (!canAct) return;
+  function confirm(tile?: HexTile, quickMove = false) {
+    if (!canAct || locked.current) return;
+    setHover(tile);
     if (allocation) {
-      const unit = missilePlan?.eligible.find((u) => u.tile === tile);
+      const unit = missileTarget(tile);
       if (unit && tile && allocation.targets.length < missile.projectiles)
         setAllocation({ ...allocation, targets: [...allocation.targets, { unit, tile }] });
       return;
     }
-    const actions = tile ? game.tileActions(tile) : [];
-    const index =
-      preferred === "fireBolt" || preferred === "divine" || isHealing(preferred)
-        ? actions.findIndex((a) => a.ability === preferred)
-        : 0;
-    if (isHealing(preferred) && index < 0) {
-      setMenu(undefined);
+    const actions = tile ? boardActions(tile) : [];
+    if (quickMove && !menu && !aiming && tile && moves.has(tile)) {
+      const move = actions.find((action) => action.type === "move");
+      if (move) void resolve(...move.commands);
       return;
     }
-    setMenu(tile && actions.length ? { tile, index: Math.max(0, index) } : undefined);
-    if (tile === active.tile && !healingMode)
-      select(targets.length ? "attack" : view.fireTargets.length ? "fireBolt" : "move");
+    setMenu(tile && actions.length ? { tile, index: 0 } : undefined);
+  }
+  function activate(slot: ActionSlot, keyboard: boolean) {
+    if (!canAct || slot.reason || allocation || locked.current) return;
+    const { id } = slot;
+    if (id === "switch") {
+      setMenu(undefined);
+      openWeapons();
+      return;
+    }
+    if (id === "potion" || id === "defend" || id === "cover") {
+      cancel();
+      const tile = id === "cover" && shelters.length === 1 ? shelters[0] : active.tile;
+      const index = game.tileActions(tile).findIndex((action) => action.type === id);
+      if (index >= 0) setMenu({ tile, index: 0, utility: id });
+      return;
+    }
+    if (id === "missile" && game.targets("missile").length) {
+      beginMissiles();
+      return;
+    }
+    cancel();
+    if (targeting && mode === id) return;
+    setTargeting(true);
+    select(id);
+    setKeyboardCursor(keyboard);
+    if (keyboard) {
+      setHover(id === "move" ? moves.keys().next().value : slot.targets?.keys().next().value);
+      canvas.current?.focus({ preventScroll: true });
+    }
   }
   function pick(event: { clientX: number; clientY: number }) {
     const rect = canvas.current?.getBoundingClientRect();
@@ -371,63 +452,90 @@ export function CombatUI({ close }: { close: () => void }) {
       : `Drink Potion · ${potionDice} HP (up to ${game.potionHealingLimit}) · ${game.config.potionCost} AP`;
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const feat = preview && isFeat(preview.ability) ? game.config.feats[preview.ability] : undefined;
-  const hint =
-    result ??
-    (healingMode && !preview
-      ? `${healingMode.name} · ${healingMode.ap} AP · ${healingMode.mp} MP · Range ${healingMode.range} · Choose an injured ally or yourself`
-      : preview?.ability === "missile"
-        ? `${missile.name} · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`
-        : preview?.source
-          ? `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`
-          : !menu && aim
-            ? aim.cover === "full"
-              ? "Full cover · Firing line blocked"
-              : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`
-            : !menu && hover?.terrain
-              ? `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`
-              : preview && feat?.accuracyBonus
-                ? `${preview.label} · +${feat.accuracyBonus} to hit · ${preview.cost} AP`
-                : preview && feat?.extraWeaponDice
-                  ? `${preview.label} · ${active.weaponDice + feat.extraWeaponDice}d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
-                  : preview?.type === "potion"
-                    ? potionHint
-                    : preview?.type === "defend"
-                      ? defenseHint
-                      : preview
-                        ? `Confirm action · ${preview.cost} AP`
-                        : busy
-                          ? `${active.name} is acting…`
-                          : mode === "fireBolt"
-                            ? `${fireBolt.name} · ${fireBolt.ap} AP · ${fireBolt.mp} MP`
-                            : mode === "divine"
-                              ? `${divine.name} · Cantrip · Range ${divine.range} · ${divine.ap} AP · ${divine.mp} MP`
-                              : mode === "move"
-                                ? path.length
-                                  ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                                  : "Choose a blue hex to move"
-                                : mode === "attack"
-                                  ? targets.length
-                                    ? active.attack !== "melee"
-                                      ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                                      : "Choose a red target"
-                                    : "No targets in range"
-                                  : `Select the ${active.name} or choose an action`);
+  function guidance() {
+    if (result) return result;
+    if (busy) return `${active.name} is acting…`;
+    if (preview) {
+      if (preview.ability === "missile")
+        return `${missile.name} · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`;
+      if (preview.source)
+        return `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`;
+      if (feat?.accuracyBonus)
+        return `${preview.label} · +${feat.accuracyBonus} to hit · ${preview.cost} AP`;
+      if (feat?.extraWeaponDice)
+        return `${preview.label} · ${active.weaponDice + feat.extraWeaponDice}d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`;
+      if (preview.type === "potion") return potionHint;
+      if (preview.type === "defend") return defenseHint;
+      return `Confirm ${preview.label ?? preview.type} · ${preview.cost} AP${preview.mp ? ` · ${preview.mp} MP` : ""}`;
+    }
+    if (cursor && localHint && !aiming && route?.length && moves.has(cursor))
+      return `Move ${route.length} / ${active.speed} hexes · ${game.config.moveCost} AP · ${keyboardCursor ? "Shift+Enter" : "Shift+click"} to move`;
+    if (localHint && aiming && selected) return `${selected.name} · ${localHint}`;
+    if (localHint) return localHint;
+    if (selected?.targets) {
+      const unit = order.find((u) => u.tile === hover);
+      const cost = unit && selected.targets.get(unit.tile);
+      const prefix = `${selected.name} · Range ${selected.range}`;
+      if (unit && cost)
+        return `${prefix} · ${cost > selected.ap ? "Move to " : ""}${unit.name} · ${cost} AP`;
+      if (targeting && unit)
+        return `${prefix} · ${aim?.cover === "full" ? "Full cover" : "Invalid target or out of reach"}`;
+      if (healingMode) return `${prefix} · Choose an injured ally or yourself`;
+      if (targeting && [...selected.targets.values()].every((cost) => cost > selected.ap))
+        return `${prefix} · Choose a target to move into range`;
+      if (targeting || !aim) return `${prefix} · Choose a red target`;
+    }
+    if (aim)
+      return aim.cover === "full"
+        ? "Full cover · Firing line blocked"
+        : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`;
+    if (hover?.terrain)
+      return `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`;
+    if (mode === "move")
+      return path.length
+        ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+        : `Choose a blue hex to move · Range ${active.speed}`;
+    return "Choose an action or select a tile";
+  }
   return (
     <dialog
       {...dialogProps}
       onKeyDown={(event) => {
-        // Consume keyboard Escape before the dialog's native close request.
         if (
-          !(event.target instanceof HTMLSelectElement) &&
-          event.key.toLowerCase() === "x" &&
           !event.repeat &&
           !event.ctrlKey &&
           !event.altKey &&
-          !event.metaKey
+          !event.metaKey &&
+          !event.shiftKey &&
+          !event.nativeEvent.isComposing &&
+          !event.defaultPrevented &&
+          !partyOpen &&
+          !weaponUnit &&
+          event.target instanceof HTMLElement &&
+          !event.target.closest("input, textarea, select, [contenteditable], [role=textbox]")
         ) {
-          event.preventDefault();
-          openWeapons();
-          return;
+          if (event.key === "Backspace" && (menu || allocation || mode)) {
+            event.preventDefault();
+            cancel();
+            canvas.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (allocation) return;
+          if (event.key.toLowerCase() === "x") {
+            event.preventDefault();
+            openWeapons();
+            return;
+          }
+          const slot = slots[Number(event.key) - 1];
+          if (canAct && slot && /^[1-9]$/.test(event.key)) {
+            event.preventDefault();
+            if (slot.reason)
+              event.currentTarget
+                .querySelector<HTMLButtonElement>(`[data-slot-id="${slot.id}"]`)
+                ?.focus();
+            else activate(slot, true);
+            return;
+          }
         }
         if (event.key === "Escape" && allocation) {
           event.preventDefault();
@@ -579,14 +687,16 @@ export function CombatUI({ close }: { close: () => void }) {
               <canvas
                 ref={canvas}
                 aria-label="Combat grid"
+                aria-description="Use arrows to explore. Enter previews actions. Shift+Enter moves directly to a reachable tile outside ability targeting. Backspace cancels."
                 data-testid="hex-board"
                 tabIndex={0}
                 className="absolute inset-0 size-full touch-none select-none outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-primary [image-rendering:auto]!"
                 onPointerMove={(e) => {
+                  setKeyboardCursor(false);
                   if (canAct) setHover(pick(e));
                 }}
                 onPointerLeave={() => setHover(undefined)}
-                onClick={(e) => confirm(pick(e))}
+                onClick={(e) => confirm(pick(e), e.shiftKey && e.detail === 1)}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   cancel();
@@ -595,7 +705,7 @@ export function CombatUI({ close }: { close: () => void }) {
                   if (!canAct) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    confirm(hover ?? active.tile);
+                    if (!e.repeat) confirm(hover ?? active.tile, e.shiftKey);
                     return;
                   }
                   const index = [
@@ -613,6 +723,7 @@ export function CombatUI({ close }: { close: () => void }) {
                   if (index < 0) return;
                   e.preventDefault();
                   const [dq, dr] = directions[[0, 3, 5, 2, 4, 5, 3, 0, 2, 1][index]];
+                  setKeyboardCursor(true);
                   const tile = hover ?? active.tile;
                   setHover(game.grid.at(tile.q + dq, tile.r + dr) ?? tile);
                 }}
@@ -662,9 +773,10 @@ export function CombatUI({ close }: { close: () => void }) {
               {status === "ready" &&
                 order.map((u) => {
                   if (moving === u.id) return null;
-                  const eligible = missilePlan?.eligible.some((target) => target.id === u.id);
+                  const eligible = !!missileTarget(u.tile);
                   const assigned =
                     allocation?.targets.filter((t) => t.unit.id === u.id).length ?? 0;
+                  const targetCost = targeting && selected?.targets?.get(u.tile);
                   const pos = layout.project(u.tile);
                   return (
                     <button
@@ -673,6 +785,11 @@ export function CombatUI({ close }: { close: () => void }) {
                       data-testid={`hex-unit-${u.id}`}
                       disabled={busy || !!result || (!!allocation && !eligible)}
                       aria-label={`${u.name}, ${eligible ? `${assigned} missiles assigned, ` : ""}${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.defenseBonus ? ", defending" : ""}${protection(u) ? ", taking cover" : ""}`}
+                      aria-description={
+                        targetCost ? `Valid ${selected?.name} target · ${targetCost} AP` : undefined
+                      }
+                      onFocus={() => setHover(u.tile)}
+                      onBlur={() => setHover(undefined)}
                       onPointerEnter={() => setHover(u.tile)}
                       onPointerLeave={() => setHover(undefined)}
                       onClick={() => confirm(u.tile)}
@@ -683,6 +800,15 @@ export function CombatUI({ close }: { close: () => void }) {
                       className="absolute min-w-[min(6.5cqw,1.5rem)] -translate-x-1/2 rounded bg-background/95 px-[clamp(1px,3cqw_-_8px,4px)] text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
                       style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
                     >
+                      {targetCost && (
+                        <span
+                          aria-hidden="true"
+                          data-testid={`hex-target-${u.id}`}
+                          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap rounded border bg-primary px-1 text-[10px] text-primary-foreground"
+                        >
+                          ◎ {targetCost} AP
+                        </span>
+                      )}
                       {eligible && (
                         <span
                           aria-hidden="true"
@@ -733,6 +859,19 @@ export function CombatUI({ close }: { close: () => void }) {
                     </button>
                   );
                 })}
+              {point && localHint && (
+                <div
+                  data-testid="hex-cursor"
+                  role={allocation ? "status" : undefined}
+                  className="pointer-events-none absolute z-10 w-max max-w-[min(14rem,95%)] -translate-x-1/2 -translate-y-1/2 rounded-md border border-foreground/30 bg-background/95 px-2 py-1 text-center text-xs font-semibold shadow-lg"
+                  style={{
+                    left: `clamp(min(50%,7rem), ${point.left * 100}%, max(50%,100% - 7rem))`,
+                    top: `clamp(1.5rem, ${point.top * 100}% + ${point.top < 0.32 ? 3.5 : -2.5}rem, 100% - 1.5rem)`,
+                  }}
+                >
+                  {localHint}
+                </div>
+              )}
               {menu && anchor && preview && (
                 <fieldset
                   key={menuKey}
@@ -768,7 +907,7 @@ export function CombatUI({ close }: { close: () => void }) {
                           onFocus={highlight}
                           onClick={() =>
                             choice.ability === "missile"
-                              ? beginMissiles(choice.path.at(-1))
+                              ? beginMissiles(choice.path.at(-1), choice.target)
                               : void resolve(...choice.commands)
                           }
                         >
@@ -983,15 +1122,18 @@ export function CombatUI({ close }: { close: () => void }) {
               )}
             </div>
           </div>
-          <div
-            inert={view.canAdvance}
-            className="hex-actions flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3"
-          >
+          <div hidden={!!result} className="hex-actions">
             {allocation ? (
               <MissileControls
                 cast={allocation}
                 plan={missilePlan}
                 spell={missile}
+                chooseTarget={() => {
+                  cancel();
+                  setTargeting(true);
+                  select("missile");
+                  canvas.current?.focus({ preventScroll: true });
+                }}
                 assign={confirm}
                 undo={() =>
                   setAllocation({ ...allocation, targets: allocation.targets.slice(0, -1) })
@@ -1000,164 +1142,30 @@ export function CombatUI({ close }: { close: () => void }) {
                 confirm={confirmMissiles}
               />
             ) : (
-              <>
-                <span
-                  className="w-full text-center text-xs text-muted-foreground xl:mr-auto xl:grid xl:min-h-[2lh] xl:w-56 xl:place-items-center"
-                  aria-live="polite"
-                >
-                  {status === "error"
+              <HexHotbar
+                key={active.instanceKey}
+                actor={active}
+                slots={slots}
+                selected={
+                  preview?.ability ??
+                  (preview?.type === "defend" ||
+                  preview?.type === "cover" ||
+                  preview?.type === "potion"
+                    ? preview.type
+                    : mode)
+                }
+                hint={
+                  status === "error"
                     ? "Scene unavailable"
                     : status === "ready"
-                      ? hint
-                      : "Loading…"}
-                </span>
-                {shelters.length > 0 && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    data-testid="hex-cover"
-                    className="max-[500px]:hidden"
-                    onClick={() => confirm(shelters.length === 1 ? shelters[0] : active.tile, null)}
-                  >
-                    <ShieldHalf />
-                    Take Cover
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant={mode === "move" ? "default" : "secondary"}
-                  aria-pressed={mode === "move"}
-                  disabled={!canAct || !moves.size}
-                  onClick={() => {
-                    setMenu(undefined);
-                    select("move");
-                  }}
-                >
-                  <Footprints />
-                  Move
-                </Button>
-                <Button
-                  size="sm"
-                  variant={mode === "attack" ? "default" : "secondary"}
-                  aria-pressed={mode === "attack"}
-                  disabled={!canAct || !targets.length}
-                  onClick={() => {
-                    setMenu(undefined);
-                    select("attack");
-                  }}
-                >
-                  <Swords />
-                  {active.attackName}
-                </Button>
-                {active.spellIds.includes("missile") && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    data-testid="hex-missile"
-                    disabled={!canAct || !game.targets("missile").length}
-                    onClick={() => beginMissiles()}
-                  >
-                    {missile.name}
-                  </Button>
-                )}
-                {active.spellIds.includes("fireBolt") && (
-                  <Button
-                    size="sm"
-                    variant={mode === "fireBolt" ? "default" : "secondary"}
-                    aria-pressed={mode === "fireBolt"}
-                    disabled={!canAct || !view.fireTargets.length}
-                    onClick={() => {
-                      setMenu(undefined);
-                      select("fireBolt");
-                    }}
-                  >
-                    {fireBolt.name}
-                  </Button>
-                )}
-                {active.spellIds.includes("divine") && (
-                  <Button
-                    size="sm"
-                    variant={mode === "divine" ? "default" : "secondary"}
-                    aria-pressed={mode === "divine"}
-                    disabled={!canAct || !view.divineTargets.length}
-                    onClick={() => {
-                      setMenu(undefined);
-                      select("divine");
-                    }}
-                  >
-                    {divine.name}
-                  </Button>
-                )}
-                {Array.from(view.healingTargets, ([id, tiles]) => {
-                  const spell = game.config.spells[id];
-                  return (
-                    <Button
-                      key={id}
-                      size="sm"
-                      data-testid={`hex-${spell.buttonId}`}
-                      variant={mode === id ? "default" : "secondary"}
-                      aria-pressed={mode === id}
-                      title={`${spell.name} · ${spell.ap} AP · ${spell.mp} MP · Range ${spell.range}`}
-                      disabled={!canAct || !tiles.length}
-                      onClick={() => {
-                        setMenu(undefined);
-                        select(mode === id ? null : id);
-                      }}
-                    >
-                      {spell.name}
-                    </Button>
-                  );
-                })}
-                {hasAlternate && !result && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-keyshortcuts="X"
-                    title={`Switch weapons (X) · ${game.config.switchCost} AP`}
-                    data-testid="hex-switch"
-                    disabled={!canAct}
-                    onClick={openWeapons}
-                  >
-                    <ArrowLeftRight />
-                    Switch · {game.config.switchCost} AP
-                  </Button>
-                )}
-                {active.equipment?.shield && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    data-testid="hex-defend"
-                    title={defenseHint}
-                    disabled={!canAct || !game.canDefend}
-                    onClick={() => confirm(active.tile, null)}
-                  >
-                    <Shield />
-                    {active.defenseBonus ? "Defending" : "Defend"}
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  data-testid="hex-potion"
-                  aria-label={`Drink Potion, ${active.potionCharges} remaining this wave`}
-                  title={potionHint}
-                  disabled={!canAct || !game.potionHealingLimit}
-                  className="gap-0.5"
-                  onClick={() => setMenu({ tile: active.tile, index: 0, potionOnly: true })}
-                >
-                  <FlaskRound className="block! size-3.5!" />
-                  {active.potionCharges}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!canAct}
-                  onClick={() => void resolve({ type: "end" })}
-                >
-                  End Turn
-                  <ChevronRight />
-                </Button>
-              </>
+                      ? guidance()
+                      : "Loading…"
+                }
+                enabled={canAct}
+                activate={activate}
+                cancel={cancel}
+                end={() => void resolve({ type: "end" })}
+              />
             )}
           </div>
         </section>

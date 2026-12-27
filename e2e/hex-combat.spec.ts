@@ -76,6 +76,7 @@ async function reachIntermission(page: Page) {
   await page.keyboard.press("x");
   await expect(page.getByTestId("hex-weapons")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Fire Bolt" })).toBeEnabled();
+  await page.getByTestId("hex-fireBolt").click();
   await page.getByTestId("hex-unit-1").click();
   await page.getByTestId("hex-action-fireBolt").click();
   await expect(wizard.locator(filled)).toHaveCount(1);
@@ -97,6 +98,7 @@ async function reachIntermission(page: Page) {
   await page.getByTestId("hex-unit-2").click();
   await page.getByTestId("hex-action-attack").click();
   await expect(turn).toContainText("Cleric");
+  await page.getByTestId("hex-divine").click();
   await page.getByTestId("hex-unit-2").click();
   await page.getByTestId("hex-action-approach-divine").click();
   // Let the Brute finish the Fighter to exercise fallen-hero progression.
@@ -104,6 +106,7 @@ async function reachIntermission(page: Page) {
   for (let i = 0; i < 8; i++) await end.click();
   await expect(fighter).toHaveCount(0);
   await expect(turn).toContainText("Wizard");
+  await page.getByTestId("hex-fireBolt").click();
   await page.getByTestId("hex-unit-2").click();
   await page.getByTestId("hex-action-fireBolt").click();
   await expect(page.getByTestId("hex-log")).toContainText("Victory");
@@ -167,11 +170,13 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
     if (target === "end") {
       await end.click();
     } else if (target === "power") {
+      await page.getByTestId("hex-power").click();
       await page.getByTestId("hex-unit-2").click();
       await page.getByTestId("hex-action-approach-power").click();
       await expect(turn).toContainText("Wizard");
       await expect(page.getByTestId("hex-unit-5")).toHaveCount(0);
     } else if (target === "aim1") {
+      await page.getByTestId("hex-aimed").click();
       await page.getByTestId("hex-unit-1").click();
       await page.getByTestId("hex-action-aimed").click();
     } else if (target === "bolt2") {
@@ -183,11 +188,15 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
       await page.getByTestId("hex-unit-2").click();
       const odds = page.getByTestId("hex-odds");
       await expect(odds).toContainText("partial cover +2");
+      await page.keyboard.press("Escape");
+      await page.getByTestId("hex-aimed").click();
+      await page.getByTestId("hex-unit-2").click();
       const aimed = page.getByTestId("hex-action-aimed");
       await aimed.focus();
       await expect(odds).toContainText("partial cover ignored");
       await aimed.click();
     } else if (target === "fire2" || target === "fire1") {
+      await page.getByTestId("hex-fireBolt").click();
       await page.getByTestId(target === "fire2" ? "hex-unit-2" : "hex-unit-1").click();
       await page.getByTestId("hex-action-fireBolt").click();
     } else {
@@ -335,6 +344,7 @@ test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen cha
   await page.getByTestId("hex-unit-1").click();
   await page.getByTestId("hex-action-attack").click();
   await expect(page.getByTestId("hex-turn")).toContainText("Wizard");
+  await page.getByTestId("hex-fireBolt").click();
   await page.getByTestId("hex-unit-1").click();
   await page.getByTestId("hex-action-fireBolt").click();
   await expect(page.getByTestId("hex-unit-3")).toHaveAccessibleName(/1 of 3 AP/);
@@ -480,6 +490,7 @@ test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
   if (!bounds) throw Error("Missing board");
   await board.click({ position: { x: left * bounds.width, y: top * bounds.height } });
   await page.getByTestId("hex-action-move").click();
+  await page.getByTestId("hex-power").click();
   await page.getByTestId("hex-unit-2").click();
   const power = page.getByTestId("hex-action-power");
   await power.focus();
@@ -492,8 +503,18 @@ test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
 test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) => {
   await openSkirmish(page, 10);
   await page.getByTestId("hex-launch").click();
-  await page.getByTestId("hex-unit-2").click();
   const option = page.getByTestId("hex-action-approach-power");
+  const basic = page.getByTestId("hex-action-approach");
+  await page.getByTestId("hex-unit-2").hover();
+  await expect(page.getByTestId("hex-cursor")).toContainText(/Move .*2 AP/);
+  await page.getByTestId("hex-unit-2").click();
+  await expect(basic).toBeFocused();
+  await expect(basic).toContainText("2 AP");
+  await expect(option).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByTestId("hex-power").click();
+  await page.getByTestId("hex-unit-2").click();
+  await expect(basic).toHaveCount(0);
   await option.focus();
   await expect(option).toContainText("Move to Power Attack");
   await expect(page.getByTestId("hex-unit-0").locator("[data-cost=true]")).toHaveCount(3);
@@ -508,6 +529,7 @@ test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) =
 test("Hex Tactics previews Ranger Aimed Shot and spends two AP", async ({ page }) => {
   await openSkirmish(page, 2);
   await page.getByTestId("hex-launch").click();
+  await page.getByTestId("hex-aimed").click();
   await page.getByTestId("hex-unit-2").click();
   const shot = page.getByTestId("hex-action-aimed");
   await shot.focus();
@@ -533,7 +555,7 @@ test("Hex Tactics takes directional cover and drops it on attack", async ({ page
   await expect(ranger).toHaveAccessibleName(/1 of 3 AP$/);
 });
 
-test("Hex Tactics keeps one-action movement visible while targeting and after cancellation", async ({
+test("Hex Tactics dims movement during targeting and restores it on cancellation", async ({
   page,
 }) => {
   await openSkirmish(page, 2);
@@ -558,7 +580,7 @@ test("Hex Tactics keeps one-action movement visible while targeting and after ca
     });
   const highlighted = await sample();
   await dialog.getByRole("button", { name: "Longbow Shot" }).click();
-  await expect.poll(async () => (await sample()).equals(highlighted)).toBe(true);
+  await expect.poll(async () => (await sample()).equals(highlighted)).toBe(false);
   await page.keyboard.press("Escape");
   await expect(move).toHaveAttribute("aria-pressed", "false");
   await expect.poll(async () => (await sample()).equals(highlighted)).toBe(true);
@@ -572,6 +594,10 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
   await id("launch").click();
   const mana = page.getByRole("meter", { name: "Wizard mana" });
   await id("unit-1").click();
+  await expect(id("action-missile")).toHaveCount(0);
+  await id("missile").click();
+  await id("missiles").getByText("Preview target").click();
+  await id("unit-1").click();
   await id("action-missile").focus();
   await expect(id("odds")).toContainText("Automatic hit");
   await expect(id("odds")).toContainText("15 MP left");
@@ -580,6 +606,10 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
   await id("unit-1").click();
   await id("action-missile").click();
   const controls = id("missiles");
+  await expect(controls).toContainText("2 remaining");
+  await expect(id("missile-count-1")).toHaveText("×1");
+  await expect(mana).toHaveAttribute("value", "18");
+  await controls.getByRole("button", { name: "Undo" }).click();
   await expect(controls).toContainText("3 remaining");
   for (let i = 0; i < 3; i++) await id("unit-1").click();
   await expect(id("missile-count-1")).toHaveText("×3");
@@ -644,7 +674,7 @@ test("Cure Wounds approaches an injured ally before casting", async ({ page }) =
   await id("unit-4").click();
   await expect(id("action-approach-cure")).toBeFocused();
   await expect(id("action-approach-cure")).toContainText("3 AP");
-  await expect(id("action-heal")).toContainText("1 AP");
+  await expect(id("action-heal")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(id("log")).toContainText("Cleric moved 6 hexes");
   await expect(id("log")).toContainText("Cure Wounds → Ranger");
@@ -684,6 +714,9 @@ test("Threatened Cleric sees the ranged penalty only on Divine Bolt", async ({ p
   await id("action-attack").focus();
   await expect(id("odds")).toContainText("= +4");
   await expect(id("odds")).not.toContainText("adjacent hostile");
+  await page.keyboard.press("Escape");
+  await id("divine").click();
+  await id("unit-1").click();
   await id("action-divine").focus();
   await expect(id("odds")).toContainText("− 2 (adjacent hostile) = +3");
   await id("action-divine").press("Enter");
@@ -706,4 +739,57 @@ test("the default formation deploys four monsters and includes each in initiativ
   await expect
     .poll(() => page.getByTestId("hex-dialog").evaluate((el) => el.scrollWidth - el.clientWidth))
     .toBe(0);
+});
+
+test("Movement explains unreachable tiles, cancels in fullscreen and supports deliberate quick moves", async ({
+  page,
+}) => {
+  await openSkirmish(page, 4480);
+  const id = (key: string) => page.getByTestId(`hex-${key}`);
+  await id("launch").click();
+  await expect(id("move")).toBeEnabled();
+  await page.getByTestId("game-fullscreen").click();
+  await expect(page.getByTestId("game-fullscreen")).toHaveAccessibleName("Exit fullscreen");
+  const board = id("board");
+  const grid = new HexGrid();
+  async function position(column: number, row: number) {
+    const bounds = await board.boundingBox();
+    const tile = grid.cell(column, row);
+    if (!bounds || !tile) throw Error("Missing board");
+    const p = boardLayout(grid).project(tile);
+    return { x: p.left * bounds.width, y: p.top * bounds.height };
+  }
+  await board.click({ position: await position(11, 0), modifiers: ["Shift"] });
+  await expect(id("cursor")).toContainText("Limit 6");
+  const first = await position(7, 6);
+  await board.hover({ position: first });
+  await expect(id("cursor")).toHaveText("6 hexes · 1 AP");
+  await board.click({ position: first });
+  await expect(id("action-move")).toBeFocused();
+  await page.keyboard.press("Backspace");
+  await expect(id("action-move")).toHaveCount(0);
+  await expect(page.getByTestId("game-fullscreen")).toHaveAccessibleName("Exit fullscreen");
+  await expect(id("unit-0")).toHaveAccessibleName(/3 of 3 AP/);
+  await board.click({ position: first, modifiers: ["Shift"] });
+  await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
+  await expect(id("action-move")).toHaveCount(0);
+});
+
+test("Fullscreen Cancel clears a targeted approach without spending or leaving fullscreen", async ({
+  page,
+}) => {
+  await openSkirmish(page, 10);
+  const id = (key: string) => page.getByTestId(`hex-${key}`);
+  await id("launch").click();
+  await expect(id("power")).toBeEnabled();
+  await page.getByTestId("game-fullscreen").click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await id("power").click();
+  await id("unit-2").click();
+  await expect(id("action-approach-power")).toBeFocused();
+  await id("hotbar").getByRole("button", { name: "Cancel selection" }).click();
+  await expect(id("action-approach-power")).toHaveCount(0);
+  await expect(id("power")).toHaveAttribute("aria-pressed", "false");
+  await expect(id("unit-0")).toHaveAccessibleName(/3 of 3 AP/);
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
 });

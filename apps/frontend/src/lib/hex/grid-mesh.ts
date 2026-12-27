@@ -70,7 +70,10 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
       colors[offset++] = alpha;
     }
   }
-  return ({ selected, hover, moves, targets, healing, path }: Highlights, board: HexGrid) => {
+  return (
+    { selected, hover, moves, dimMoves, targets, healing, path }: Highlights,
+    board: HexGrid,
+  ) => {
     offset = 0;
     for (const tile of board.tiles) {
       const step = path.includes(tile);
@@ -96,13 +99,15 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
             : tile.blocked
               ? 0.75
               : fill
-                ? 0.31
+                ? dimMoves
+                  ? 0.035
+                  : 0.31
                 : 0;
       band(step ? palette.hover : (fill ?? palette.outline), step ? 1 : alpha);
       band(fill ?? palette.outline, alpha);
       band(
         tile === hover ? palette.hover : (fill ?? palette.outline),
-        tile === hover ? 1 : fill ? 0.75 : 0,
+        tile === hover ? 1 : fill === palette.move && dimMoves ? 0.17 : fill ? 0.75 : 0,
       );
       band(tile === hover ? palette.hover : palette.outline, tile === hover ? 1 : 0.43);
     }

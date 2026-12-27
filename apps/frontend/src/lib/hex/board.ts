@@ -1,11 +1,12 @@
+import type { Ability } from "./combat-calculator";
 import type { HexGrid, HexTile } from "./hex-grid";
-import type { SpellId } from "./spells";
-export type Mode = "move" | "attack" | SpellId | null;
+export type Mode = "move" | Ability | null;
 export interface Highlights {
   selected?: HexTile;
   moves: Map<HexTile, number>;
   targets: HexTile[];
   healing?: boolean;
+  dimMoves?: boolean;
   hover?: HexTile;
   path: HexTile[];
 }

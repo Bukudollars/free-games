@@ -1,0 +1,150 @@
+import type { Ability } from "./combat-calculator";
+import type { CombatManager } from "./combat-manager";
+import type { HexTile } from "./hex-grid";
+import { isHealing } from "./spells";
+
+export type SlotId = Ability | "move" | "switch" | "defend" | "cover" | "potion";
+export interface ActionSlot {
+  id: SlotId;
+  name: string;
+  label?: string;
+  buttonId?: string;
+  group: "maneuver" | "weapon" | "magic" | "utility";
+  ap: number;
+  mp?: number;
+  count?: number;
+  range?: number;
+  detail: string;
+  reason?: string;
+  targets?: Map<HexTile, number>;
+}
+
+// Snapshot once per resolved action. Tile menus own approach legality and total cost.
+export function buildHotbar(game: CombatManager, moves = game.reachable()) {
+  const actor = game.active;
+  const rules = game.config;
+  const slots: ActionSlot[] = [];
+  if (game.result || !actor.player) return slots;
+  const plans = new Map<Ability, Map<HexTile, number>>();
+  for (const unit of game.turns.order) {
+    for (const option of game.tileActions(unit.tile)) {
+      if (!option.ability) continue;
+      const targets = plans.get(option.ability) ?? new Map();
+      targets.set(unit.tile, option.cost);
+      plans.set(option.ability, targets);
+    }
+  }
+  function add(slot: ActionSlot) {
+    if (slot.ap > actor.ap) slot.reason = `Needs ${slot.ap} AP · ${actor.ap} left`;
+    if ((slot.mp ?? 0) > actor.mp) slot.reason = `Needs ${slot.mp} MP · ${actor.mp} left`;
+    slots.push(slot);
+  }
+  function targeted(id: Ability, slot: Omit<ActionSlot, "id">) {
+    const targets = plans.get(id) ?? new Map();
+    const missing = isHealing(id)
+      ? game.turns.order.some((u) => u.player && u.hp < u.maxHP)
+        ? "No injured ally within reach"
+        : "Party at full HP"
+      : "No enemy in reach with available AP and sight";
+    add({ ...slot, id, targets, reason: slot.reason ?? (targets.size ? undefined : missing) });
+  }
+  add({
+    id: "move",
+    name: "Move",
+    group: "maneuver",
+    ap: rules.moveCost,
+    detail: `Move up to ${actor.speed} hexes`,
+    reason: moves.size ? undefined : "No reachable hex",
+  });
+  targeted("attack", {
+    name: actor.attackName,
+    label: actor.mainHand,
+    group: "weapon",
+    ap: rules.attackCost,
+    range: actor.range,
+    detail: `${actor.attackLabel} · ${actor.weaponDice}d${actor.weaponDie} ${actor.damageBonus >= 0 ? "+" : ""}${actor.damageBonus} damage`,
+  });
+  for (const id of actor.featIds) {
+    const feat = rules.feats[id];
+    targeted(id, {
+      name: feat.name,
+      group: "weapon",
+      ap: feat.ap,
+      range: actor.range,
+      reason:
+        actor.attack !== feat.weapon
+          ? `Switch to a ${feat.weapon === "shot" ? "ranged" : "melee"} weapon`
+          : undefined,
+      detail: feat.extraWeaponDice
+        ? `+${feat.extraWeaponDice} weapon die · Counts as ${feat.attackSteps} attacks`
+        : `+${feat.accuracyBonus} to hit${feat.ignoresPartialCover ? " · Ignores partial cover" : ""}`,
+    });
+  }
+  for (const id of actor.spellIds) {
+    const spell = rules.spells[id];
+    const detail =
+      spell.kind === "healing"
+        ? `Heal 1d${spell.die} + ${actor.castingModifier}`
+        : spell.kind === "missiles"
+          ? `${spell.projectiles} automatic hits · 1d${spell.die}+${spell.bonus} each`
+          : `${actor.cantripDice}d${spell.die} ${spell.damage} · Cantrip`;
+    targeted(id, {
+      name: spell.name,
+      buttonId: spell.kind === "healing" ? spell.buttonId : id,
+      group: "magic",
+      ap: spell.ap,
+      mp: spell.mp,
+      range: spell.range,
+      detail,
+    });
+  }
+  if (actor.classId && rules.classes[actor.classId].equipment.secondary) {
+    const next = game.switchPreview(actor.id, actor.activeSet === 1 ? 2 : 1);
+    add({
+      id: "switch",
+      name: "Switch weapons",
+      label: "Switch",
+      group: "utility",
+      ap: rules.switchCost,
+      detail: `Set ${actor.activeSet} → ${next?.profile.mainHand ?? "alternate set"} · Preview before switching`,
+      reason: next ? undefined : "No valid alternate set",
+    });
+  }
+  if (actor.equipment?.shield)
+    add({
+      id: "defend",
+      name: "Defend",
+      group: "utility",
+      ap: rules.defendCost,
+      detail: `+${rules.defendBonus} AC until next turn`,
+      reason: game.canDefend ? undefined : "Already defending",
+    });
+  add({
+    id: "cover",
+    name: "Take Cover",
+    group: "utility",
+    ap: rules.coverCost,
+    detail: "Choose an adjacent crate for directional cover",
+    reason: game.coverSources().length
+      ? undefined
+      : actor.shelter
+        ? "Already taking cover"
+        : "Stand beside a cover crate",
+  });
+  const { sides, bonus } = rules.equipment.healingPotion;
+  add({
+    id: "potion",
+    name: "Drink Potion",
+    label: "Potion",
+    group: "utility",
+    ap: rules.potionCost,
+    count: actor.potionCharges,
+    detail: `Restore 2d${sides}+${bonus} HP · One charge per wave`,
+    reason: game.potionHealingLimit
+      ? undefined
+      : actor.potionCharges
+        ? "Already at full HP"
+        : "Potion used this wave",
+  });
+  return slots;
+}

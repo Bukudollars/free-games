@@ -18,6 +18,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
 }) => {
   const { id, sheet, member, party, close } = await launch(page, 2);
   await page.getByRole("button", { name: "Hide sidebar" }).click();
+  await id("aimed").click();
   await id("unit-2").click();
   await id("action-aimed").focus();
   const odds = await id("odds").innerText();
