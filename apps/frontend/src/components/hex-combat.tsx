@@ -11,12 +11,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
 import { attackPenalty } from "@/lib/hex/combat-calculator";
-import { CombatManager, type Command } from "@/lib/hex/combat-manager";
+import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
 import { enemyAction } from "@/lib/hex/enemy-ai";
 import { directions, type HexTile } from "@/lib/hex/hex-grid";
 import type { HexScene } from "@/lib/hex/scene";
 import { useGameDialog } from "./game-dialog";
 import { Button } from "./ui/button";
+
+type Impact = Extract<Resolution, { type: "attack" }> & { id: number };
 
 function start() {
   const seed = new URLSearchParams(window.location.search).get("seed");
@@ -53,6 +55,8 @@ export function CombatUI({ close }: { close: () => void }) {
   const [hover, setHover] = useState<HexTile>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
+  const impactId = useRef(0);
+  const [impacts, setImpacts] = useState<Impact[]>([]);
   const game = current.current;
   const { active, order, round, log, result, moves, targets } = view;
   const layout = boardLayout(game.grid);
@@ -78,7 +82,13 @@ export function CombatUI({ close }: { close: () => void }) {
         while (!match.result && (next || !match.active.player)) {
           const action = match.execute(next ?? enemyAction(match));
           if (!action) break;
-          await renderer.play(action);
+          await renderer.play(action, (attack) => {
+            const impact = { ...attack, id: ++impactId.current };
+            setImpacts((previous) => [
+              ...previous.filter((item) => item.target !== attack.target),
+              impact,
+            ]);
+          });
           if (scene.current !== renderer) return;
           setView(snapshot(match));
           next = undefined;
@@ -133,6 +143,7 @@ export function CombatUI({ close }: { close: () => void }) {
   });
   function restart() {
     if (locked.current || !scene.current) return;
+    setImpacts([]);
     const fresh = start();
     current.current = fresh;
     scene.current.reset(fresh);
@@ -285,6 +296,34 @@ export function CombatUI({ close }: { close: () => void }) {
                     </button>
                   );
                 })}
+              {impacts.map((impact) => {
+                const { left, top } = layout.project(impact.to);
+                const { damage, critical, id } = impact;
+                return (
+                  <span
+                    key={id}
+                    data-testid="hex-impact"
+                    data-target={impact.target}
+                    className={`hex-impact pointer-events-none absolute z-10 select-none whitespace-nowrap font-black ${critical ? "text-amber-300" : damage ? "text-rose-300" : "text-slate-100"}`}
+                    style={{
+                      left: `clamp(3.5em, ${left * 100}%, 100% - 3.5em)`,
+                      top: `max(3.2em + 5cqw, ${top * 100}%)`,
+                    }}
+                    onAnimationEnd={() =>
+                      setImpacts((items) => items.filter((item) => item.id !== id))
+                    }
+                  >
+                    {damage ? (
+                      <>
+                        {critical ? "CRIT!" : "HIT"}{" "}
+                        <strong className="text-[1.4em]">−{damage}</strong>
+                      </>
+                    ) : (
+                      "MISS"
+                    )}
+                  </span>
+                );
+              })}
               {status !== "ready" && (
                 <div
                   role="status"

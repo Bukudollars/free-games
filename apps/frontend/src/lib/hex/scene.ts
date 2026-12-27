@@ -139,7 +139,10 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const delta = to - from;
     return from + Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, t);
   }
-  function play(event: Resolution): Promise<void> {
+  function play(
+    event: Resolution,
+    onImpact: (attack: Extract<Resolution, { type: "attack" }>) => void,
+  ): Promise<void> {
     if (event.type === "end") return Promise.resolve();
     const { actor } = event;
     const body = bodies[actor],
@@ -155,6 +158,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     if (event.type === "move") animation.walk();
     return new Promise((resolve) => {
       finish = resolve;
+      let impacted = false;
       function sample(now: number) {
         const elapsed = fast || reduced.matches ? duration : Math.max(0, now - start);
         const progress = Math.min(1, elapsed / duration);
@@ -179,6 +183,10 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             Vector3.LerpToRef(origin, route[1], t, bolt.position);
             bolt.position.y += radius * (1 + Math.sin(Math.PI * t));
           } else animation.strike(event.alternate, Math.min(1, elapsed / 800));
+          if (!impacted && elapsed >= impact) {
+            impacted = true;
+            onImpact(event);
+          }
           if (damage && elapsed >= impact)
             controllers[target].react(dead, Math.min(1, (elapsed - impact) / (dead ? 1000 : 550)));
           if (progress === 1) {

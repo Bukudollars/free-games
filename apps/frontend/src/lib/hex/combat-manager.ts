@@ -16,6 +16,7 @@ export type Resolution =
       to: HexTile;
       alternate: boolean;
       damage: number;
+      critical: boolean;
       dead: boolean;
     }
   | { type: "end" };
@@ -105,6 +106,7 @@ export class CombatManager {
         from,
         to: target.tile,
         damage: roll.damage,
+        critical: roll.degree === "Critical success",
         dead: !target.hp,
       };
       const damage = roll.damage

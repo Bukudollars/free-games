@@ -35,16 +35,22 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(dialog).toContainText("2 AP");
   await board.click({ position: position(8, 7) });
   await expect(dialog).toContainText("Choose a red target");
+  // Hold the transient labels while checking the instant enemy turn.
+  await page.addStyleTag({ content: ".hex-impact {animation-play-state: paused}" });
   const end = dialog.getByRole("button", { name: "End Turn" });
   await page.getByTestId("hex-unit-1").click();
+  const impacts = page.getByTestId("hex-impact");
+  await expect(impacts).toHaveText(["HIT −9", "MISS"]);
   await expect(dialog.getByRole("heading", { name: "Mage" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Magic Bolt" })).toBeEnabled();
   await page.getByTestId("hex-unit-1").click();
+  await expect(impacts.last()).toHaveText("CRIT! −16");
   await expect(page.getByTestId("hex-log")).toContainText("Mage · Magic Bolt → Imp");
   await end.click();
   await page.getByTestId("hex-unit-2").click();
   await expect(page.getByTestId("hex-log")).toContainText("Victory");
   await dialog.getByRole("button", { name: "Play again" }).click();
+  await expect(impacts).toHaveCount(0);
   await expect(dialog).toContainText("Round 1");
   await expect(dialog).toContainText("3 AP");
   await expect(page.getByTestId("hex-unit-1")).toBeVisible();
