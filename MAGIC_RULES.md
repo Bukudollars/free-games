@@ -53,7 +53,7 @@ The design combines the following systems.
 
 - Each class defines its own spellcasting attribute.
 - Mana (MP) is the primary spellcasting resource.
-- Cantrips are always active. Choose active leveled spells during [preparation](#preparation).
+- Choose active cantrips and leveled spells during [preparation](#preparation).
 - No daily casting limits.
 - No spell cooldowns by default.
 - Cantrips cost zero mana.
@@ -121,7 +121,7 @@ This progression holds the spellcasting attribute at 16.
 
 ### Mana Recovery
 
-Begin a fresh development session with full MP. Spend mana when a spell is successfully committed. Mana persists through turns, rounds, enemy defeats and encounter boundaries without passive regeneration. Cantrips remain available at zero MP. Explicit effects such as mana potions or class abilities may restore MP.
+Begin a fresh development session with full MP. Spend mana when a spell is successfully committed. Mana persists through turns, rounds, enemy defeats and encounter boundaries without passive regeneration. Prepared cantrips remain available at zero MP. Explicit effects such as mana potions or class abilities may restore MP.
 
 The temporary scheduler requests a [rest](REST_RULES.md#5-mana-recovery) after each successful wave. A short rest adds 50% of current maximum MP and a long rest fills MP. Use the applicable maximum after permanent level and attribute changes and relevant equipment bonuses. Changing equipment grants no MP. See the [Wizard example](classes/WIZARD.md#wave-example).
 
@@ -155,7 +155,7 @@ Both the Wizard and Cleric use this progression by default.
 
 ### Preparation
 
-Before wave 1 and after each nonfinal victory's scheduled recovery, choose active leveled spells independently for each caster. Use the 2014 SRD [Wizard](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) daily slots per rank as the maximum number of distinct active spells of that rank. Both classes have two rank-1 choices at level 1, three at level 2 and four from level 3. Only implemented known spells can be selected. Cantrips take no slots.
+Before wave 1 and after each nonfinal victory's scheduled recovery, choose active cantrips and leveled spells independently for each caster. Use the 2014 SRD [Wizard](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) daily slots per rank as the maximum number of distinct active spells of that rank. Both classes have two rank-1 choices at level 1, three at level 2 and four from level 3. Only implemented known spells can be selected. Use the same tables’ Cantrips Known column as a separate preparation cap of three at levels 1–3, four at 4–9 and five from 10. This adapts the SRD knowledge count to active selections. All three starting cantrips default to active.
 
 Changes are free and retained across waves. Only active spells can be cast, including during intermission. Changing selections does not refund mana. Lock choices during combat. Restart defaults to Magic Missile and Burning Hands for the Wizard and Healing Word and Cure Wounds for the Cleric.
 
@@ -212,7 +212,7 @@ Spells Known excludes cantrips and equals `6 + 2 × (Class Level − 1)`. These 
 
 ## Hybrid Cantrip System
 
-Level 0 spells are repeatable at zero MP, including with an empty mana pool. No preparation, slots, focus, wand, staff, holy symbol or weapon switch is required. Category determines default AP. Resolution separately determines MAP. Melee and ranged spell attacks remain spells and inherit no weapon accuracy, damage, range, on-hit effects or mastery. Apply eligible magical equipment bonuses.
+Prepared level 0 spells are repeatable at zero MP, including with an empty mana pool. No leveled slot, focus, wand, staff, holy symbol or weapon switch is required. Category determines default AP. Resolution separately determines MAP. Melee and ranged spell attacks remain spells and inherit no weapon accuracy, damage, range, on-hit effects or mastery. Apply eligible magical equipment bonuses.
 
 ### Cantrip action costs
 
@@ -533,6 +533,23 @@ Roll 3d6 fire once. Each affected creature rolls its own basic DEX save against 
 
 ## Magical Conditions
 
+### Implemented combat effects
+
+Hover or focus a unit to inspect its effects. Up and down markers distinguish benefits and penalties. Remaining turns count down at the end of the affected unit’s turn. Next-roll bonuses expire when the relevant roll occurs, even on failure. Previews never consume an effect.
+
+| Source | Effect | Expires |
+| --- | --- | --- |
+| Frost Bolt | Reduced movement speed | After one recipient turn |
+| Shocking Grasp | Reactions disabled | After one recipient turn |
+| Guiding Bolt | Increased accuracy against this target | Next attack roll against the target |
+| Resistance | Bonus to saves | Next saving throw |
+| Bless | Bonus to attacks and saves | After three recipient turns |
+| Shield of Faith | Increased AC | After three recipient turns |
+
+These effects end when their recipient leaves combat or the encounter ends. The combat log reports expiration and use. Weapon swaps preserve these spell effects. For stacking restrictions see [starting spell interactions](#starting-spell-interactions).
+
+### Condition roadmap
+
 Support the following conditions where applicable.
 
 - Burning
@@ -808,7 +825,7 @@ Cover the following cases when implementing magic.
 - Preventing duplicate spells.
 - Spell level restrictions.
 - External spell acquisition.
-- Access to all cantrips and prepared spells.
+- Access to prepared cantrips and leveled spells.
 - Hotbar changes preserving spell knowledge.
 
 ### Spell Combat

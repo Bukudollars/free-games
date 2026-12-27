@@ -42,6 +42,12 @@ for (const [seed, spell, name, cost, mp, ally, approach] of [
     await action.click();
     await expect(id("log")).toContainText(name);
     if (spell === "bless") await expect(id("log")).toContainText("Bless → Fighter, Wizard, Ranger");
+    if (ally) {
+      await expect(id("status-0")).toBeVisible();
+      await target.focus();
+      await expect(id("status-details")).toContainText(`${name} from Cleric`);
+      await expect(target).toHaveAccessibleDescription(new RegExp(`${name} from Cleric`));
+    }
     if (cost < 3) {
       await expect(actor).toHaveAccessibleName(new RegExp(`${3 - cost} of 3 AP`));
       await expect(meter).toHaveAttribute("value", String(start - mp));

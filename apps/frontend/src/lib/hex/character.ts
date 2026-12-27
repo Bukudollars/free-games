@@ -3,6 +3,7 @@ import type { Rules } from "./config";
 import { roster, type Slot } from "./encounters";
 import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
 import type { HexTile } from "./hex-grid";
+import type { Effects } from "./status-effects";
 
 export const modifier = (score: number) => Math.floor((score - 10) / 2);
 
@@ -153,12 +154,7 @@ export function character(
     shelter: undefined as
       | { source: HexTile; position: HexTile; terrain: HexTile["terrain"] }
       | undefined,
-    effects: {} as Partial<
-      Record<
-        "frostBolt" | "shockingGrasp" | "shieldOfFaith" | "bless" | "resistance" | "guidingBolt",
-        { source: number; turns?: number; value: number }
-      >
-    >,
+    effects: {} as Effects,
     defenseBonus: 0,
     attacks: 0,
     swings: 0,

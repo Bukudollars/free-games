@@ -5,6 +5,7 @@ import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator"
 import type { Rules } from "@/lib/hex/config";
 import { protection } from "@/lib/hex/cover";
 import { spellDetail } from "@/lib/hex/spells";
+import { statusDetails } from "@/lib/hex/status-effects";
 import { Button } from "./ui/button";
 
 const scores = Object.keys(attributeNames) as (keyof typeof attributeNames)[];
@@ -87,6 +88,7 @@ function Entry({ name, cost, children }: { name: string; cost: string; children:
 }
 
 function Profile({
+  party,
   unit,
   config,
   acting,
@@ -94,6 +96,7 @@ function Profile({
 }: {
   unit: Character;
   config: Rules;
+  party: Character[];
   acting: boolean;
   threat: number;
 }) {
@@ -124,6 +127,11 @@ function Profile({
         {unit.defenseBonus > 0 && <span>Defending (+{unit.defenseBonus} AC)</span>}
         {protection(unit) && <span>Taking cover</span>}
       </div>
+      {statusDetails(unit, config, party).map((e) => (
+        <div key={e.id} className="rounded border bg-muted p-2 text-xs">
+          {e.text}
+        </div>
+      ))}
       <div aria-live="polite" className="grid auto-cols-fr grid-flow-col gap-4">
         <Resource label="HP" value={unit.hp} max={unit.maxHP} color="bg-emerald-500" />
         <Resource label="AP" value={unit.ap} max={unit.maxAP} color="bg-primary" />
@@ -335,6 +343,7 @@ export function CharacterSheet({
           className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 text-sm tabular-nums outline-offset-[-3px] sm:space-y-4 sm:p-5"
         >
           <Profile
+            party={party}
             threat={threat}
             unit={selected}
             config={config}

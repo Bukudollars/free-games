@@ -33,6 +33,7 @@ import {
   isSupport,
   type SpellId,
 } from "./spells";
+import { allowsEffect, applyEffect, clearEffects, removeEffect } from "./status-effects";
 import { TurnManager } from "./turn-manager";
 
 interface TargetedAbility {
@@ -196,7 +197,6 @@ export class CombatManager {
       !this.preparing ||
       !unit?.player ||
       !unit.knownSpellIds.includes(spellId) ||
-      this.config.spells[spellId].level === 0 ||
       unit.spellIds.includes(spellId) === active
     )
       return false;
@@ -283,17 +283,8 @@ export class CombatManager {
             ? (target) => canHeal(actor, target)
             : isSupport(id)
               ? (target) =>
-                  target.player === actor.player &&
-                  target !== actor &&
-                  !target.effects[id] &&
-                  !(id === "resistance" && target.effects.bless) &&
-                  !(id === "bless" && target.effects.resistance)
-              : (target) =>
-                  hostile(target) &&
-                  !(
-                    (id === "guidingBolt" || id === "frostBolt" || id === "shockingGrasp") &&
-                    target.effects[id]
-                  ),
+                  target.player === actor.player && target !== actor && allowsEffect(target, id)
+              : (target) => hostile(target) && allowsEffect(target, id),
       });
     }
     for (const id of actor.featIds) {
@@ -389,7 +380,8 @@ export class CombatManager {
   private dexSave(target: Character, dc: number, damage: number) {
     const effect = target.effects.resistance ?? target.effects.bless;
     const extra = effect ? die(this.random, effect.value) : 0;
-    delete target.effects.resistance;
+    if (removeEffect(target, "resistance"))
+      this.log.push(`${target.name} · Resistance used on this save.`);
     const bonus = modifier(target.attributes.dexterity) + extra;
     const save = basicSave(this.random, bonus, dc, damage, this.config);
     return { ...save, bonus, extra };
@@ -781,12 +773,7 @@ export class CombatManager {
         };
       } else if (isSupport(command.type)) {
         const spell = this.config.spells[command.type];
-        for (const ally of group)
-          ally.effects[command.type] = {
-            source: unit.id,
-            value: "ac" in spell ? spell.ac : spell.die,
-            turns: "turns" in spell ? spell.turns : undefined,
-          };
+        for (const ally of group) applyEffect(ally, unit, command.type, this.config);
         this.log.push(
           `${unit.name} · ${spell.name} → ${group.map((u) => u.name).join(", ")} · ${spell.detail} · −${spell.mp} MP`,
         );
@@ -886,23 +873,15 @@ export class CombatManager {
             : cast?.kind === "bolt" || cast?.kind === "strike"
               ? cast.damage
               : unit.equipment?.weapon.damageType;
-        delete target.effects.guidingBolt;
-        if (roll.dice.length) {
-          const spells = this.config.spells;
-          if (command.type === "guidingBolt")
-            target.effects.guidingBolt = { source: unit.id, value: spells.guidingBolt.accuracy };
-          if (command.type === "shockingGrasp")
-            target.effects.shockingGrasp = {
-              source: unit.id,
-              value: 1,
-              turns: spells.shockingGrasp.turns,
-            };
-          if (command.type === "frostBolt") {
-            const value = Math.min(target.speed, spells.frostBolt.slow);
-            target.speed -= value;
-            target.effects.frostBolt = { source: unit.id, value, turns: spells.frostBolt.turns };
-          }
-        }
+        if (removeEffect(target, "guidingBolt"))
+          this.log.push(`${target.name} · Guiding Bolt used on this attack.`);
+        if (
+          roll.dice.length &&
+          (command.type === "guidingBolt" ||
+            command.type === "shockingGrasp" ||
+            command.type === "frostBolt")
+        )
+          applyEffect(target, unit, command.type, this.config);
         if (type) roll.damage = typedDamage(roll.damage, type, target.defenses);
         unit.attacks += stats.attackSteps;
         event = {
@@ -935,6 +914,7 @@ export class CombatManager {
         this.result = unit.player ? "Victory" : "Defeat";
         this.log.push(this.result);
         for (const member of this.units) {
+          clearEffects(member);
           member.defenseBonus = 0;
           member.shelter = undefined;
         }
@@ -950,7 +930,8 @@ export class CombatManager {
           !this.potionHealingLimit &&
           !this.coverSources().length))
     ) {
-      this.turns.advance();
+      for (const id of this.turns.advance())
+        this.log.push(`${unit.name} · ${this.config.spells[id].name} expired.`);
       this.announce();
     }
     return event;

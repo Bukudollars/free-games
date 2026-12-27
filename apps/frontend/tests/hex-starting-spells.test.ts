@@ -3,6 +3,7 @@ import { seededRandom } from "../src/lib/arena-mode";
 import { armorClass } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { elements } from "../src/lib/hex/spells";
+import { applyEffect } from "../src/lib/hex/status-effects";
 import { skirmishRules } from "./hex-fixture";
 
 function encounter(seed = 1, spell?: import("../src/lib/hex/spells").SpellId) {
@@ -122,4 +123,15 @@ it("applies Shield of Faith and Resistance to allies without healing, spending c
     game.execute({ type: "end" });
   }
   expect(armorClass(fighter)).toBe(ac);
+});
+
+it("prevents duplicate slows and clears status modifiers on removal", () => {
+  const { game, wizard, imp, tile } = encounter();
+  game.execute({ type: "frostBolt", tile });
+  expect(applyEffect(imp, wizard, "frostBolt", game.config)).toBe(false);
+  expect(imp.effects.frostBolt).toMatchObject({ source: wizard.id, turns: 1, value: 1 });
+  expect(imp.speed).toBe(5);
+  game.turns.remove(imp);
+  expect(imp.speed).toBe(6);
+  expect(imp.effects).toEqual({});
 });

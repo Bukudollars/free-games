@@ -148,7 +148,11 @@ it("locks combat until prepared and limits active spells independently per caste
   const [, enemy, , wizard, , cleric] = game.units;
   expect(game.execute({ type: "end" })).toBeNull();
   expect(game.prepareSpell(enemy.id, "blinkStep", true)).toBe(false);
-  expect(game.prepareSpell(wizard.id, "fireBolt", false)).toBe(false);
+  wizard.knownSpellIds.push("divine");
+  expect(game.prepareSpell(wizard.id, "divine", true)).toBe(false);
+  expect(game.prepareSpell(wizard.id, "fireBolt", false)).toBe(true);
+  expect(game.prepareSpell(wizard.id, "divine", true)).toBe(true);
+  expect(wizard.spellIds).not.toContain("fireBolt");
   expect(game.prepareSpell(wizard.id, "blinkStep", true)).toBe(false);
   expect(game.prepareSpell(wizard.id, "burningHands", false)).toBe(true);
   expect(game.prepareSpell(wizard.id, "blinkStep", true)).toBe(true);
@@ -177,6 +181,9 @@ it("carries preparation across reordered spawns and refreshes potions only on ba
 
 it("tracks each full caster's capacity separately by spell rank", () => {
   for (const classId of ["wizard", "cleric"] as const) {
+    expect([1, 3, 4, 9, 10, 20].map((level) => activeLimit({ classId, level }, 0))).toEqual([
+      3, 3, 4, 4, 5, 5,
+    ]);
     expect([1, 2, 3, 4].map((level) => activeLimit({ classId, level }, 1))).toEqual([2, 3, 4, 4]);
     expect([1, 2, 3, 4].map((level) => activeLimit({ classId, level }, 2))).toEqual([0, 0, 2, 3]);
   }

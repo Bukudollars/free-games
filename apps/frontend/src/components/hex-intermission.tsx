@@ -179,11 +179,7 @@ export function Intermission({
                     </div>
                     {unit.knownSpellIds.length > 0 && (
                       <div className="mt-1 text-xs">
-                        Active ·{" "}
-                        {unit.spellIds
-                          .filter((key) => spells[key].level > 0)
-                          .map((key) => spells[key].name)
-                          .join(", ") || "Cantrips only"}
+                        Active · {unit.spellIds.map((key) => spells[key].name).join(", ") || "None"}
                       </div>
                     )}
                     {!opening && (
@@ -342,14 +338,14 @@ function ActiveSpells({ game, refresh }: { game: CombatManager; refresh: () => v
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <p className="text-sm text-muted-foreground">
         Select spells for the next battle. Uncheck an active spell to free a space in its rank.
-        Repeated casts use MP. Cantrips are always available.
+        Cantrips have their own limit and cost 0 MP to cast.
       </p>
       {game.units
         .filter((unit) => unit.player && unit.knownSpellIds.length)
         .map((unit) => {
-          const ranks = [...new Set(unit.knownSpellIds.map((key) => spells[key].level))]
-            .filter((rank) => rank > 0)
-            .sort((a, b) => a - b);
+          const ranks = [...new Set(unit.knownSpellIds.map((key) => spells[key].level))].sort(
+            (a, b) => a - b,
+          );
           return (
             <section
               key={unit.instanceKey}
@@ -362,20 +358,13 @@ function ActiveSpells({ game, refresh }: { game: CombatManager; refresh: () => v
                   Level {unit.level} · {unit.mp}/{unit.maxMP} MP
                 </span>
               </h4>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Cantrips ·{" "}
-                {unit.knownSpellIds
-                  .filter((key) => spells[key].level === 0)
-                  .map((key) => spells[key].name)
-                  .join(", ")}
-              </p>
               {ranks.map((rank) => {
                 const count = unit.spellIds.filter((key) => spells[key].level === rank).length;
                 const limit = activeLimit(unit, rank);
                 return (
                   <fieldset key={rank} className="mt-3 min-w-0">
                     <legend aria-live="polite" className="mb-2 font-semibold">
-                      Rank {rank} · {count}/{limit} active
+                      {rank === 0 ? "Cantrips" : `Rank ${rank}`} · {count}/{limit} active
                     </legend>
                     <div className="grid gap-2 @md:grid-cols-2">
                       {unit.knownSpellIds

@@ -1077,7 +1077,7 @@ Allow for the following additions without implementing them prematurely.
 - Inventory management and battlefield item support for [weapon sets](#weapon-sets)
 - Further ranged abilities beyond the specified attacks
 - Spellcasting
-- Status effects
+- Additional conditions beyond the [implemented combat effects](MAGIC_RULES.md#implemented-combat-effects)
 - Reactions
 - Attacks of opportunity
 - Difficult terrain

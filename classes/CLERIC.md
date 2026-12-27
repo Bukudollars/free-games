@@ -131,7 +131,7 @@ Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [stand
 - Gain additional cantrips at levels 4 and 10.
 - Use standard full-caster spell progression.
 - Use standard mana progression.
-- Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). All cantrips stay active.
+- Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). Prepare up to three cantrips separately, rising to four at level 4 and five at level 10.
 - Clerics do not automatically gain access to Wizard-exclusive spells.
 - Clerics do not receive Empowered Spell.
 

@@ -806,8 +806,11 @@ test("prepares the opening hotbar and spends the remaining potion after victory"
   await expect(blink).toBeDisabled();
   await page.getByRole("checkbox", { name: "Burning Hands" }).uncheck();
   await blink.check();
+  await page.getByRole("checkbox", { name: "Fire Bolt" }).uncheck();
+  await expect(page.getByText("Cantrips · 2/3 active")).toBeVisible();
   await page.getByTestId("hex-start-wave").click();
   await expect(page.getByRole("button", { name: "Blink Step", exact: true })).toBeVisible();
+  await expect(page.getByTestId("hex-fireBolt")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Burning Hands", exact: true })).toHaveCount(0);
   await reachIntermission(page);
   const drink = page.getByRole("button", { name: "Drink potion · Fighter" });

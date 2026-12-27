@@ -1,4 +1,5 @@
 import type { Character } from "./character";
+import { clearEffects, endTurnEffects } from "./status-effects";
 export class TurnManager {
   readonly order: Character[];
   round = 1;
@@ -23,18 +24,13 @@ export class TurnManager {
   }
   remove(unit: Character) {
     const index = this.order.indexOf(unit);
+    clearEffects(unit);
     this.order.splice(index, 1);
     if (index < this.index) this.index--;
   }
   advance() {
     const actor = this.active;
-    for (const id of ["frostBolt", "shockingGrasp", "shieldOfFaith", "bless"] as const) {
-      const effect = actor.effects[id];
-      if (effect?.turns && --effect.turns === 0) {
-        if (id === "frostBolt") actor.speed += effect.value;
-        delete actor.effects[id];
-      }
-    }
+    const expired = endTurnEffects(actor);
     this.active.ap = 0;
     this.index++;
     if (this.index === this.order.length) {
@@ -42,5 +38,6 @@ export class TurnManager {
       this.round++;
     }
     this.begin();
+    return expired;
   }
 }

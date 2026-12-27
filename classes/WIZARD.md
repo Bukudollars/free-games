@@ -63,7 +63,7 @@ The playable Wizard starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes 
 
 Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT and Wizard level. Apply [automatic leveling](../COMBAT_RULES.md#automatic-leveling) to attributes and HP. Use the updated INT modifier for the entire MP calculation before [rest recovery](../REST_RULES.md#5-mana-recovery).
 
-Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). All cantrips stay active. Empowered Spell is a class ability outside these counts.
+Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). Prepare up to three cantrips separately, rising to four at level 4 and five at level 10. Empowered Spell is a class ability outside these counts.
 
 The following example uses a level 1 Wizard with 16 Intelligence.
 
@@ -92,7 +92,7 @@ Follow the [standard rest rules](../REST_RULES.md). Mana persists across encount
 | Health   | 25% maximum HP | Full      |
 | Mana     | 50% maximum MP | Full      |
 
-Budget MP across encounters. Cantrips remain available at zero MP. Empowered Spell costs no extra mana and needs no recharge. Rests preserve all learned spells and active selections.
+Budget MP across encounters. Prepared cantrips remain available at zero MP. Empowered Spell costs no extra mana and needs no recharge. Rests preserve all learned spells and active selections.
 
 ## Empowered Spell
 
@@ -331,7 +331,7 @@ Use this selection when a new Wizard has not been assigned a custom starting spe
 - Grease
 - Blink Step
 
-The nine starting spells describe knowledge. Preparation limits active leveled spells. See implementation status above for current availability.
+The nine starting spells describe knowledge. Preparation limits active cantrips and leveled spells. See implementation status above for current availability.
 
 ## Wizard Testing Requirements
 

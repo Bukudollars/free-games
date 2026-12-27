@@ -31,6 +31,7 @@ import { directions, distance, type HexTile } from "@/lib/hex/hex-grid";
 import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
 import type { HexScene } from "@/lib/hex/scene";
 import { type Element, elements, isHealing, isSupport, spellDetail } from "@/lib/hex/spells";
+import { statusDetails } from "@/lib/hex/status-effects";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
 import { HexHotbar } from "./hex-hotbar";
@@ -297,6 +298,9 @@ export function CombatUI({ close }: { close: () => void }) {
     return `${route.length} ${route.length === 1 ? "hex" : "hexes"} · ${game.config.moveCost} AP`;
   }
   const localHint = cursor && cursorHint(cursor);
+  const statuses = new Map(order.map((u) => [u.id, statusDetails(u, game.config, game.units)]));
+  const hoveredUnit = cursor && order.find((u) => u.tile === cursor);
+  const details = hoveredUnit && statuses.get(hoveredUnit.id);
   const point = cursor && layout.project(cursor);
   const cancel = useCallback(() => {
     setMenu(undefined);
@@ -843,6 +847,7 @@ export function CombatUI({ close }: { close: () => void }) {
               {status === "ready" &&
                 order.map((u) => {
                   if (moving === u.id) return null;
+                  const effects = statuses.get(u.id) ?? [];
                   const eligible = !!missileTarget(u.tile);
                   const assigned =
                     allocation?.targets.filter((t) => t.unit.id === u.id).length ?? 0;
@@ -856,7 +861,12 @@ export function CombatUI({ close }: { close: () => void }) {
                       disabled={busy || !!result || (!!allocation && !eligible)}
                       aria-label={`${u.name}, ${eligible ? `${assigned} missiles assigned, ` : ""}${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.defenseBonus ? ", defending" : ""}${protection(u) ? ", taking cover" : ""}`}
                       aria-description={
-                        targetCost ? `Valid ${selected?.name} target · ${targetCost} AP` : undefined
+                        [
+                          targetCost ? `Valid ${selected?.name} target · ${targetCost} AP` : "",
+                          ...effects.map((e) => e.text),
+                        ]
+                          .filter(Boolean)
+                          .join(". ") || undefined
                       }
                       onFocus={() => setHover(u.tile)}
                       onBlur={() => setHover(undefined)}
@@ -897,6 +907,22 @@ export function CombatUI({ close }: { close: () => void }) {
                           className="pointer-events-none absolute -top-2 -right-1 size-3 fill-background text-primary"
                         />
                       )}
+                      {effects.length > 0 && (
+                        <span
+                          aria-hidden="true"
+                          data-testid={`hex-status-${u.id}`}
+                          className="pointer-events-none absolute left-1/2 top-full flex -translate-x-1/2 rounded bg-background/95 text-[10px] font-bold shadow"
+                        >
+                          {effects.map((e) => (
+                            <span
+                              key={e.id}
+                              className={e.helpful ? "text-emerald-500" : "text-destructive"}
+                            >
+                              {e.helpful ? "▲" : "▼"}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <span className="hex-name">{u.name} </span>
                       {u.hp}
                       <span
@@ -929,6 +955,17 @@ export function CombatUI({ close }: { close: () => void }) {
                     </button>
                   );
                 })}
+              {point && details && details.length > 0 && (
+                <div
+                  data-testid="hex-status-details"
+                  className={`pointer-events-none absolute left-1/2 z-10 w-max max-w-[95%] -translate-x-1/2 rounded-md border bg-background/95 px-2 py-1 text-xs shadow ${point.top < 0.5 ? "bottom-1" : "top-1"}`}
+                >
+                  <strong>{hoveredUnit?.name}</strong>
+                  {details.map((e) => (
+                    <div key={e.id}>{e.text}</div>
+                  ))}
+                </div>
+              )}
               {point && localHint && (
                 <div
                   data-testid="hex-cursor"
@@ -1418,10 +1455,9 @@ export function CombatUI({ close }: { close: () => void }) {
             · Multiple attacks −{penalty}
           </div>
           {order.map((u) =>
-            Object.entries(u.effects).map(([name, effect]) => (
-              <div key={u.id + name} className="text-xs">
-                {u.name} · {game.config.spells[name as keyof typeof game.config.spells].name} ·{" "}
-                {effect.turns ? `${effect.turns} turn(s)` : "Next roll"}
+            statuses.get(u.id)?.map((e) => (
+              <div key={u.id + e.id} className="text-xs">
+                {u.name} · {e.text}
               </div>
             )),
           )}
