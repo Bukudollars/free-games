@@ -1,11 +1,30 @@
-import { attributeNames, type Character, character, party, statsAtLevel } from "./character";
+import {
+  armorClass,
+  attributeNames,
+  type Character,
+  character,
+  modifier,
+  party,
+  statsAtLevel,
+} from "./character";
 import { calculateAttack, die, type Random } from "./combat-calculator";
 import { type Rules, rules } from "./config";
 import { distance, HexGrid, type HexTile } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { TurnManager } from "./turn-manager";
 
-export type Command = { type: "move" | "attack"; tile: HexTile } | { type: "end" };
+export type Command =
+  | { type: "move" | "attack"; tile: HexTile }
+  | { type: "potion" }
+  | { type: "defend" }
+  | { type: "end" };
+export interface TileAction {
+  type: "move" | "approach" | "attack" | "defend" | "potion";
+  cost: number;
+  path: HexTile[];
+  target?: Character;
+  commands: Command[];
+}
 export type Resolution =
   | { type: "move"; actor: number; from: HexTile; path: HexTile[] }
   | {
@@ -19,6 +38,8 @@ export type Resolution =
       critical: boolean;
       dead: boolean;
     }
+  | { type: "potion" }
+  | { type: "defend" }
   | { type: "end" };
 export class CombatManager {
   readonly grid: HexGrid;
@@ -101,6 +122,77 @@ export class CombatManager {
       (enemy) => enemy.player !== unit.player && distance(unit.tile, enemy.tile) <= unit.range,
     );
   }
+  get potionHealing() {
+    const unit = this.active;
+    if (
+      this.result ||
+      !unit.potionCharges ||
+      unit.ap < this.config.potionCost ||
+      unit.hp <= 0 ||
+      unit.hp >= unit.maxHP
+    )
+      return 0;
+    return Math.min(
+      unit.maxHP - unit.hp,
+      Math.max(1, this.config.potionBase + modifier(unit.attributes.constitution)),
+    );
+  }
+  get canDefend() {
+    return !this.result && !this.active.defenseBonus && this.active.ap >= this.config.defendCost;
+  }
+  tileActions(tile: HexTile): TileAction[] {
+    const actor = this.active;
+    if (this.result || !actor.player || this.grid.tiles[tile.id] !== tile || tile.blocked)
+      return [];
+    const { moveCost, attackCost } = this.config;
+    if (tile === actor.tile) {
+      const actions: TileAction[] = this.canDefend
+        ? [
+            {
+              type: "defend",
+              cost: this.config.defendCost,
+              path: [],
+              commands: [{ type: "defend" }],
+            },
+          ]
+        : [];
+      if (this.potionHealing)
+        actions.push({
+          type: "potion",
+          cost: this.config.potionCost,
+          path: [],
+          commands: [{ type: "potion" }],
+        });
+      return actions;
+    }
+    const enemy = tile.occupant === null ? undefined : this.units[tile.occupant];
+    if (enemy?.player) return [];
+    const path = this.paths.path(actor.tile, tile, enemy ? actor.range : 0);
+    if (!path || (!enemy && path.length > actor.speed)) return [];
+
+    // Reserve the entire approach before exposing it. Each leg is a normal Move.
+    const commands: Command[] = [];
+    if (path.length && actor.speed <= 0) return [];
+    for (let i = 0; i < path.length; i += actor.speed) {
+      commands.push({ type: "move", tile: path[Math.min(i + actor.speed, path.length) - 1] });
+    }
+    const cost = commands.length * moveCost;
+    const choices: TileAction[] = [];
+    if (!enemy && cost <= actor.ap) choices.push({ type: "move", cost, path, commands });
+    if (cost + attackCost > actor.ap) return choices;
+    const destination = path.at(-1) ?? actor.tile;
+    for (const target of enemy ? [enemy] : this.turns.order) {
+      if (target.player || distance(destination, target.tile) > actor.range) continue;
+      choices.push({
+        type: path.length ? "approach" : "attack",
+        target,
+        path,
+        cost: cost + attackCost,
+        commands: [...commands, { type: "attack", tile: target.tile }],
+      });
+    }
+    return choices;
+  }
   execute(command: Command): Resolution | null {
     if (this.result) return null;
     const unit = this.active;
@@ -110,6 +202,22 @@ export class CombatManager {
     if (command.type === "end") {
       event = { type: "end" };
       this.log.push(`${unit.name} ended the turn.`);
+    } else if (command.type === "potion") {
+      const healed = this.potionHealing;
+      if (!healed) return null;
+      unit.hp += healed;
+      unit.ap -= this.config.potionCost;
+      unit.potionCharges--;
+      event = { type: "potion" };
+      this.log.push(`${unit.name} drinks a potion · +${healed} HP (${unit.hp}/${unit.maxHP}).`);
+    } else if (command.type === "defend") {
+      if (!this.canDefend) return null;
+      unit.ap -= this.config.defendCost;
+      unit.defenseBonus = this.config.defendBonus;
+      event = { type: "defend" };
+      this.log.push(
+        `${unit.name} defends · +${unit.defenseBonus} AC (${armorClass(unit)}) until next turn.`,
+      );
     } else if (command.type === "move") {
       if (unit.ap < moveCost || this.grid.tiles[command.tile.id] !== command.tile) return null;
       const path = this.paths.path(from, command.tile);
@@ -142,7 +250,7 @@ export class CombatManager {
         ? ` · d${unit.weaponDie} (${roll.damageRoll}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
         : " · miss";
       this.log.push(
-        `${unit.name}${unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${target.ac} · ${roll.degree}${damage}`,
+        `${unit.name}${unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${armorClass(target)} · ${roll.degree}${damage}`,
       );
       if (!target.hp) {
         target.tile.occupant = null;
@@ -152,11 +260,16 @@ export class CombatManager {
         if (this.turns.order.every((u) => u.player === unit.player)) {
           this.result = unit.player ? "Victory" : "Defeat";
           this.log.push(this.result);
+          for (const member of this.units) member.defenseBonus = 0;
           if (this.result === "Victory") this.levelUpParty();
         }
       }
     }
-    if (!this.result && (event.type === "end" || unit.ap < Math.min(moveCost, attackCost))) {
+    if (
+      !this.result &&
+      (event.type === "end" ||
+        (unit.ap < Math.min(moveCost, attackCost) && !this.canDefend && !this.potionHealing))
+    ) {
       this.turns.advance();
       this.announce();
     }

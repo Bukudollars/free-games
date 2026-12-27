@@ -249,3 +249,109 @@ it("caps attribute growth and keeps a new run independent of upgraded heroes", (
   expect(next.units[4].ac).toBe(ranger.ac + 1);
   expect(next.units[1].level).toBe(1);
 });
+
+it("reserves every move and the attack before offering an approach", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const knight = game.active;
+  const imp = game.units[1];
+  const [plan] = game.tileActions(imp.tile);
+  expect(plan.cost).toBe(3);
+  expect(plan.commands.map((c) => c.type)).toEqual(["move", "move", "attack"]);
+  expect(knight.ap).toBe(3);
+  expect(game.tileActions(knight.tile).map((a) => a.type)).toEqual(["defend"]);
+  expect(game.tileActions(game.grid.tiles.find((t) => t.blocked) as typeof knight.tile)).toEqual(
+    [],
+  );
+  knight.ap = 2;
+  expect(game.tileActions(imp.tile)).toEqual([]);
+  knight.ap = 3;
+  for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
+  expect(knight.ap).toBe(0);
+  expect(knight.attacks).toBe(1);
+  expect(distance(knight.tile, imp.tile)).toBe(1);
+  expect(game.active).toBe(imp);
+});
+
+it("offers a precise landing and attack only with enough AP", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const knight = game.active;
+  const imp = game.units[1];
+  const [first, landing] = game.tileActions(imp.tile)[0].commands;
+  if (landing.type !== "move") throw Error("Expected two moves");
+  game.execute(first);
+  expect(game.tileActions(landing.tile).map((a) => [a.type, a.cost])).toEqual([
+    ["move", 1],
+    ["approach", 2],
+  ]);
+  knight.ap = 1;
+  expect(game.tileActions(landing.tile).map((a) => a.type)).toEqual(["move"]);
+  expect(game.tileActions(imp.tile)).toEqual([]);
+  knight.ap = 2;
+  game.execute(landing);
+  expect(game.tileActions(imp.tile)).toMatchObject([{ type: "attack", cost: 1, path: [] }]);
+});
+
+it("Defend turns an exact hit into a miss until the defender's next turn", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const knight = game.active;
+  const imp = game.units[1];
+  const roll = () => (knight.ac - imp.attackBonus - 1) / 20;
+  const strike = () => calculateAttack(imp, knight, game.config, roll).degree;
+  expect(strike()).toBe("Success");
+  knight.attacks = 1;
+  expect(game.execute({ type: "defend" })).toEqual({ type: "defend" });
+  expect(game.execute({ type: "defend" })).toBeNull();
+  expect(knight).toMatchObject({ ap: 2, attacks: 1, defenseBonus: 2 });
+  expect(game.tileActions(knight.tile)).toEqual([]);
+  for (let i = 0; i < game.units.length; i++) {
+    expect(strike()).toBe("Failure");
+    game.execute({ type: "end" });
+  }
+  expect(game.active).toBe(knight);
+  expect(strike()).toBe("Success");
+  expect(game.canDefend).toBe(true);
+});
+
+it("requires the full defense cost and advances on the last AP", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const actor = game.active;
+  actor.ap = 0;
+  expect(game.execute({ type: "defend" })).toBeNull();
+  actor.ap = 1;
+  game.execute({ type: "defend" });
+  expect(actor).toMatchObject({ ap: 0, defenseBonus: 2 });
+  expect(game.active).not.toBe(actor);
+});
+
+it("scales potions with CON and refreshes only on a new wave", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const knight = game.active;
+  const drink = { type: "potion" } as const;
+  expect(game.execute(drink)).toBeNull();
+  knight.hp -= 12;
+  expect(game.potionHealing).toBe(8);
+  knight.ap = 0;
+  expect(game.execute(drink)).toBeNull();
+  knight.ap = 1;
+  knight.attacks = 1;
+  expect(game.execute(drink)).toEqual(drink);
+  expect(knight).toMatchObject({ hp: knight.maxHP - 4, potionCharges: 0, ap: 0, attacks: 1 });
+  const imp = game.active;
+  imp.hp = 1;
+  expect(enemyAction(game)).toEqual(drink);
+  game.execute(drink);
+  expect(imp.hp).toBe(6);
+  for (let i = 1; i < game.units.length; i++) game.execute({ type: "end" });
+  expect(game.active).toBe(knight);
+  expect(game.execute(drink)).toBeNull();
+  game.result = "Victory";
+  expect(game.nextWave()?.units.every((unit) => unit.potionCharges === 1)).toBe(true);
+});
+
+it("caps potion healing at missing HP", () => {
+  const game = new CombatManager(seededRandom(4480));
+  game.active.hp--;
+  expect(game.potionHealing).toBe(1);
+  game.execute({ type: "potion" });
+  expect(game.active.hp).toBe(game.active.maxHP);
+});

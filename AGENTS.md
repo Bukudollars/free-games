@@ -278,7 +278,7 @@ This section is the authoritative design specification for Hex Tactics. Apply it
 the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
-**Current implementation.** Hex Tactics supports Move, Basic Attack, and End Turn.
+**Current implementation.** Hex Tactics supports Move, Basic Attack, Defend, Drink Potion, and End Turn.
 The Ranger's Pistol Shot, Mage's Magic Bolt, and Cleric's Holy Light are ranged
 basic attacks costing 1 AP. They use DEX, INT, and WIS respectively. Holy Light
 uses the six-hex bolt range and alternates Suzie's embedded `SpellCast` and
@@ -445,7 +445,7 @@ The table gives the default costs in AP.
 | -------------- | ------- |
 | Move           | 1       |
 | Basic Attack   | 1       |
-| Raise Shield   | 1       |
+| Defend         | 1       |
 | Drink Potion   | 1       |
 | Power Attack   | 2       |
 | Standard Spell | 2       |
@@ -459,13 +459,26 @@ The table gives the default costs in AP.
 - Players may voluntarily end their turn.
 - Invalid or cancelled actions do not consume AP.
 - Action costs must be configurable.
-- Shield, potion, power attack, and spell actions are reserved for future implementation.
+- Defend gives +2 AC until the start of the defender’s next turn. It costs 1 AP,
+  cannot stack, and leaves attack penalties unchanged. All classes can defend
+  without equipment. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316)
+  with a fixed configurable bonus.
+- Drink Potion costs 1 AP. Every combatant starts each wave with one charge.
+  Stamina uses Constitution. Adapt the [Healing Potion](https://2e.aonprd.com/Equipment.aspx?ID=2943)
+  with fixed healing of 5 + CON modifier (minimum 1), capped at missing HP.
+  Only injured living characters can drink. Enemies drink at or below 25% HP.
+- Power attack and spell actions are reserved for future implementation.
 
 ### Movement
 
 - Default movement speed is 6 hexes per Move action.
 - A Move action costs 1 AP regardless of distance traveled within the movement allowance.
 - Movement may be repeated if AP remains.
+- Tile clicks preview actions and AP costs. Confirming Move to attack bundles ordinary
+  [moves](https://2e.aonprd.com/Actions.aspx?ID=2305) and one
+  [attack](https://2e.aonprd.com/Actions.aspx?ID=2306) only when the entire sequence is affordable.
+  Choose a reachable landing hex for precise positioning or an enemy for the shortest
+  approach into weapon range. An enemy already in range offers a direct attack.
 - Validate the complete path before committing movement.
 - Preview reachable tiles and movement paths.
 - Rotate characters toward their movement direction.

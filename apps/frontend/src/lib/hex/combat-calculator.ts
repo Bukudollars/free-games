@@ -1,4 +1,4 @@
-import type { Character } from "./character";
+import { armorClass, type Character } from "./character";
 import type { Rules } from "./config";
 export type Random = () => number;
 export const die = (random: Random, sides: number) => 1 + Math.floor(random() * sides);
@@ -15,7 +15,7 @@ export function calculateAttack(
   const roll = die(random, 20);
   const penalty = attackPenalty(attacker, config);
   const total = roll + attacker.attackBonus - penalty;
-  const margin = total - target.ac;
+  const margin = total - armorClass(target);
   let degree =
     margin >= config.criticalMargin
       ? 3

@@ -161,7 +161,8 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     event: Resolution,
     onImpact: (attack: Extract<Resolution, { type: "attack" }>) => void,
   ): Promise<void> {
-    if (event.type === "end") return Promise.resolve();
+    if (event.type === "end" || event.type === "defend" || event.type === "potion")
+      return Promise.resolve();
     const { actor } = event;
     const body = bodies[actor],
       animation = controllers[actor];

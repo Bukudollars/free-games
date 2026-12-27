@@ -1,18 +1,20 @@
 import {
   ChevronRight,
+  FlaskRound,
   Footprints,
   Hexagon,
   LoaderCircle,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
+  Shield,
   Swords,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
-import { attributeNames } from "@/lib/hex/character";
+import { armorClass, attributeNames } from "@/lib/hex/character";
 import { attackPenalty } from "@/lib/hex/combat-calculator";
 import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
 import { enemyAction } from "@/lib/hex/enemy-ai";
@@ -63,6 +65,13 @@ export function CombatUI({ close }: { close: () => void }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [mode, select] = useState<Mode>(null);
   const [hover, setHover] = useState<HexTile>();
+  const [menu, setMenu] = useState<{ tile: HexTile; index: number; potionOnly?: boolean }>();
+  const menuRef = useRef<HTMLFieldSetElement>(null);
+  const menuKey = menu?.potionOnly ? "potion" : menu?.tile.id;
+  useEffect(() => {
+    if (menuKey !== undefined)
+      menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [menuKey]);
   const [moving, setMoving] = useState<number>();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const sidebarLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
@@ -93,26 +102,40 @@ export function CombatUI({ close }: { close: () => void }) {
   }
   const layout = boardLayout(game.grid);
   const canAct = status === "ready" && !busy && !result && active.player;
-  const path =
-    canAct && mode === "move" && hover && moves.has(hover)
+  const choices = menu
+    ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
+    : [];
+  const preview = menu && choices[menu.index];
+  const anchor = menu && layout.project(menu.tile);
+  const spending = (i: number) => i < active.ap && i >= active.ap - (preview?.cost ?? 0);
+  const path = preview
+    ? preview.path
+    : canAct && mode === "move" && hover && moves.has(hover)
       ? (game.paths.path(active.tile, hover) ?? [])
       : [];
   const cancel = useCallback(() => {
+    setMenu(undefined);
     select(null);
     setHover(undefined);
   }, []);
   const resolve = useCallback(
-    async (command?: Command) => {
+    async (...commands: Command[]) => {
       const renderer = scene.current;
       if (!renderer || locked.current) return;
       const match = current.current;
       locked.current = true;
       setBusy(true);
       cancel();
-      let next = command;
+      const actor = match.active;
       try {
-        while (!match.result && (next || !match.active.player)) {
-          const action = match.execute(next ?? enemyAction(match));
+        while (!match.result) {
+          const next = match.active.player
+            ? match.active === actor
+              ? commands.shift()
+              : undefined
+            : enemyAction(match);
+          if (!next) break;
+          const action = match.execute(next);
           if (!action) break;
           if (action.type === "move") setMoving(action.actor);
           await renderer.play(action, (attack) => {
@@ -125,7 +148,6 @@ export function CombatUI({ close }: { close: () => void }) {
           if (scene.current !== renderer) return;
           setMoving(undefined);
           setView(snapshot(match));
-          next = undefined;
         }
       } finally {
         if (scene.current === renderer) {
@@ -170,8 +192,8 @@ export function CombatUI({ close }: { close: () => void }) {
     scene.current?.highlight({
       selected: result || busy ? undefined : active.tile,
       moves: canAct && mode === "move" ? moves : new Map(),
-      targets: canAct && mode === "attack" ? targets : [],
-      hover: canAct ? hover : undefined,
+      targets: preview?.target ? [preview.target.tile] : canAct && mode === "attack" ? targets : [],
+      hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
   });
@@ -186,13 +208,9 @@ export function CombatUI({ close }: { close: () => void }) {
     void resolve();
   }
   function confirm(tile?: HexTile) {
-    if (!canAct || !tile) return;
-    if (tile === active.tile) {
-      select(targets.length ? "attack" : "move");
-      return;
-    }
-    if (mode === "move" && moves.has(tile)) void resolve({ type: "move", tile });
-    if (mode === "attack" && targets.includes(tile)) void resolve({ type: "attack", tile });
+    if (!canAct) return;
+    setMenu(tile && game.tileActions(tile).length ? { tile, index: 0 } : undefined);
+    if (tile === active.tile) select(targets.length ? "attack" : "move");
   }
   function pick(event: { clientX: number; clientY: number }) {
     const rect = canvas.current?.getBoundingClientRect();
@@ -203,27 +221,43 @@ export function CombatUI({ close }: { close: () => void }) {
     );
   }
   const penalty = attackPenalty(active, game.config);
+  const potionHint = !active.potionCharges
+    ? "Potion used this wave"
+    : active.hp === active.maxHP
+      ? "Drink Potion · Already at full HP"
+      : `Drink Potion · +${game.potionHealing} HP · ${game.config.potionCost} AP`;
+  const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const hint =
     result ??
-    (busy
-      ? `${active.name} is acting…`
-      : mode === "move"
-        ? path.length
-          ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-          : "Choose a blue hex to move"
-        : mode === "attack"
-          ? targets.length
-            ? active.attack !== "melee"
-              ? `${active.attackName} · Range ${active.range} · Choose a red target`
-              : "Choose a red target"
-            : "No targets in range"
-          : `Select the ${active.name} or choose an action`);
+    (preview?.type === "potion"
+      ? potionHint
+      : preview?.type === "defend"
+        ? defenseHint
+        : preview
+          ? `Confirm action · ${preview.cost} AP`
+          : busy
+            ? `${active.name} is acting…`
+            : mode === "move"
+              ? path.length
+                ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                : "Choose a blue hex to move"
+              : mode === "attack"
+                ? targets.length
+                  ? active.attack !== "melee"
+                    ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                    : "Choose a red target"
+                  : "No targets in range"
+                : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
       onKeyDown={(event) => {
         // Consume keyboard Escape before the dialog's native close request.
-        if (event.key === "Escape" && dialogProps["data-fullscreen"]) {
+        if (event.key === "Escape" && menu) {
+          event.preventDefault();
+          setMenu(undefined);
+          canvas.current?.focus({ preventScroll: true });
+        } else if (event.key === "Escape" && dialogProps["data-fullscreen"]) {
           dialogProps.onCancel(event);
         }
       }}
@@ -358,7 +392,7 @@ export function CombatUI({ close }: { close: () => void }) {
                       key={u.id}
                       data-testid={`hex-unit-${u.id}`}
                       disabled={busy || !!result}
-                      aria-label={`${u.name}, ${u.hp} HP, ${u.ap} of ${game.config.actions} AP`}
+                      aria-label={`${u.name}, ${u.hp} HP, ${u.ap} of ${game.config.actions} AP${u.defenseBonus ? ", defending" : ""}`}
                       onPointerEnter={() => setHover(u.tile)}
                       onPointerLeave={() => setHover(undefined)}
                       onClick={() => confirm(u.tile)}
@@ -366,9 +400,15 @@ export function CombatUI({ close }: { close: () => void }) {
                         e.preventDefault();
                         cancel();
                       }}
-                      className="absolute min-w-6 -translate-x-1/2 rounded bg-background/95 px-1 text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
+                      className="absolute min-w-[min(6.5cqw,1.5rem)] -translate-x-1/2 rounded bg-background/95 px-[clamp(1px,3cqw_-_8px,4px)] text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
                       style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
                     >
+                      {u.defenseBonus > 0 && (
+                        <Shield
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-2 -right-1 size-3 fill-background text-primary"
+                        />
+                      )}
                       <span className="hex-name">{u.name} </span>
                       {u.hp}
                       <span
@@ -385,13 +425,55 @@ export function CombatUI({ close }: { close: () => void }) {
                           <span
                             key={String(i + 1)}
                             data-filled={i < u.ap}
-                            className="h-[3px] flex-1 rounded-full bg-muted-foreground/35 data-[filled=true]:bg-primary"
+                            data-cost={u.id === active.id && spending(i)}
+                            className="h-[3px] flex-1 rounded-full bg-muted-foreground/35 data-[filled=true]:bg-primary data-[cost=true]:bg-amber-400!"
                           />
                         ))}
                       </span>
                     </button>
                   );
                 })}
+              {menu && anchor && preview && (
+                <fieldset
+                  key={menuKey}
+                  ref={menuRef}
+                  aria-label="Tile actions"
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    cancel();
+                  }}
+                  className="absolute z-20 flex max-h-full w-56 max-w-full -translate-x-1/2 -translate-y-1/2 flex-col gap-1 overflow-auto rounded-xl border bg-card p-1 shadow-xl"
+                  style={{
+                    left: `clamp(7rem, ${anchor.left * 100}%, 100% - 7rem)`,
+                    top: `clamp(4rem, ${anchor.top * 100}% + ${anchor.top < 0.5 ? 1 : -1} * ${choices.length * 1.15 + 1.5}rem, 100% - 4rem)`,
+                  }}
+                >
+                  {choices.map((choice, index) => {
+                    const highlight = () => setMenu({ ...menu, index });
+                    return (
+                      <Button
+                        key={choice.target?.id ?? "move"}
+                        size="sm"
+                        variant={index === menu.index ? "default" : "secondary"}
+                        className="justify-between"
+                        data-testid={`hex-action-${choice.type}`}
+                        onPointerEnter={highlight}
+                        onFocus={highlight}
+                        onClick={() => void resolve(...choice.commands)}
+                      >
+                        {choice.type === "move"
+                          ? "Move"
+                          : choice.type === "potion"
+                            ? `Drink Potion +${game.potionHealing} HP`
+                            : choice.type === "defend"
+                              ? `Defend · +${game.config.defendBonus} AC`
+                              : `${choice.type === "attack" ? "Attack" : "Move to attack"} · ${choice.target?.name}`}
+                        <span>{choice.cost} AP</span>
+                      </Button>
+                    );
+                  })}
+                </fieldset>
+              )}
               {impacts.map((impact) => {
                 const { left, top } = layout.project(impact.to);
                 const { damage, critical, id } = impact;
@@ -485,7 +567,10 @@ export function CombatUI({ close }: { close: () => void }) {
               variant={mode === "move" ? "default" : "secondary"}
               aria-pressed={mode === "move"}
               disabled={!canAct || !moves.size}
-              onClick={() => select("move")}
+              onClick={() => {
+                setMenu(undefined);
+                select("move");
+              }}
             >
               <Footprints />
               Move
@@ -495,10 +580,37 @@ export function CombatUI({ close }: { close: () => void }) {
               variant={mode === "attack" ? "default" : "secondary"}
               aria-pressed={mode === "attack"}
               disabled={!canAct || !targets.length}
-              onClick={() => select("attack")}
+              onClick={() => {
+                setMenu(undefined);
+                select("attack");
+              }}
             >
               <Swords />
               {active.attackName}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="hex-defend"
+              title={defenseHint}
+              disabled={!canAct || !game.canDefend}
+              onClick={() => confirm(active.tile)}
+            >
+              <Shield />
+              {active.defenseBonus ? "Defending" : "Defend"}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="hex-potion"
+              aria-label={`Drink Potion, ${active.potionCharges} remaining this wave`}
+              title={potionHint}
+              disabled={!canAct || !game.potionHealing}
+              className="gap-0.5"
+              onClick={() => setMenu({ tile: active.tile, index: 0, potionOnly: true })}
+            >
+              <FlaskRound className="block! size-3.5!" />
+              {active.potionCharges}
             </Button>
             <Button
               size="sm"
@@ -526,15 +638,23 @@ export function CombatUI({ close }: { close: () => void }) {
                   {active.attributes[active.primary]}
                 </span>
               )}
-              <span className="ml-auto mr-2 text-xs text-muted-foreground">{active.ap} AP</span>
-              <div role="img" aria-label={`${active.ap} action points`} className="flex gap-1">
+              <span className="ml-auto mr-2 text-xs text-muted-foreground">
+                {active.ap} AP{preview && ` − ${preview.cost}`}
+              </span>
+              <div
+                role="img"
+                aria-label={`${active.ap} action points${preview ? `, costs ${preview.cost}` : ""}`}
+                className="flex gap-1"
+              >
                 {Array.from({ length: game.config.actions }, (_, i) => (
                   <Hexagon
                     key={String(i + 1)}
                     className={
-                      i < active.ap
-                        ? "size-4 fill-primary text-primary"
-                        : "size-4 text-muted-foreground"
+                      spending(i)
+                        ? "size-4 fill-amber-400 text-amber-400"
+                        : i < active.ap
+                          ? "size-4 fill-primary text-primary"
+                          : "size-4 text-muted-foreground"
                     }
                   />
                 ))}
@@ -550,7 +670,10 @@ export function CombatUI({ close }: { close: () => void }) {
               <strong>
                 {active.hp}/{active.maxHP} HP
               </strong>
-              <span>AC {active.ac}</span>
+              <span>
+                AC {armorClass(active)}
+                {active.defenseBonus > 0 && ` (+${active.defenseBonus})`}
+              </span>
               <span>Speed {active.speed}</span>
               <span>
                 Atk {active.attackBonus - penalty >= 0 ? "+" : ""}

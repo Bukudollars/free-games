@@ -476,7 +476,13 @@ html:fullscreen .hex-dialog[data-fullscreen="true"] {
     padding-inline: 6px;
   }
 }
-@media (max-width: 360px), (max-width: 620px) and (orientation: landscape) {
+@media (max-width: 420px) {
+  .hex-actions button {
+    padding-inline: 3px;
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 420px), (max-width: 620px) and (orientation: landscape) {
   .hex-actions button svg {
     display: none;
   }

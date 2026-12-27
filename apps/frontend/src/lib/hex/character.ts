@@ -182,8 +182,14 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     initiative: roll + modifier(stats.attributes.dexterity),
     weaponDie: config.weaponDie,
     ap: 0,
+    potionCharges: 1,
+    defenseBonus: 0,
     attacks: 0,
     swings: 0,
   };
 }
 export type Character = ReturnType<typeof character>;
+
+export function armorClass(unit: Character) {
+  return unit.ac + unit.defenseBonus;
+}

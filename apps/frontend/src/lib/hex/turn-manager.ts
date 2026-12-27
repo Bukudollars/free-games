@@ -20,6 +20,7 @@ export class TurnManager {
   }
   private begin() {
     this.active.ap = this.actions;
+    this.active.defenseBonus = 0;
     this.active.attacks = 0;
   }
   remove(unit: Character) {
