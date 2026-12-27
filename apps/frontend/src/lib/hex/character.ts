@@ -1,5 +1,6 @@
 import type { Attributes, ClassId } from "./classes";
 import type { Rules } from "./config";
+import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
 import type { HexTile } from "./hex-grid";
 
 export const modifier = (score: number) => Math.floor((score - 10) / 2);
@@ -59,29 +60,13 @@ type AttributeGain = { stat: keyof Attributes; before: number; after: number };
 
 // Build a fresh stat block before initiative is sorted. Replaying the deterministic
 // gains keeps party templates and previous combat snapshots untouched.
-export function statsAtLevel(id: number, level: number, config: Rules) {
+export function statsAtLevel(id: number, level: number, config: Rules, set: SetId = 1) {
   const spawn = party[id];
   const template = spawn.player ? config.classes[spawn.classId] : spawn;
   const definition = "primary" in template ? template : undefined;
-  const { name, baseHP, armor } = template;
+  const { name, baseHP } = template;
   const attributes = { ...template.attributes };
-  const attack = definition?.attack ?? "melee";
   const primary = definition?.primary ?? "strength";
-  const {
-    attribute: attackAttribute,
-    range,
-    label,
-  } = (
-    {
-      melee: { attribute: "strength", range: config.range, label: "Attack" },
-      shot: { attribute: "dexterity", range: config.shotRange, label: "Pistol Shot" },
-      bolt: {
-        attribute: definition?.castingAttribute ?? primary,
-        range: config.spells.fireBolt.range,
-        label: config.spells.fireBolt.name,
-      },
-    } as const
-  )[attack];
   let maxHP = baseHP + modifier(attributes.constitution);
   const hpGain = () =>
     definition ? Math.max(1, definition.hpPerLevel + modifier(attributes.constitution)) : 0;
@@ -100,9 +85,8 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
     : undefined;
   const spellAttackBonus =
     castingModifier === undefined ? undefined : castingModifier + config.proficiency;
-  const equipment = definition?.equipment;
   const dex = modifier(attributes.dexterity);
-  const attackPower = modifier(attributes[attackAttribute]);
+
   return {
     attributes,
     name,
@@ -112,7 +96,7 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
     gain,
     hpPerLevel: hpGain(),
     maxHP,
-    equipment,
+    ...combatProfile(attributes, definition, config, set, "armor" in template ? template.armor : 0),
     featIds: definition?.featIds.slice() ?? [],
     spellIds: definition?.spellIds.slice() ?? [],
     castingAttribute: definition?.castingAttribute,
@@ -121,18 +105,9 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
     maxAP: config.actions,
     initiativeBonus: dex,
     speed: config.speed,
-    weaponDie:
-      attack === "bolt" ? config.spells.fireBolt.die : (equipment?.weapon.die ?? config.weaponDie),
+
     spellAttackBonus,
     spellSaveDC: spellAttackBonus === undefined ? undefined : 8 + spellAttackBonus,
-    ac: equipment
-      ? equipment.armor.ac + Math.min(dex, equipment.armor.dexCap) + equipment.shield.ac
-      : config.baseAC + dex + armor,
-    attack,
-    attackName: label,
-    range,
-    attackBonus: attackPower + config.proficiency,
-    damageBonus: attack === "bolt" ? 0 : attackPower,
     maxMP:
       castingModifier === undefined
         ? 0
@@ -140,9 +115,53 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
   };
 }
 
-export function character(id: number, tile: HexTile, roll: number, config: Rules, level = 1) {
+export function combatProfile(
+  attributes: Attributes,
+  definition: Rules["classes"][ClassId] | undefined,
+  config: Rules,
+  set: SetId,
+  naturalArmor = 0,
+) {
+  const equipment = definition && resolveEquipment(definition.equipment, config.equipment, set);
+  const weapon = equipment?.weapon;
+  const cantrip =
+    set === 1 && definition?.basicCantrip ? config.spells[definition.basicCantrip] : undefined;
+  const primary = definition?.primary ?? "strength";
+  const attack = cantrip ? ("bolt" as const) : (weapon?.kind ?? "melee");
+  const attackAttribute = cantrip
+    ? (definition?.castingAttribute ?? primary)
+    : (equipment?.attribute ?? "strength");
+  const range = cantrip?.range ?? (weapon?.kind === "shot" ? weapon.range : config.range);
+  const label = cantrip?.name ?? (weapon?.kind === "shot" ? `${weapon.name} Shot` : "Attack");
+  const attackLabel = attack === "melee" && weapon ? weapon.name : label;
+
+  const dex = modifier(attributes.dexterity);
+  const attackPower = modifier(attributes[attackAttribute]);
+  return {
+    equipment,
+    activeSet: set,
+    weaponDie: cantrip?.die ?? weapon?.die ?? config.weaponDie,
+    weaponDice: cantrip ? 1 : (weapon?.dice ?? 1),
+    ac: equipment ? equipmentAC(equipment, dex, config.baseAC) : config.baseAC + dex + naturalArmor,
+    mainHand: cantrip ? config.equipment.gear.arcaneFocus : weapon?.name,
+    attackLabel,
+    attack,
+    attackName: label,
+    range,
+    attackBonus: attackPower + config.proficiency,
+    damageBonus: attack === "bolt" ? 0 : attackPower,
+  };
+}
+export function character(
+  id: number,
+  tile: HexTile,
+  roll: number,
+  config: Rules,
+  level = 1,
+  set: SetId = 1,
+) {
   const { player } = party[id];
-  const stats = statsAtLevel(id, player ? level : 1, config);
+  const stats = statsAtLevel(id, player ? level : 1, config, set);
   return {
     id,
     player,

@@ -12,10 +12,24 @@ export const animationMap = {
   Hit: "Hit_Chest",
   Death: "Death01",
 };
+
+import type { Character } from "./character";
 export class AnimationController {
+  dress?: (unit: Character) => void;
+  private stance?: string;
+  equip(unit: Character) {
+    this.dress?.(unit);
+    this.stance =
+      unit.attack === "shot"
+        ? "Pistol_Idle_Loop"
+        : unit.attack === "melee" && unit.activeSet === 2
+          ? "Sword_Idle"
+          : undefined;
+    this.idle();
+  }
   constructor(private play?: PlayAnimation) {}
   idle() {
-    this.play?.();
+    this.play?.(this.stance);
   }
   walk() {
     this.play?.(animationMap.Walk);

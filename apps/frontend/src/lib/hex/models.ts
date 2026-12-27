@@ -7,9 +7,10 @@ import type { Scene } from "@babylonjs/core/scene";
 import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader";
 import { loadAnimations } from "../animations";
 import { chooseHair } from "../hair";
-import { equipPistol } from "../pistol";
 import { AnimationController, animationMap } from "./animation-controller";
 import type { HexGrid } from "./hex-grid";
+import { loadWeaponModels } from "./kaykit";
+import { bindWeapons } from "./weapon-models";
 
 const assets = import.meta.glob<string>(
   ["../../models/{Paladin,Imp,Puglin,Downtown,Mage,Scout}.glb", "../../../assets/Suzie.glb"],
@@ -62,6 +63,7 @@ export async function loadModels(
   bodies: TransformNode[],
   controllers: AnimationController[],
 ) {
+  const weapons = loadWeaponModels(scene);
   const library = loadAnimations(scene).catch(() => undefined);
   const results = await Promise.allSettled([
     terrain(scene, grid),
@@ -72,7 +74,7 @@ export async function loadModels(
       if (scene.isDisposed) return;
       const root = meshes[0];
       root.setEnabled(false);
-      const bind = await library;
+      const [bind, templates] = await Promise.all([library, weapons]);
       if (!bind || scene.isDisposed) return;
       const mage = file === "Mage";
       if (mage) {
@@ -94,6 +96,15 @@ export async function loadModels(
                   `${animationMap.Attack1}_Rec`,
                   `${animationMap.Attack2}_Rec`,
                 ];
+      if (file === "Scout" || mage)
+        clips.push(
+          "Sword_Idle",
+          animationMap.Attack1,
+          animationMap.Attack2,
+          `${animationMap.Attack1}_Rec`,
+          `${animationMap.Attack2}_Rec`,
+        );
+      if (file === "Suzie") clips.push("Pistol_Idle_Loop", animationMap.Shoot);
       const play = bind(
         root,
         body.name,
@@ -110,10 +121,11 @@ export async function loadModels(
       root.rotate(Axis.Y, Math.PI);
       root.setEnabled(true);
       for (const mesh of placeholder) mesh.dispose();
-      if (file === "Scout") await equipPistol(scene, body);
+      if (file !== "Imp" && file !== "Puglin") controllers[i].dress = bindWeapons(body, templates);
     }),
   ]);
   if (!scene.isDisposed)
     for (const result of results)
       if (result.status === "rejected") console.warn("Hex scene using fallback", result.reason);
+  return weapons;
 }

@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Ban,
   ChevronRight,
   FlaskRound,
@@ -29,6 +30,7 @@ import type { HexScene } from "@/lib/hex/scene";
 import { type HealingId, isHealing } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
+import { WeaponSets } from "./hex-weapon-sets";
 import { Button } from "./ui/button";
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
@@ -74,6 +76,7 @@ function snapshot(game: CombatManager) {
       .map((text, index) => ({ text, id: game.log.length - index })),
     moves: game.reachable(),
     healingTargets,
+    fireTargets: game.targets("fireBolt").map((u) => u.tile),
     divineTargets: game.targets("divine").map((u) => u.tile),
     targets: game.targets().map((u) => u.tile),
   };
@@ -99,6 +102,7 @@ export function CombatUI({ close }: { close: () => void }) {
   }, [menuKey]);
   const [moving, setMoving] = useState<number>();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [weaponId, setWeaponId] = useState<number>();
   const [partyOpen, setPartyOpen] = useState(false);
   const [inspectedId, inspect] = useState<number>();
   const sidebarLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
@@ -130,6 +134,11 @@ export function CombatUI({ close }: { close: () => void }) {
   }
   const layout = boardLayout(game.grid);
   const canAct = status === "ready" && !busy && !result && active.player;
+  const weaponUnit = view.party.find((u) => u.id === weaponId);
+  function openWeapons() {
+    if ((!canAct && !view.canAdvance) || busy || partyOpen || locked.current) return;
+    setWeaponId(view.canAdvance ? view.party[0].id : active.id);
+  }
   const choices = menu
     ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
     : [];
@@ -151,13 +160,19 @@ export function CombatUI({ close }: { close: () => void }) {
       : undefined);
   const origin = preview?.path.at(-1) ?? active.tile;
   const aim =
-    foe && game.preview(foe, preview?.ability ?? (mode === "divine" ? "divine" : "attack"), origin);
+    foe &&
+    game.preview(
+      foe,
+      preview?.ability ?? (mode === "divine" || mode === "fireBolt" ? mode : "attack"),
+      origin,
+    );
   const stats = aim?.stats;
   const focus = preview?.source ?? foe?.tile;
   const lineStart = layout.project(origin);
   const lineEnd = focus && layout.project(focus);
   const anchor = menu && layout.project(menu.tile);
-  const spending = (i: number) => i < active.ap && i >= active.ap - (preview?.cost ?? 0);
+  const pendingCost = weaponUnit && canAct ? game.config.switchCost : preview?.cost;
+  const spending = (i: number) => i < active.ap && i >= active.ap - (pendingCost ?? 0);
   const path = preview
     ? preview.path
     : canAct && mode === "move" && hover && moves.has(hover)
@@ -203,6 +218,9 @@ export function CombatUI({ close }: { close: () => void }) {
         if (scene.current === renderer) {
           locked.current = false;
           setBusy(false);
+          // The focused tile action disappears on commit. Keep board shortcuts available.
+          if (document.activeElement === document.body)
+            canvas.current?.focus({ preventScroll: true });
           if (!match.result) select(match.targets().length ? "attack" : "move");
         }
       }
@@ -247,11 +265,13 @@ export function CombatUI({ close }: { close: () => void }) {
         ? [preview.target.tile, ...(preview.split ? [preview.split.tile] : [])]
         : canAct && isHealing(mode)
           ? (view.healingTargets.get(mode) ?? [])
-          : canAct && mode === "divine"
-            ? view.divineTargets
-            : canAct && mode === "attack"
-              ? targets
-              : [],
+          : canAct && mode === "fireBolt"
+            ? view.fireTargets
+            : canAct && mode === "divine"
+              ? view.divineTargets
+              : canAct && mode === "attack"
+                ? targets
+                : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
@@ -270,7 +290,7 @@ export function CombatUI({ close }: { close: () => void }) {
     if (!canAct) return;
     const actions = tile ? game.tileActions(tile) : [];
     const index =
-      preferred === "divine" || isHealing(preferred)
+      preferred === "fireBolt" || preferred === "divine" || isHealing(preferred)
         ? actions.findIndex((a) => a.ability === preferred)
         : 0;
     if (isHealing(preferred) && index < 0) {
@@ -289,7 +309,7 @@ export function CombatUI({ close }: { close: () => void }) {
     );
   }
   const penalty = attackPenalty(active, game.config);
-  const { sides, bonus } = game.config.healingPotion;
+  const { sides, bonus } = game.config.equipment.healingPotion;
   const potionDice = `2d${sides}+${bonus}`;
   const potionHint = !active.potionCharges
     ? "Potion used this wave"
@@ -315,7 +335,7 @@ export function CombatUI({ close }: { close: () => void }) {
               : preview && feat?.accuracyBonus
                 ? `${preview.label} · +${feat.accuracyBonus} to hit · ${preview.cost} AP`
                 : preview && feat?.extraWeaponDice
-                  ? `${preview.label} · ${1 + feat.extraWeaponDice}d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
+                  ? `${preview.label} · ${active.weaponDice + feat.extraWeaponDice}d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
                   : preview?.type === "potion"
                     ? potionHint
                     : preview?.type === "defend"
@@ -324,24 +344,37 @@ export function CombatUI({ close }: { close: () => void }) {
                         ? `Confirm action · ${preview.cost} AP`
                         : busy
                           ? `${active.name} is acting…`
-                          : mode === "divine"
-                            ? `${divine.name} · Cantrip · Range ${divine.range} · 0 MP`
-                            : mode === "move"
-                              ? path.length
-                                ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                                : "Choose a blue hex to move"
-                              : mode === "attack"
-                                ? targets.length
-                                  ? active.attack !== "melee"
-                                    ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                                    : "Choose a red target"
-                                  : "No targets in range"
-                                : `Select the ${active.name} or choose an action`);
+                          : mode === "fireBolt"
+                            ? game.config.spells.fireBolt.name
+                            : mode === "divine"
+                              ? `${divine.name} · Cantrip · Range ${divine.range} · 0 MP`
+                              : mode === "move"
+                                ? path.length
+                                  ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                                  : "Choose a blue hex to move"
+                                : mode === "attack"
+                                  ? targets.length
+                                    ? active.attack !== "melee"
+                                      ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                                      : "Choose a red target"
+                                    : "No targets in range"
+                                  : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
       onKeyDown={(event) => {
         // Consume keyboard Escape before the dialog's native close request.
+        if (
+          event.key.toLowerCase() === "x" &&
+          !event.repeat &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          !event.metaKey
+        ) {
+          event.preventDefault();
+          openWeapons();
+          return;
+        }
         if (event.key === "Escape" && menu) {
           event.preventDefault();
           setMenu(undefined);
@@ -440,6 +473,24 @@ export function CombatUI({ close }: { close: () => void }) {
           </Button>
         </div>
       </header>
+      {weaponUnit && (
+        <WeaponSets
+          game={game}
+          unit={weaponUnit}
+          party={view.party}
+          select={setWeaponId}
+          close={() => setWeaponId(undefined)}
+          commit={(set) => {
+            if (locked.current) return;
+            if (view.canAdvance) {
+              if (game.prepareSet(weaponUnit.id, set)) setView(snapshot(game));
+            } else if (canAct && active.id === weaponUnit.id) {
+              setWeaponId(undefined);
+              void resolve({ type: "switch", set });
+            }
+          }}
+        />
+      )}
       {partyOpen && (
         <CharacterSheet
           party={view.party}
@@ -614,13 +665,13 @@ export function CombatUI({ close }: { close: () => void }) {
                   }}
                   className="absolute z-20 flex max-h-full min-w-0 w-56 max-w-full -translate-x-1/2 -translate-y-1/2 flex-col gap-1 overflow-auto rounded-xl border bg-card p-1 shadow-xl"
                   style={{
-                    left: `clamp(7rem, ${anchor.left * 100}%, 100% - 7rem)`,
+                    left: `var(--menu-center, clamp(7rem, ${anchor.left * 100}%, 100% - 7rem))`,
                     top:
                       choices.length > 3
                         ? "50%"
                         : choices.some((c) => c.target)
-                          ? `clamp(min(50%,6.5rem), ${anchor.top * 100}% + ${anchor.top < 0.5 ? 8 : -8}rem, max(50%,100% - 6.5rem))`
-                          : `clamp(4rem, ${anchor.top * 100}% + ${anchor.top < 0.5 ? 1 : -1} * ${choices.length * 1.15 + 1.5}rem, 100% - 4rem)`,
+                          ? `var(--menu-center, clamp(min(50%,6.5rem), ${anchor.top * 100}% + ${anchor.top < 0.5 ? 8 : -8}rem, max(50%,100% - 6.5rem)))`
+                          : `var(--menu-center, clamp(4rem, ${anchor.top * 100}% + ${anchor.top < 0.5 ? 1 : -1} * ${choices.length * 1.15 + 1.5}rem, 100% - 4rem))`,
                   }}
                 >
                   <div className="flex min-h-8 flex-col gap-1 overflow-y-auto">
@@ -814,6 +865,16 @@ export function CombatUI({ close }: { close: () => void }) {
                         ? "Both waves cleared!"
                         : `Wave ${game.wave} of 2`}
                   </p>
+                  {view.canAdvance && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid="hex-prepare"
+                      onClick={openWeapons}
+                    >
+                      Weapon sets · Free
+                    </Button>
+                  )}
                   <Button onClick={() => resetBattle(view.canAdvance)}>
                     {view.canAdvance ? "Next round" : "Play again"}
                   </Button>
@@ -866,6 +927,19 @@ export function CombatUI({ close }: { close: () => void }) {
               <Swords />
               {active.attackName}
             </Button>
+            {active.attack !== "bolt" && active.spellIds.includes("fireBolt") && (
+              <Button
+                size="sm"
+                variant={mode === "fireBolt" ? "default" : "secondary"}
+                disabled={!canAct || !view.fireTargets.length}
+                onClick={() => {
+                  setMenu(undefined);
+                  select("fireBolt");
+                }}
+              >
+                {game.config.spells.fireBolt.name}
+              </Button>
+            )}
             {active.spellIds.includes("divine") && (
               <Button
                 size="sm"
@@ -900,17 +974,33 @@ export function CombatUI({ close }: { close: () => void }) {
                 </Button>
               );
             })}
-            <Button
-              size="sm"
-              variant="secondary"
-              data-testid="hex-defend"
-              title={defenseHint}
-              disabled={!canAct || !game.canDefend}
-              onClick={() => confirm(active.tile, null)}
-            >
-              <Shield />
-              {active.defenseBonus ? "Defending" : "Defend"}
-            </Button>
+            {active.equipment && !result && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-keyshortcuts="X"
+                title={`Switch weapons (X) · ${game.config.switchCost} AP`}
+                data-testid="hex-switch"
+                disabled={!canAct}
+                onClick={openWeapons}
+              >
+                <ArrowLeftRight />
+                Switch · {game.config.switchCost} AP
+              </Button>
+            )}
+            {active.equipment?.shield && (
+              <Button
+                size="sm"
+                variant="secondary"
+                data-testid="hex-defend"
+                title={defenseHint}
+                disabled={!canAct || !game.canDefend}
+                onClick={() => confirm(active.tile, null)}
+              >
+                <Shield />
+                {active.defenseBonus ? "Defending" : "Defend"}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -951,11 +1041,11 @@ export function CombatUI({ close }: { close: () => void }) {
                 </span>
               )}
               <span className="ml-auto mr-2 text-xs text-muted-foreground">
-                {active.ap} AP{preview && ` − ${preview.cost}`}
+                {active.ap} AP{pendingCost && ` − ${pendingCost}`}
               </span>
               <div
                 role="img"
-                aria-label={`${active.ap} action points${preview ? `, costs ${preview.cost}` : ""}`}
+                aria-label={`${active.ap} action points${pendingCost ? `, costs ${pendingCost}` : ""}`}
                 className="flex gap-1"
               >
                 {Array.from({ length: active.maxAP }, (_, i) => (
@@ -1012,11 +1102,9 @@ export function CombatUI({ close }: { close: () => void }) {
             )}
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
-            {active.equipment?.weapon.name ??
-              (active.attack === "melee" ? "Weapon" : active.attackName)}{" "}
-            1d{active.weaponDie}
-            {active.attack === "bolt" ? " fire · 0 MP" : ` + ${active.damageBonus}`} · Penalty −
-            {penalty}
+            {active.attackLabel} {active.weaponDice}d{active.weaponDie}
+            {active.attack === "bolt" ? " fire · 0 MP" : ` ${signed(active.damageBonus)}`} · Penalty
+            −{penalty}
           </div>
           {active.spellIds.includes("divine") && (
             <div className="text-xs">
@@ -1046,14 +1134,15 @@ export function CombatUI({ close }: { close: () => void }) {
                 {signed(active.initiativeBonus)}
               </p>
               <p>
-                {active.equipment?.weapon.name ?? active.attackName} · {signed(active.attackBonus)}{" "}
-                base · Range {active.range}
+                {active.attackLabel} · {signed(active.attackBonus)} base · Range {active.range}
               </p>
-              {active.featIds.map((id) => (
-                <p key={id}>
-                  Feat · {game.config.feats[id].name} · {game.config.feats[id].ap} AP
-                </p>
-              ))}
+              {active.featIds
+                .filter((id) => game.config.feats[id].weapon === active.attack)
+                .map((id) => (
+                  <p key={id}>
+                    Feat · {game.config.feats[id].name} · {game.config.feats[id].ap} AP
+                  </p>
+                ))}
               {active.spellAttackBonus !== undefined && (
                 <p>
                   Spell attack {signed(active.spellAttackBonus)} · Save DC {active.spellSaveDC}
@@ -1067,7 +1156,7 @@ export function CombatUI({ close }: { close: () => void }) {
           {active.equipment && (
             <details className="text-xs" data-testid="hex-gear">
               <summary className="cursor-pointer">
-                Equipment · {active.equipment.weapon.name}
+                Equipment · Set {active.activeSet} · {active.mainHand}
               </summary>
               <Equipment unit={active} config={game.config} />
             </details>

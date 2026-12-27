@@ -24,14 +24,17 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await party.press("Enter");
   await expect(member("Ranger")).toHaveAttribute("aria-pressed", "true");
   await expect(sheet).toContainText("Aimed Shot");
+  await expect(sheet).toContainText("Longbow");
   await member("Fighter").press("Space");
   await expect(sheet).toContainText("Power Attack");
+  await expect(sheet).toContainText("Chain Mail");
   await member("Cleric").click();
   await expect(sheet).toContainText("Scale Mail");
   await expect(sheet).toContainText("Cure Wounds");
   await expect(sheet).toContainText("Channel Divinity 1/1");
   await member("Mage").click();
   await expect(sheet).toContainText("Magic Missile");
+  await expect(sheet).toContainText("Quarterstaff");
   await expect(sheet).toContainText("18/18");
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);

@@ -142,24 +142,34 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     mesh.setEnabled(false);
     return mesh;
   });
-  const tracer = CreateBox(
-    "Pistol tracer",
-    { width: 0.06 * radius, height: 0.06 * radius, depth: 0.85 * radius },
+  const arrow = CreateBox(
+    "Longbow arrow",
+    { width: 0.035 * radius, height: 0.035 * radius, depth: 0.85 * radius },
     scene,
   );
   const flash = paint("#ffc04a");
   flash.emissiveColor = Color3.FromHexString("#ffc04a");
-  tracer.material = flash;
-  tracer.setEnabled(false);
+  arrow.material = flash;
+  const tip = CreateCylinder(
+    "Arrowhead",
+    { height: 0.2 * radius, diameterTop: 0, diameterBottom: 0.15 * radius, tessellation: 4 },
+    scene,
+  );
+  tip.parent = arrow;
+  tip.rotation.x = -Math.PI / 2;
+  tip.position.z = -0.5 * radius;
+  tip.material = flash;
+  arrow.setEnabled(false);
   const controllers = bodies.map(() => new AnimationController());
   function reset(state: CombatManager) {
+    game = state;
     board = state.grid;
     for (const unit of state.units) {
       const body = bodies[unit.id];
       body.position.copyFrom(position(unit.tile));
       body.rotation.y = unit.player ? -Math.PI / 2 : Math.PI / 2;
       body.setEnabled(unit.hp > 0);
-      controllers[unit.id].idle();
+      controllers[unit.id].equip(unit);
     }
   }
   reset(game);
@@ -168,7 +178,18 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   const ready = (async () => {
     if (!fast) {
       const { loadModels } = await import("./models");
-      if (!scene.isDisposed) await loadModels(scene, grid, bodies, controllers);
+      if (scene.isDisposed) return;
+      const templates = await loadModels(scene, grid, bodies, controllers);
+      if (scene.isDisposed) return;
+      const shaft = templates.get("arrow")?.clone("KayKit arrow", arrow);
+      if (shaft) {
+        arrow.isVisible = false;
+        tip.setEnabled(false);
+        shaft.rotationQuaternion = null;
+        shaft.rotation.y = Math.PI;
+        shaft.scaling.setAll(0.78 * radius);
+      }
+      if (!scene.isDisposed) reset(game);
     }
     if (scene.isDisposed) return;
     await scene.whenReadyAsync();
@@ -193,6 +214,10 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     event: Resolution,
     onImpact: (attack: Extract<Resolution, { type: "attack" | "heal" }>) => void,
   ): Promise<void> {
+    if (event.type === "switch") {
+      controllers[event.actor].equip(game.units[event.actor]);
+      return Promise.resolve();
+    }
     if (
       event.type === "cover" ||
       event.type === "end" ||
@@ -216,7 +241,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const castTime =
       attack === "radiant" ? (event.type === "attack" && event.alternate ? 1500 : 1100) : 600;
     const release = attack === "shot" ? 220 : castTime * 0.8;
-    const impact = attack === "melee" ? 250 : release + (attack === "shot" ? 140 : 260);
+    const impact = attack === "melee" ? 250 : release + (attack === "shot" ? 280 : 260);
     const duration =
       event.type === "move"
         ? event.path.length * 220
@@ -259,7 +284,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           bodies[target].rotation.y = turn(targetAngle, yaw + Math.PI, elapsed / 120);
           if (attack !== "melee") {
             const shot = attack === "shot";
-            const projectile = shot ? tracer : bolt;
+            const projectile = shot ? arrow : bolt;
             if (!shot)
               glow.emissiveColor = Color3.FromHexString(
                 attack === "radiant" ? "#ffe379" : event.missiles ? "#a58cff" : "#ff5419",
@@ -283,7 +308,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             projectile.setEnabled(!event.missiles && t > 0 && t < 1);
             projectile.rotation.y = yaw;
             Vector3.LerpToRef(origin, route[1], t, projectile.position);
-            projectile.position.y += radius * (1 + (shot ? 0.4 * (1 - t) : Math.sin(Math.PI * t)));
+            projectile.position.y +=
+              radius *
+              (1 + (shot ? 0.4 * (1 - t) + 0.6 * Math.sin(Math.PI * t) : Math.sin(Math.PI * t)));
           } else animation.strike(event.alternate, Math.min(1, elapsed / 800));
           if (!impacted && elapsed >= impact) {
             impacted = true;

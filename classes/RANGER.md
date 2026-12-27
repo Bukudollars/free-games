@@ -4,7 +4,7 @@ This is the Ranger specification for Hex Tactics. The [combat rules](../COMBAT_R
 
 ## Class Overview
 
-The Ranger is a Dexterity-based ranged combatant. Use Pistol Shot to conserve AP or Aimed Shot to improve accuracy against a difficult target.
+The Ranger is a Dexterity-based ranged combatant. Use Longbow Shot to conserve AP or Aimed Shot to improve accuracy against a difficult target.
 
 ## Level 1 Default Attributes
 
@@ -17,7 +17,7 @@ The Ranger is a Dexterity-based ranged combatant. Use Pistol Shot to conserve AP
 | Statistic                     | Value                                      |
 | ----------------------------- | ------------------------------------------ |
 | Hit die and starting HP       | d10, 10 + 2 CON = 12                       |
-| Armor Class                   | 10 + 4 DEX + 1 armor = 15                  |
+| Armor Class                   | 11 leather + 4 DEX = 15                    |
 | Initiative                    | 1d20 + 4                                   |
 | Speed and actions             | 6 hexes per Move, 3 AP per turn            |
 | Proficiency and ranged attack | +2 proficiency, +6 to hit before penalties |
@@ -25,9 +25,11 @@ The Ranger is a Dexterity-based ranged combatant. Use Pistol Shot to conserve AP
 
 ## Starting Equipment and Proficiencies
 
-The starting loadout uses a pistol, a fixed +1 armor bonus and one Healing Potion per wave. The pistol uses the game's d8 weapon die and DEX proficiency.
+The Ranger starts with a [longbow](https://roll20.net/compendium/dnd5e/Longbow) (1d8 + DEX piercing), a quiver with 20 arrows, leather armor, two shortswords, an explorer’s pack and one Healing Potion per wave. Ammunition is not tracked.
 
-The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/ranger/) supplies the hit die and fixed HP gain. Its proficiency profile covers simple and martial weapons, light and medium armor, shields, and STR and DEX saves. Equipment restrictions and save proficiencies are not currently enforced. The pistol and its range are project choices.
+The secondary set uses both shortswords (one melee attack for 1d6 + DEX piercing, reach 1). Aimed Shot requires switching back to the longbow.
+
+The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/ranger/) supplies the hit die and fixed HP gain. Its proficiency profile covers simple and martial weapons, light and medium armor, shields, and STR and DEX saves. Equipment restrictions and save proficiencies are not currently enforced. The eight-hex range is a project adaptation.
 
 ## Combat Actions
 
@@ -35,7 +37,7 @@ Starting [weapon feat](../COMBAT_RULES.md#weapon-feats) — **Aimed Shot**.
 
 | Action                                      | AP  | Range | Level 1 effect                                        |
 | ------------------------------------------- | --- | ----- | ----------------------------------------------------- |
-| Pistol Shot                                 | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
+| Longbow Shot                                | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
 | [Aimed Shot](../COMBAT_RULES.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
 
 Both shots use the current attack penalty and count as one attack. Aimed Shot adapts [Hunter's Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) to the hex cover system. It requires no prey designation. Heavy cover still increases AC and full cover blocks the shot.

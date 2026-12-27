@@ -110,7 +110,9 @@ These are default starting attributes and must remain configurable.
 | Holy Symbol    | Divine spellcasting focus             |
 | Healing Potion | Restore 2d4+2 HP                      |
 
-Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`.
+The secondary set uses a light crossbow (1d8 + DEX piercing, range 8) without the shield, for AC 14. Switching preserves divine spells.
+
+Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`. The equipped shield enables [Defend](../COMBAT_RULES.md#action-economy) for 1 AP, temporarily raising AC to 18.
 
 ## Divine Spellcasting
 
@@ -441,7 +443,6 @@ Extend the [shared tests](../MAGIC_RULES.md#testing-requirements) with the follo
 
 ## Open Decisions and Future Expansion
 
-- Decide how the equipped shield interacts with Raise Shield.
 - Define the conditions eligible for Divine Restoration, temporary HP replacement and stacking, Sanctuary duration, fleeing behavior, and stabilization before enabling dependent effects.
 - Consecrate Ground damage and saving throw bonus are pending balance decisions. Higher-level spells and later Channel Divinity charge limits are unspecified.
 

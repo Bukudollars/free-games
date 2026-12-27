@@ -11,22 +11,34 @@ const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 
 export function Equipment({ unit, config }: { unit: Character; config: Rules }) {
   const { equipment } = unit;
-  const potion = config.healingPotion;
+  const potion = config.equipment.healingPotion;
   return (
     <div className="mt-1 space-y-1">
       {equipment && (
         <>
           <p>
-            {equipment.weapon.name} · 1d{equipment.weapon.die} + {unit.damageBonus}{" "}
-            {equipment.weapon.damageType}
+            {equipment.weapon.name} · {equipment.weapon.dice ?? 1}d{equipment.weapon.die}{" "}
+            {signed(modifier(unit.attributes[equipment.attribute]))} {equipment.weapon.damageType}
+            {unit.attack === "bolt" && " (carried)"}
           </p>
-          <p>
-            {equipment.armor.name} · AC {equipment.armor.ac} + DEX (max +{equipment.armor.dexCap})
-          </p>
-          <p>
-            {equipment.shield.name} · +{equipment.shield.ac} AC
-          </p>
-          <p>{equipment.focus} · Divine focus</p>
+          {equipment.offHand && <p>Off hand · {equipment.offHand.name}</p>}
+          {equipment.armor ? (
+            <p>
+              {equipment.armor.name} · AC {equipment.armor.ac}
+              {equipment.armor.dexCap !== 0 && " + DEX"}
+              {equipment.armor.dexCap ? ` (max +${equipment.armor.dexCap})` : ""}
+            </p>
+          ) : (
+            <p>Unarmored · AC {config.baseAC} + DEX</p>
+          )}
+          {equipment.shield && (
+            <p>
+              {equipment.shield.name} · +{equipment.shield.ac} AC
+            </p>
+          )}
+          {equipment.gear.map((item) => (
+            <p key={item}>{item}</p>
+          ))}
         </>
       )}
       <p>
@@ -150,25 +162,33 @@ function Profile({ unit, config, acting }: { unit: Character; config: Rules; act
                 name={unit.equipment?.weapon.name ?? unit.attackName}
                 cost={`${config.attackCost} AP`}
               >
-                {signed(unit.attackBonus - penalty)} to hit · 1d{unit.weaponDie} +{" "}
-                {unit.damageBonus} · Range {unit.range}
+                {signed(unit.attackBonus - penalty)} to hit · {unit.weaponDice}d{unit.weaponDie}{" "}
+                {signed(unit.damageBonus)} · Range {unit.range}
               </Entry>
             )}
             <p className="text-xs text-muted-foreground">
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
-            {unit.featIds.map((id) => {
-              const feat = config.feats[id];
-              return (
-                <Entry key={id} name={feat.name} cost={`Feat · ${feat.ap} AP`}>
-                  {signed(unit.attackBonus + feat.accuracyBonus - penalty)} to hit ·{" "}
-                  {1 + feat.extraWeaponDice}d{unit.weaponDie} + {unit.damageBonus} · Range{" "}
-                  {unit.range}
-                  {feat.ignoresPartialCover && " · Ignores partial cover"}
-                  {feat.attackSteps > 1 && ` · Counts as ${feat.attackSteps} attacks`}
-                </Entry>
-              );
-            })}
+            {unit.equipment?.shield && (
+              <Entry name="Defend" cost={`${config.defendCost} AP`}>
+                Raise {unit.equipment.shield.name} for +{config.defendBonus} AC until your next
+                turn.
+              </Entry>
+            )}
+            {unit.featIds
+              .filter((id) => config.feats[id].weapon === unit.attack)
+              .map((id) => {
+                const feat = config.feats[id];
+                return (
+                  <Entry key={id} name={feat.name} cost={`Feat · ${feat.ap} AP`}>
+                    {signed(unit.attackBonus + feat.accuracyBonus - penalty)} to hit ·{" "}
+                    {unit.weaponDice + feat.extraWeaponDice}d{unit.weaponDie} + {unit.damageBonus} ·
+                    Range {unit.range}
+                    {feat.ignoresPartialCover && " · Ignores partial cover"}
+                    {feat.attackSteps > 1 && ` · Counts as ${feat.attackSteps} attacks`}
+                  </Entry>
+                );
+              })}
           </section>
           <section>
             <h4 className="flex items-center gap-2 font-semibold">
@@ -176,9 +196,6 @@ function Profile({ unit, config, acting }: { unit: Character; config: Rules; act
               Equipment
             </h4>
             <div className="text-xs leading-5 text-muted-foreground">
-              {!unit.equipment && definition && definition.armor > 0 && (
-                <p>Armor bonus +{definition.armor} AC</p>
-              )}
               <Equipment unit={unit} config={config} />
             </div>
           </section>

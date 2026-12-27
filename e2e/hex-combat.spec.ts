@@ -85,11 +85,11 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(page.getByTestId("hex-log")).toContainText("Mage · Fire Bolt → Imp");
   await end.click();
   await expect(turn).toContainText("Ranger");
-  await expect(dialog.getByRole("button", { name: "Pistol Shot" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Longbow Shot" })).toBeEnabled();
   await page.getByTestId("hex-unit-2").click();
   await page.getByTestId("hex-action-attack").click();
   await expect(page.getByTestId("hex-unit-4")).toHaveAccessibleName(/2 of 3 AP/);
-  await expect(page.getByTestId("hex-log")).toContainText("Ranger · Pistol Shot → Brute");
+  await expect(page.getByTestId("hex-log")).toContainText("Ranger · Longbow Shot → Brute");
   await page.getByTestId("hex-unit-2").click();
   await page.getByTestId("hex-action-attack").click();
   await page.getByTestId("hex-unit-2").click();
@@ -97,8 +97,9 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(turn).toContainText("Cleric");
   await page.getByTestId("hex-unit-2").click();
   await page.getByTestId("hex-action-approach-divine").click();
-  await page.getByTestId("hex-unit-2").click();
-  await page.getByTestId("hex-action-divine").click();
+  // End early so the seeded Brute critical still exercises fallen-hero progression at AC 18.
+  await end.click();
+  await expect(page.getByTestId("hex-log")).toContainText("25 vs AC 18 · Critical success");
   await expect(turn).toContainText("Mage");
   for (let i = 0; i < 4; i++) {
     await page.getByTestId("hex-unit-2").click();
@@ -123,12 +124,17 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(sheet).toContainText("Level 2");
   await page.keyboard.press("Escape");
   const advance = dialog.getByRole("button", { name: "Next round" });
+  await page.getByTestId("hex-prepare").click();
+  await page.getByTestId("hex-set-2").click();
+  await expect(page.getByTestId("hex-set-2")).toBeDisabled();
+  await page.keyboard.press("Escape");
   await advance.click();
   await expect(dialog).toContainText("Wave 2/2");
   await expect(reward).toHaveCount(0);
   await expect(fighter).toHaveAccessibleName(/Fighter, 22 HP/);
   await party.click();
   await expect(sheet).toContainText("22/22");
+  await expect(sheet).toContainText("Greatsword");
   await expect(sheet).not.toContainText("Defeated");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("hex-log")).toContainText("Mage reached level 2");
@@ -354,7 +360,7 @@ test("Hex Tactics previews and cancels a full approach before committing", async
   await imp.click();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("hex-turn")).toContainText("Mage");
-  await expect(page.getByTestId("hex-log")).toContainText("Fighter → Imp");
+  await expect(page.getByTestId("hex-log")).toContainText("Fighter · Longsword → Imp");
 });
 
 test("Hex Tactics previews, cancels and confirms Defend", async ({ page }) => {
@@ -374,7 +380,17 @@ test("Hex Tactics previews, cancels and confirms Defend", async ({ page }) => {
   await page.getByRole("button", { name: "End Turn" }).click();
   await expect(page.getByTestId("hex-turn")).toContainText("Mage");
   await expect(fighter).toHaveAccessibleName(/defending/);
+  await expect(defend).toHaveCount(0);
+  const end = page.getByRole("button", { name: "End Turn" });
+  await end.click();
+  await expect(page.getByTestId("hex-turn")).toContainText("Ranger");
+  await expect(defend).toHaveCount(0);
+  await end.click();
+  await expect(page.getByTestId("hex-turn")).toContainText("Cleric");
   await expect(defend).toBeEnabled();
+  await defend.click();
+  await page.getByTestId("hex-action-defend").click();
+  await expect(page.getByTestId("hex-log")).toContainText("Cleric defends · +2 AC (18)");
 });
 
 test("Hex Tactics previews and spends one potion charge", async ({ page }) => {
@@ -486,7 +502,7 @@ test("Hex Tactics keeps one-action movement visible while targeting and after ca
       },
     });
   const highlighted = await sample();
-  await dialog.getByRole("button", { name: "Pistol Shot" }).click();
+  await dialog.getByRole("button", { name: "Longbow Shot" }).click();
   await expect.poll(async () => (await sample()).equals(highlighted)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(move).toHaveAttribute("aria-pressed", "false");
@@ -571,4 +587,29 @@ test("Cure Wounds approaches an injured ally before casting", async ({ page }) =
   await page.keyboard.press("Enter");
   await expect(id("log")).toContainText("Cleric moved 6 hexes");
   await expect(id("log")).toContainText("Cure Wounds → Ranger");
+});
+
+test("Switching weapons previews, cancels and changes legal attacks", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/?testMode=true&seed=2");
+  const id = (name: string) => page.getByTestId(`hex-${name}`);
+  await id("launch").click();
+  await expect(id("switch")).toBeEnabled();
+  await page.keyboard.press("x");
+  await expect(id("weapons")).toContainText("Shortsword");
+  await expect(id("set-1")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(id("weapons")).toHaveCount(0);
+  await expect(id("unit-4")).toHaveAccessibleName(/3 of 3 AP/);
+  await id("unit-2").click();
+  await id("action-attack").click();
+  await expect(id("switch")).toBeEnabled();
+  await page.keyboard.press("x");
+  await id("set-2").click();
+  await expect(id("unit-4")).toHaveAccessibleName(/1 of 3 AP/);
+  await expect(id("log")).toContainText("Ranger switches to set 2");
+  await expect(page.getByRole("button", { name: "Longbow Shot" })).toHaveCount(0);
+  await id("switch").click();
+  await id("set-1").click();
+  await expect(id("turn")).toContainText("Mage");
 });

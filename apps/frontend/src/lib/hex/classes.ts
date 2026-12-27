@@ -1,3 +1,4 @@
+import type { Loadout } from "./equipment";
 import type { FeatId } from "./feats";
 import type { SpellId } from "./spells";
 
@@ -16,16 +17,10 @@ export interface ClassDefinition {
   name: string;
   attributes: Attributes;
   primary: keyof Attributes;
-  attack: "melee" | "bolt" | "shot";
+  basicCantrip?: "fireBolt";
   baseHP: number;
   hpPerLevel: number;
-  armor: number;
-  equipment?: {
-    weapon: { name: string; die: number; damageType: string };
-    armor: { name: string; ac: number; dexCap: number };
-    shield: { name: string; ac: number };
-    focus: string;
-  };
+  equipment: Loadout;
   castingAttribute?: keyof Attributes;
   channelDivinityCharges?: number;
   spellIds: SpellId[];
@@ -37,10 +32,15 @@ export const classes: Record<ClassId, ClassDefinition> = {
   fighter: {
     name: "Fighter",
     primary: "strength",
-    attack: "melee",
     hpPerLevel: 6,
     baseHP: 10,
-    armor: 3,
+    equipment: {
+      weapon: "longsword",
+      secondary: { weapon: "greatsword" },
+      armor: "chainMail",
+      shield: "shield",
+      gear: ["handaxes", "explorerPack"],
+    },
     attributes: {
       strength: 18,
       dexterity: 16,
@@ -55,10 +55,14 @@ export const classes: Record<ClassId, ClassDefinition> = {
   wizard: {
     name: "Mage",
     primary: "intelligence",
-    attack: "bolt",
+    basicCantrip: "fireBolt",
     hpPerLevel: 4,
     baseHP: 6,
-    armor: 0,
+    equipment: {
+      weapon: "quarterstaff",
+      secondary: { weapon: "quarterstaff" },
+      gear: ["arcaneFocus", "spellbook", "scholarPack"],
+    },
     attributes: {
       strength: 8,
       dexterity: 12,
@@ -74,10 +78,14 @@ export const classes: Record<ClassId, ClassDefinition> = {
   ranger: {
     name: "Ranger",
     primary: "dexterity",
-    attack: "shot",
     hpPerLevel: 6,
     baseHP: 10,
-    armor: 1,
+    equipment: {
+      weapon: "longbow",
+      secondary: { weapon: "shortsword", offHand: "shortsword" },
+      armor: "leather",
+      gear: ["quiver", "shortswords", "explorerPack"],
+    },
     attributes: {
       strength: 12,
       dexterity: 18,
@@ -92,10 +100,8 @@ export const classes: Record<ClassId, ClassDefinition> = {
   cleric: {
     name: "Cleric",
     primary: "wisdom",
-    attack: "melee",
     hpPerLevel: 5,
     baseHP: 8,
-    armor: 0,
     attributes: {
       strength: 14,
       dexterity: 10,
@@ -106,10 +112,11 @@ export const classes: Record<ClassId, ClassDefinition> = {
     },
     castingAttribute: "wisdom",
     equipment: {
-      weapon: { name: "Mace", die: 6, damageType: "bludgeoning" },
-      armor: { name: "Scale Mail", ac: 14, dexCap: 2 },
-      shield: { name: "Shield", ac: 2 },
-      focus: "Holy Symbol",
+      weapon: "mace",
+      secondary: { weapon: "crossbow" },
+      armor: "scaleMail",
+      shield: "shield",
+      gear: ["holySymbol"],
     },
     channelDivinityCharges: 1,
     spellIds: ["divine", "heal", "cure"],

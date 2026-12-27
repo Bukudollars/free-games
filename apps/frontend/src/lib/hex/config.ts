@@ -1,5 +1,6 @@
 import { classes } from "./classes";
 import type { Terrain } from "./cover";
+import { equipment } from "./equipment";
 import { feats } from "./feats";
 import { spells } from "./spells";
 
@@ -21,10 +22,10 @@ export const rules = {
   actions: 3,
   moveCost: 1,
   attackCost: 1,
+  switchCost: 1,
   feats,
   classes,
   potionCost: 1,
-  healingPotion: { name: "Healing Potion", sides: 4, bonus: 2 },
   enemyPotionThreshold: 0.25,
   coverCost: 1,
   coverBonus: { partial: 2, heavy: 4 },
@@ -45,7 +46,7 @@ export const rules = {
   defendBonus: 2,
   range: 1,
   spells,
-  shotRange: 8,
+  equipment,
   penalties: [0, 5, 10],
   proficiency: 2,
   attributeGain: 2,

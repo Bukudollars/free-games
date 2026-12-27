@@ -18,7 +18,7 @@ it("grants the documented feats through leveling and leaves enemies without feat
   }
 });
 
-it("does not infer Aimed Shot from a pistol or allow a mismatched weapon feat", () => {
+it("does not infer Aimed Shot from a longbow or allow a mismatched weapon feat", () => {
   const config = structuredClone(rules);
   config.classes.ranger.featIds = ["power"];
   const random = vi.fn(seededRandom(2));

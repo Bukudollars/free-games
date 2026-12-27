@@ -5,7 +5,7 @@ the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
 **Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Defend, Take Cover, Drink Potion, and End Turn.
-The Ranger's Pistol Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses STR and the equipped mace (1d6 + STR modifier bludgeoning).
+The Ranger's Longbow Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses STR and the equipped mace (1d6 + STR modifier bludgeoning).
 The Mage uses [Fire Bolt and Magic Missile](MAGIC_RULES.md#mage-spell-library).
 Fire Bolt costs 1 AP and 0 MP, uses INT for accuracy and deals 1d10 fire damage.
 Magic Missile costs 2 AP and 3 MP for three automatic force hits. Both have range 8. The Cleric's [Divine Bolt](classes/CLERIC.md#cantrips-level-0) cantrip costs 1 AP and 0 MP, uses WIS for accuracy and deals 1d8 radiant damage at range 8. It alternates Suzie's embedded `SpellCast` and
@@ -15,12 +15,65 @@ through the initiative order within that combat.
 
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
-game uses Defend for Raise Shield and limits Aimed Shot to the Ranger's pistol.
+game offers Defend (Raise Shield) only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
+Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. Inventory editing, battlefield items, proficiency checks and [adjacent ranged penalty](#ranged-attacks-in-melee) are approved
+design, pending implementation. [Future feats](#future-weapon-switching-feats)
+are proposals only.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
 for full cover and grates for movement blocking without cover. Select an adjacent
 crate or the active unit to Take Cover. Target previews use the same logical
-sight lines and degree calculations as attacks. Multi-die base weapons and
-advanced tactical AI comparisons remain future work.
+sight lines and degree calculations as attacks. Advanced tactical AI comparisons remain future work.
+
+## Table of Contents
+
+- [Design Philosophy](#design-philosophy)
+- [External Rules References](#external-rules-references)
+- [Rules Precedence](#rules-precedence)
+- [Research Requirements](#research-requirements)
+- [Hybrid Ruleset Restrictions](#hybrid-ruleset-restrictions)
+- [Digital Game Adaptation](#digital-game-adaptation)
+- [Content and Licensing](#content-and-licensing)
+- [Core Attributes](#core-attributes)
+- [Derived Statistics](#derived-statistics)
+- [Automatic Leveling](#automatic-leveling)
+- [Hexagonal Grid](#hexagonal-grid)
+- [Initiative and Turn Order](#initiative-and-turn-order)
+- [Action Economy](#action-economy)
+- [Weapon Sets](#weapon-sets)
+  - [Starting equipment](#starting-equipment)
+  - [Combat and wave boundaries](#combat-and-wave-boundaries)
+  - [Switch resolution](#switch-resolution)
+  - [Battlefield weapons](#battlefield-weapons)
+  - [Active equipment and shields](#active-equipment-and-shields)
+  - [Equipment requirements and spells](#equipment-requirements-and-spells)
+  - [Example turns](#example-turns)
+- [Movement](#movement)
+- [Attack Rolls](#attack-rolls)
+  - [Weapon proficiency](#weapon-proficiency)
+  - [Ranged attacks in melee](#ranged-attacks-in-melee)
+  - [Weapon Feats](#weapon-feats)
+  - [Power Attack](#power-attack)
+  - [Aimed Shot](#aimed-shot)
+- [Multiple Attack Penalty](#multiple-attack-penalty)
+- [Degrees of Success](#degrees-of-success)
+- [Damage](#damage)
+- [Terrain and Obstacle Data](#terrain-and-obstacle-data)
+- [Line of Sight (LOS)](#line-of-sight-los)
+- [Directional Cover](#directional-cover)
+- [Attack Resolution Order](#attack-resolution-order)
+- [Combat Presentation](#combat-presentation)
+- [Grid Highlighting](#grid-highlighting)
+- [Combat Interface](#combat-interface)
+  - [Weapon switching controls](#weapon-switching-controls)
+- [Enemy AI](#enemy-ai)
+- [Architecture and Development Rules](#architecture-and-development-rules)
+  - [Equipment data and responsibilities](#equipment-data-and-responsibilities)
+  - [Dependencies and documentation differences](#dependencies-and-documentation-differences)
+- [Future Expansion](#future-expansion)
+  - [Future weapon switching feats](#future-weapon-switching-feats)
+- [Testing Requirements](#testing-requirements)
+  - [Equipment regression coverage](#equipment-regression-coverage)
+- [Change Management](#change-management)
 
 ## Design Philosophy
 
@@ -35,7 +88,9 @@ The game uses a custom turn-based tactical RPG combat system inspired by D&D 5e 
 - Character customization through future feats and abilities.
 - These are design inspirations. Do not automatically introduce additional tabletop rules unless explicitly requested.
 
-Basic attacks favor flexibility and efficient use of AP. Power Attack concentrates
+Configure equipment outside combat. During combat, spending one action to
+change a prepared set competes with repositioning or accepting a close-range
+accuracy penalty. Basic attacks favor flexibility and efficient use of AP. Power Attack concentrates
 melee damage. Aimed Shot rewards precision against protected targets. Take Cover
 protects a direction. Movement should improve attack angles and make positioning,
 terrain and remaining AP meaningful choices. Do not add tabletop mechanics,
@@ -185,21 +240,34 @@ Each character receives 3 action points (AP) at the start of their turn unless
 an explicit ability or condition modifies this amount. Apply the same action
 validation, targeting and turn management rules to every action.
 
-| Action              | AP Cost |
-| ------------------- | ------- |
-| Move                | 1       |
-| Basic Melee Attack  | 1       |
-| Basic Ranged Attack | 1       |
-| Power Attack        | 2       |
-| Healing Word        | 1       |
-| Cure Wounds         | 2       |
-| Aimed Shot          | 2       |
-| Take Cover          | 1       |
-| Raise Shield        | 1       |
-| Drink Potion        | 1       |
-| Standard Spell      | 2       |
-| Powerful Spell      | 3       |
-| End Turn            | 0       |
+| Action                                                 | AP Cost    |
+| ------------------------------------------------------ | ---------- |
+| Move                                                   | 1          |
+| Basic Melee Attack                                     | 1          |
+| Basic Ranged Attack                                    | 1          |
+| Power Attack                                           | 2          |
+| Healing Word                                           | 1          |
+| Cure Wounds                                            | 2          |
+| Aimed Shot                                             | 2          |
+| Take Cover                                             | 1          |
+| Raise Shield                                           | 1          |
+| Drink Potion                                           | 1          |
+| Standard Spell                                         | 2          |
+| Powerful Spell                                         | 3          |
+| End Turn                                               | 0          |
+| Switch Weapon Sets                                     | 1          |
+| Draw Weapon from Configured Set                        | 1          |
+| Switch from Melee to Ranged                            | 1          |
+| Switch from Ranged to Melee                            | 1          |
+| Switch from Sword and Shield to Two-Handed Weapon      | 1          |
+| Drop Held Weapon                                       | 0          |
+| Retrieve Dropped Weapon                                | 1          |
+| Switch Weapon Sets Outside Combat                      | 0          |
+| Configure Weapon Sets Outside Combat                   | 0          |
+| Switch Weapon Sets Between Waves                       | 0          |
+| Configure Weapon Sets Between Waves                    | 0          |
+| Equip Unconfigured Weapon from Inventory During Combat | Prohibited |
+| Change Armor During Combat                             | Prohibited |
 
 - Characters may perform actions in any valid order.
 - Characters may repeat actions when sufficient AP remains.
@@ -208,14 +276,115 @@ validation, targeting and turn management rules to every action.
 - Players may voluntarily end their turn.
 - Invalid or cancelled actions do not consume AP.
 - Action costs must be configurable.
-- Raise Shield (currently called Defend) gives +2 AC until the start of the defender’s next turn. It costs 1 AP,
-  cannot stack, and leaves attack penalties unchanged. All classes can defend
-  without equipment. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316)
-  with a fixed configurable bonus.
+- All switch and configured draw rows are alternatives for a single [transition](#switch-resolution). Never sum their costs. Drop and retrieval are separate interactions.
+- Defend (Raise Shield) requires an active, usable shield. The Fighter and Cleric start with shields. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](#active-equipment-and-shields) for the separate passive bonus.
 - Drink Potion costs 1 AP. Every combatant starts each wave with one charge.
   Roll 2d4+2 for the [Healing Potion](classes/CLERIC.md#starting-equipment) on confirmation, capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
 - Magic Missile is the first standard spell. Powerful spells are planned.
+
+## Weapon Sets
+
+Every character has two configurable sets, primary (1) and secondary (2). Exactly one is active. Each references owned items in main-hand and off-hand slots. Both hands may be empty. A single hand can hold a one-handed melee or ranged weapon or a focus. Pair a one-handed weapon with an empty slot, a shield, a second weapon or a compatible focus. Two-handed melee and ranged weapons reserve both hands and exclude shields and other off-hand items. Validate all traits and equipment requirements.
+
+These illustrative sets neither define starting gear nor add classes.
+
+| Class   | Weapon Set 1       | Weapon Set 2   |
+| ------- | ------------------ | -------------- |
+| Fighter | Longsword + Shield | Greatsword     |
+| Archer  | Longbow            | Dual Daggers   |
+| Mage    | Quarterstaff       | Wand           |
+| Cleric  | Mace + Shield      | Light Crossbow |
+| Paladin | Longsword + Shield | Greatsword     |
+| Rogue   | Dual Daggers       | Shortbow       |
+
+### Starting equipment
+
+**Current implementation.** Each class assigns [equipment](apps/frontend/src/lib/hex/equipment.ts) by item ID. Use weapon dice and damage type for basic weapon attacks and compatible feats. Use STR for melee and DEX for bows. The Mage carries a staff but attacks with Fire Bolt. A shield adds its bonus to the armor calculation independently of Defend. Chain mail excludes DEX, scale mail caps the bonus at +2, and leather or unarmored defense uses full DEX. The secondary sets are greatsword, quarterstaff, paired shortswords and light crossbow for Fighter, Mage, Ranger and Cleric respectively. The primary Mage set readies the arcane focus. Switching changes the basic attack but preserves learned spells. Prepared weapons use the class proficiency bonus. No ammunition tracking or extra off-hand attacks.
+
+### Combat and wave boundaries
+
+- During combat, switch between configured sets, draw configured weapons, drop held weapons or retrieve eligible drops. Never rearrange sets, change armor, introduce unrelated inventory weapons or equip incompatible combinations.
+- Outside combat and between fully resolved waves, configure sets, select either set, equip available inventory weapons and change armor freely. Finish changes before the next wave starts. Ownership, compatibility, explicit restrictions and proficiency rules always apply.
+- Keep the selected set across actions, turns, rounds and waves until explicitly changed. A slot references an item. Changing sets never creates or duplicates that item or bypasses ownership.
+- One switch includes stowing current weapons, removing the old off-hand item, drawing replacements, equipping the new off-hand item and refreshing statistics and actions. Repeat while affordable. A switch consumes no movement, makes no attack, provokes no reaction by default and preserves the attack counter, Take Cover, unrelated conditions and magical effects. Continue the turn while AP remains.
+
+### Switch resolution
+
+Resolve atomically. Reject or cancel before commitment without changing equipment, AP, effects, counters, turn or randomness. Never expose intermediate bonuses or accept overlapping actions.
+
+1. Validate the active character.
+2. Validate the current turn when in combat.
+3. Validate that no other action is resolving.
+4. Validate the requested weapon set.
+5. Confirm the requested set is not already active.
+6. Validate equipment ownership.
+7. Validate main-hand and off-hand compatibility.
+8. Validate character conditions and equipment restrictions.
+9. Calculate the applicable AP cost.
+10. Validate sufficient AP.
+11. Commit the weapon switch.
+12. Consume the appropriate AP.
+13. Remove previous equipment-dependent bonuses.
+14. Remove invalid equipment-dependent effects.
+15. Activate the replacement weapon set.
+16. Apply new equipment bonuses.
+17. Recalculate derived statistics.
+18. Update available abilities.
+19. Refresh targeting and range previews.
+20. Update character equipment presentation.
+21. Update the combat log and HUD.
+22. Advance the turn if no AP remains and the action is complete.
+
+Apply turn validation and advancement only during combat. Check conditions that forbid equipment interactions before commitment.
+
+### Battlefield weapons
+
+Dropping and retrieving depend on future battlefield item support.
+
+- **Drop (0 AP).** Clear the chosen weapon from the hand or hands it occupied, remove its bonuses immediately and place the same item on the current hex with its identity and ownership intact. Keep the active set. Never auto-equip a replacement or allow a free draw.
+- **Retrieve (1 AP).** Validate an eligible dropped item in interaction range, ownership, available hands, slot compatibility and restrictions. Transfer that instance exactly once from the hex. This interaction cannot equip unrelated inventory gear.
+- Neither interaction counts as an attack or resets the penalty. A configured slot cannot supply a dropped item until recovered.
+
+### Active equipment and shields
+
+Only usable items in the active set contribute hand equipment bonuses unless an item explicitly permits an inactive effect. Never stack bonuses from both sets. Equipped armor remains independent. Recalculate damage dice and type, attack and damage attributes, proficiency and attack bonus, range, reach, AC, shield benefits, traits, critical effects, magical effects, resistances, available abilities and spells, and animation mappings immediately on change.
+
+An active usable shield adds its passive AC bonus once. Losing it immediately removes that bonus, ends Raise Shield and other effects requiring it, and disables dependent actions. Equipping it applies passive AC and enables eligible actions without raising it, replaying benefits, refunding actions or restoring expired effects.
+
+For example, a Fighter in chain mail switches from longsword and shield (AC 18) to greatsword (AC 16) for 1 AP. Use greatsword damage and refresh legal abilities. Switching back restores only the passive +2 AC.
+
+### Equipment requirements and spells
+
+| Ability             | Equipment Requirement                             |
+| ------------------- | ------------------------------------------------- |
+| Basic Melee Attack  | Eligible melee weapon or available unarmed attack |
+| Basic Ranged Attack | Eligible ranged weapon                            |
+| Power Attack        | Eligible melee weapon                             |
+| Aimed Shot          | Eligible ranged weapon                            |
+| Raise Shield        | Active shield                                     |
+| Shield Bash         | Active shield                                     |
+| Twin Strike         | Eligible dual-wielded weapons                     |
+| Weapon Enchantment  | Compatible active weapon                          |
+
+These are prerequisites, never automatic grants. Check class, learned feats, spell knowledge, proficiency requirements and all other restrictions for direct and move-to actions. Cancel invalid uncommitted previews without charging for them. Refresh actions, legal targets, range indicators, damage previews and animation choices.
+
+Follow [magic rules](MAGIC_RULES.md) and class exceptions. Preserve learned spells, MP and Channel Divinity charges. Only apply casting bonuses from required active gear. Require a free hand, focus, staff or wand only where explicitly specified. A Cleric can cast eligible divine spells while holding a mace and shield.
+
+### Example turns
+
+| Situation                      | Actions                                          | Total AP |
+| ------------------------------ | ------------------------------------------------ | -------- |
+| Archer engaged in melee        | Switch to swords + Attack + Attack               | 3        |
+| Fighter engaging distant enemy | Switch to bow + Aimed Shot                       | 3        |
+| Fighter going offensive        | Switch to greatsword + Power Attack              | 3        |
+| Fighter going defensive        | Switch to sword and shield + Move + Raise Shield | 3        |
+| Cleric supporting allies       | Switch to crossbow + Healing Word + Attack       | 3        |
+| Mixed attack                   | Bow Attack + Switch to sword + Melee Attack      | 3        |
+| Defensive repositioning        | Switch to shield + Move + Take Cover             | 3        |
+| Archer retreating              | Switch to bow + Move + Attack                    | 3        |
+
+Assume legal targets, resources, equipment and all listed abilities. The bow Fighter example requires a hypothetical Aimed Shot grant. The current Fighter lacks it. Healing Word still consumes its normal MP.
 
 ## Movement
 
@@ -238,14 +407,58 @@ validation, targeting and turn management rules to every action.
 
 ## Attack Rolls
 
-Resolve a default melee attack with `1d20 + STR modifier + proficiency bonus - multiple attack penalty`.
+Validate AP, target, occupancy, equipment, range and line of sight. Default melee reach is one hex. Use the active weapon definition for attack and damage attributes independently. Specific traits override defaults.
 
-- Default ranged weapon attacks use `1d20 + DEX modifier + proficiency bonus - multiple attack penalty`.
-- Compare the final result against effective AC. Use the current penalty magnitude
-  in all subtraction formulas. STR and DEX in damage examples mean modifiers.
-- Default melee attack range is 1 hex.
-- Validate range, target, occupancy, and available AP before attacking.
-- Attack attributes must be configurable to support future ranged, finesse, and magical weapons.
+| Weapon Category | Primary Attribute     |
+| --------------- | --------------------- |
+| Standard Melee  | Strength              |
+| Standard Ranged | Dexterity             |
+| Finesse         | Strength or Dexterity |
+| Thrown          | Weapon-specific       |
+| Magical Weapon  | Weapon-specific       |
+
+### Weapon proficiency
+
+Allow non-proficient weapons unless explicitly restricted. Determine proficiency for the weapon actually used, including when dual wielding. Configure grants by class, category, individual weapon, feat or special ability. An ability may require proficiency. Proficiency grants neither extra damage nor free switching. Spell proficiency is independent.
+
+- Proficient weapon roll = `1d20 + attack attribute modifier + proficiency bonus − multiple attack penalty + other applicable modifiers`.
+- Non-proficient weapon roll = `1d20 + attack attribute modifier − multiple attack penalty + other applicable modifiers`. No additional penalty applies.
+- Compare against effective AC. Subtract penalty magnitudes once. Other modifiers include ability accuracy and any applicable adjacency adjustment. STR and DEX in damage examples mean modifiers.
+
+For STR 16 (+3), proficiency +2 and no other modifiers, a character proficient with longsword and mace attacks at +5 with either. The same character attacks at +3 with a non-proficient greatsword. All three use STR in this example.
+
+### Ranged attacks in melee
+
+An active hostile at logical hex distance 1 threatens the attacker even when another creature is targeted. Ignore allies, defeated creatures and enemies across a solid barrier preventing melee interaction. Check the logical grid after movement by either side, from the proposed firing hex in previews and again at resolution. Never use mesh distances or physics collisions. Multiple threats apply the penalty once. The attacker may still fire, move away or switch to melee.
+
+| Situation                                        | Accuracy Modifier |
+| ------------------------------------------------ | ----------------- |
+| Normal Ranged Weapon Attack                      | 0                 |
+| Ranged Weapon Attack While Adjacent to a Hostile | -2                |
+| Ranged Spell Attack While Adjacent to a Hostile  | -2                |
+| Melee Weapon Attack                              | 0                 |
+| Melee Spell Attack                               | 0                 |
+| Saving Throw Spell                               | 0                 |
+| Automatic-Hit Spell                              | 0                 |
+| Healing Spell                                    | 0                 |
+| Defensive Spell                                  | 0                 |
+
+For a ranged attack roll, expand the modifiers above once.
+
+`1d20 + relevant attribute modifier + applicable proficiency + ability accuracy − multiple attack penalty − adjacent hostile penalty + remaining modifiers`
+
+Subtract 2 if threatened, otherwise 0. Use casting attribute and spell proficiency for ranged spell attacks. This affects neither spell save DC nor MP or AP costs. Fire Bolt, Divine Bolt and Frost Bolt take the penalty. Shocking Grasp uses melee, Burning Hands uses saves and Magic Missile hits automatically. Healing, defensive and non-attack support spells are unaffected. Examples do not unlock planned spells.
+
+| Situation                                     | Net Accuracy Modifier |
+| --------------------------------------------- | --------------------- |
+| Normal Ranged Attack                          | 0                     |
+| Ranged Attack While Adjacent                  | -2                    |
+| Aimed Shot                                    | +2                    |
+| Aimed Shot While Adjacent                     | 0                     |
+| Second Ranged Attack While Adjacent           | -7                    |
+| Second Attack Using Aimed Shot While Adjacent | -5                    |
+
+These adjustments exclude attribute, proficiency and unrelated modifiers. Aimed Shot’s +2 offsets the adjacent −2 independently of its partial cover exception. Heavy cover still applies and full cover blocks targeting.
 
 ### Weapon Feats
 
@@ -258,9 +471,9 @@ weapon, at least 2 AP and an unobstructed path to a valid hostile within reach.
 Spend 2 AP for one roll at the current penalty, with no additional accuracy
 penalty, cooldown, level scaling or other resource cost.
 
-- Roll `1d20 + STR modifier + proficiency bonus - current multiple attack penalty`.
-- Deal `base weapon damage dice + one weapon die + STR modifier`. Add one die
-  of the base type, even for multi-die weapons. Add STR once. Double the entire
+- Use the [weapon roll](#weapon-proficiency) with the current penalty and applicable proficiency. The examples use STR. Substitute explicit weapon attribute overrides for attack and damage.
+- Deal `base weapon damage dice + one weapon die + weapon damage modifier`. Add one die
+  of the base type, even for multi-die weapons. Add the modifier once (normally STR). Double the entire
   result, including the extra die, on critical success.
 - Advance the attack counter by two even on a miss.
 
@@ -278,7 +491,7 @@ Adapt [Hunter’s Aim](https://2e.aonprd.com/Feats.aspx?ID=4867). Require a rang
 weapon, at least 2 AP and a valid hostile in weapon range with line of sight.
 Spend 2 AP for one ranged roll. No cooldown, mark or hunted prey is required.
 
-- Roll `1d20 + DEX modifier + proficiency bonus + 2 - current multiple attack penalty`.
+- Use the [ranged roll](#ranged-attacks-in-melee) with +2 ability accuracy, applicable proficiency and the current penalty. The longbow uses DEX.
 - Ignore partial cover after Take Cover upgrades. Heavy cover still applies.
   Full cover prohibits the shot.
 - Use normal weapon damage and double total damage on critical success.
@@ -293,13 +506,13 @@ Spend 2 AP for one ranged roll. No cooldown, mark or hunted prey is required.
 | Third and subsequent  | -10     |
 
 - Count all committed attacks, including misses.
-- Movement does not reset the penalty.
+- The character shares one counter across weapons, sets and [applicable spell attacks](MAGIC_RULES.md#multiple-attack-penalties). Movement, switching, draws, drops and retrievals neither advance nor reset it. Preserve existing spell exceptions, including saves, automatic hits and healing.
 - Reset the attack counter at the beginning of each character's turn.
 - Apply the penalty exactly once. The table shows signed adjustments. When subtracting the penalty in the attack formula, use its magnitude (0, 5, or 10).
 
 Use the counter before each roll. Basic attacks consume one slot. The examples
 show signed adjustments in roll order, including ability accuracy and excluding
-ordinary character bonuses. Movement and defensive actions make no attack roll.
+ordinary character bonuses. Assume no adjacent threat at each ranged shot. Movement and defensive actions make no attack roll.
 
 | Turn sequence               | Attack adjustments |
 | --------------------------- | ------------------ |
@@ -310,6 +523,13 @@ ordinary character bonuses. Movement and defensive actions make no attack roll.
 | Basic Attack → Aimed Shot   | 0, -3              |
 | Move → Aimed Shot           | +2                 |
 | Aimed Shot → Take Cover     | +2                 |
+
+| Three-AP sequence                                    | Attack adjustments                             |
+| ---------------------------------------------------- | ---------------------------------------------- |
+| Longbow attack → Switch to longsword → Melee attack  | 0, -5                                          |
+| Longsword attack → Switch to longbow → Ranged attack | 0, -5 if no longer threatened, otherwise 0, -7 |
+| Switch to greatsword → Power Attack                  | 0, consumes two slots                          |
+| Switch to longbow → Aimed Shot                       | +2 before adjacency and other modifiers        |
 
 ## Degrees of Success
 
@@ -436,7 +656,7 @@ cover. Exposed directions receive no benefit.
 
 End protection on changing hexes (including forced movement), committing an
 attack, starting the next turn, losing the qualifying terrain or being defeated.
-Damage alone does not end it.
+Damage and weapon switches alone do not end it. Changing shields neither grants nor removes terrain cover. Evaluate direction normally after a switch. Committing an attack still ends protection. Include passive shield AC once in base AC, terrain once in effective AC and adjacency once on the attacker’s roll.
 
 For example, an archer can spend 2 AP on Aimed Shot and 1 AP on Take Cover.
 A return shot through the protected terrain faces heavy cover. A shot from
@@ -456,7 +676,7 @@ an exposed direction receives no additional modifier.
 10. Apply ability-specific cover exceptions.
 11. Calculate effective target AC.
 12. Calculate the current multiple attack penalty.
-13. Apply attack bonuses and modifiers.
+13. Apply the relevant attribute, applicable proficiency, ability accuracy, [adjacent hostile penalty](#ranged-attacks-in-melee) and other modifiers exactly once.
 14. Commit the action and consume AP.
 15. Remove the attacker's Take Cover state if applicable.
 16. Roll the attack.
@@ -483,6 +703,8 @@ Support the animation mappings `Idle`, `Walk`, `Attack1`, `Attack2`, `Hit`, and 
 - Prevent overlapping actions and duplicate input.
 - Gameplay calculations must remain independent of animation playback.
 - Missing animations must never prevent combat from progressing.
+
+Attach active equipment to appropriate Babylon.js GLB hand bones or attachment points. Show active shields, hide or stow inactive weapons and select matching idle, melee, ranged and two-handed animations. Draw and sheath clips are optional. Missing models or animations cannot block combat or switches. Playback duration never determines AP cost. Cosmetic meshes confer no bonuses and cannot determine range, damage or occupancy.
 
 ## Grid Highlighting
 
@@ -517,12 +739,29 @@ terrain and show active protection on characters.
 Before committing any attack, show the following information.
 
 - Target name, HP, base AC, cover category, cover bonus and effective AC.
-- Attack bonus, ability modifiers, multiple attack penalty and final modifier.
+- Attribute, applicable proficiency, ability modifiers, multiple attack penalty, adjacent hostile penalty and final modifier. A threatened second longbow attack with DEX +3 and proficiency +2 shows `+3 + 2 − 5 − 2 = −2`. Show cover separately in target AC.
 - Hit probability including critical successes, separate critical hit probability,
   damage range and total AP cost.
 
 Share calculation logic with resolution. Evaluate all 20 possible d20 faces
 without consuming randomness, using the same four degrees and natural adjustments.
+
+### Weapon switching controls
+
+Display both sets with weapon icons, main hand and off hand. Highlight the active set. Show switch cost, current damage, attack bonus, range, AC, proficiency and available weapon abilities. Offer **X** by default, a clickable switch button and direct selection of either set. Disable invalid choices, explain why and block duplicate input during resolution.
+
+Before confirmation, compare names, damage dice, attack bonus, range or reach, AC, shield bonus, proficiency, gained and lost abilities, cost and remaining AP without changing state. For example, a proficient STR 16 Fighter with 3 AP and no temporary effects sees the following preview.
+
+| Switch for 1 AP      | Longsword and shield | Greatsword  |
+| -------------------- | -------------------- | ----------- |
+| Damage               | 1d8 + 3              | 2d6 + 3     |
+| AC                   | 18                   | 16          |
+| Passive shield bonus | +2                   | 0           |
+| Attack bonus         | +5                   | +5          |
+| Reach                | 1                    | 1           |
+| Proficient           | Yes                  | Yes         |
+| Raise Shield         | Available            | Unavailable |
+| AP                   | 3                    | 2           |
 
 ## Enemy AI
 
@@ -535,6 +774,8 @@ legal. Support decisions that weigh the following factors.
 - Power Attack versus repeated basic attacks and Aimed Shot versus basic shots.
 - Movement to improve angles, avoid obstacles or flank protected targets.
 - Take Cover when eligible with enough AP remaining.
+
+Compare switching with movement using target distance, reach, ranged threats, melee positioning, shield benefits, cover, expected damage and AP left for useful follow-up actions. Require ownership, legal combinations and the same proficiency checks as players. No hidden bonuses, counter resets or free switches without an explicit ability. Avoid switching back and forth without progress.
 
 End the turn when no useful legal action remains. Prevent infinite decision loops.
 
@@ -577,13 +818,34 @@ bonus, attack counter increments and cover AC values specified above.
 - Design combat logic so it can be moved to an authoritative server in the future.
 - Do not introduce real-time combat mechanics, attack cooldowns, or stamina-based action systems unless explicitly requested.
 
+### Equipment data and responsibilities
+
+Extend the existing equipment registry and class loadouts. Reuse inventory ownership and equipment validation where available. Keep set selection and atomic action handling under combat management, proficiency and derived values on the character and shared calculator, and presentation in the animation controller and HUD. Avoid parallel inventories and duplicate calculation paths.
+
+| Concept           | Data or equivalent                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Weapon definition | ID, name, category, type, damage dice and type, attack and damage attributes, range, reach, hands required, proficiency category, traits |
+| Compatibility     | Melee, ranged, finesse, thrown, two-handed, off-hand allowed, bonuses, granted and required abilities                                    |
+| Presentation      | Model key, attachment point, animation set                                                                                               |
+| Weapon set        | ID, display name, main-hand and off-hand item instance IDs                                                                               |
+| Character         | Configured sets, active set ID, derived equipment bonuses, proficiencies and switching modifiers                                         |
+
+Keep item instances distinct from reusable definitions. Centralize the two-set limit, [action costs](#action-economy) including free preparation, adjacent accuracy modifier (−2) and default passive shield bonus (+2) in configurable rules. Derive flags and statistics from shared definitions where practical.
+
+### Dependencies and documentation differences
+
+- [Shared spell attacks](MAGIC_RULES.md#spell-attack-rolls) state the base roll without the new situational penalty. Apply the [ranged adjustment](#ranged-attacks-in-melee) once to eligible rolls only. Keep spell attack bonuses and save DCs intact.
+- Defend requires a physical shield. The separate Shield spell neither grants nor requires Defend.
+- [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) sheets describe current loadouts and unenforced restrictions. Their listed bonuses assume proficient starting weapons and no situational penalties. The [Mage](classes/MAGE.md) specifies no further weapon proficiencies. Resolve missing grants explicitly before enforcement. Preserve class-specific abilities and spell access.
+- Still open are owned item instance tracking, battlefield item persistence and retrieval range, how to redraw a missing weapon in the active set without self-switching, finesse attribute selection and off-hand attack rules. Dual wielding alone grants no extra attack. No switch may conjure a missing item.
+
 ## Future Expansion
 
 Allow for the following additions without implementing them prematurely.
 
 - Character classes
 - Feats
-- Equipment
+- Inventory management and battlefield item support for [weapon sets](#weapon-sets)
 - Further ranged abilities beyond the specified attacks
 - Spellcasting
 - Status effects
@@ -594,6 +856,20 @@ Allow for the following additions without implementing them prematurely.
 - Area-of-effect abilities
 - Damage types and resistances
 - Multiplayer combat
+
+### Future weapon switching feats
+
+Proposals only. No character receives these by default.
+
+| Feat              | Effect                                                               |
+| ----------------- | -------------------------------------------------------------------- |
+| Quick Draw        | Switch weapon sets once per turn for 0 AP                            |
+| Combat Archer     | Ignore the adjacent hostile ranged weapon penalty                    |
+| Weapon Master     | Gain proficiency with additional weapon categories                   |
+| Versatile Fighter | Switch weapon sets and perform a basic attack for 1 AP once per turn |
+| Mobile Archer     | Switch weapon sets for free after a Move action once per turn        |
+
+Specify class and level prerequisites, usage limits, reset timing, equipment restrictions, attack counter behavior and interactions with other switching modifiers before granting any feat. Do not automatically stack free switches or include an attack unless explicitly granted.
 
 ## Testing Requirements
 
@@ -630,6 +906,21 @@ Require the following regression coverage as the corresponding rules are impleme
 - **Integration** — Preview and resolution agreement, hit and critical probabilities,
   invalid and cancelled actions preserving AP, defenses, counters and RNG state,
   identical AI rules and deterministic seeded results.
+
+### Equipment regression coverage
+
+| Area              | Required checks                                                                                                                                                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Switching         | Both directions, configured draws, one cost for multi-item transitions, repeats, final AP turn completion, persistence across turns, rounds and waves, free selection and configuration outside combat and between waves     |
+| Atomic validation | Insufficient AP, active set, missing or unowned items, incompatible hands, two-handed weapons with shields, restricted conditions, combat inventory or armor edits, cancellation and overlapping input leave state unchanged |
+| Equipment         | Damage dice and type, attributes, attack bonus, range, reach, available actions, shield AC application and removal, Raise Shield expiry, inactive magical effects, no stacked bonuses, preserved directional Take Cover      |
+| Proficiency       | Different proficiencies across sets, explicit ability gates, proficient and non-proficient totals, unchanged damage and independent spell proficiency                                                                        |
+| Counter           | Switch after first attack and Power Attack, alternate melee, ranged and spell attacks, preserve counter on misses and switches, verify Aimed Shot increments                                                                 |
+| Adjacency         | Zero, one or multiple threats, non-target hostiles, allies, defeated units, solid barriers, movement into and out of adjacency, Aimed Shot, partial and heavy cover plus attack penalties, full cover rejection              |
+| Spells            | Ranged accuracy only, unchanged melee, saves, automatic hits, healing and defense, retained spells, MP and charges, explicit gear requirements                                                                               |
+| Battlefield items | Immediate bonus removal, same hex, identity and ownership, retrieval range, compatible slots and cost, no duplication, auto-draw or free switch exploits                                                                     |
+| Presentation      | Active hands and icons, switch and AP previews, modifier breakdowns, ability availability, stale targets, preview agreement with resolution, duplicate inputs, missing meshes or clips                                       |
+| AI                | Same costs and restrictions, productive follow-up actions, no switching loops                                                                                                                                                |
 
 ## Change Management
 

@@ -15,7 +15,7 @@ it("derives the four level-one profiles from their class sheets", () => {
     {
       name: "Fighter",
       maxHP: 13,
-      ac: 16,
+      ac: 18,
       initiativeBonus: 3,
       attackBonus: 6,
       damageBonus: 4,
@@ -547,7 +547,7 @@ it("plans Power Attack from an enemy or a chosen landing and reserves the full c
   expect(distance(fighter.tile, brute.tile)).toBe(1);
 });
 
-it("Aimed Shot turns a near miss into a hit without changing pistol damage or later accuracy", () => {
+it("Aimed Shot turns a near miss into a hit without changing longbow damage or later accuracy", () => {
   const random = vi.fn(seededRandom(2));
   const game = new CombatManager(random);
   const ranger = game.active;

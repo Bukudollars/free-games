@@ -3,6 +3,7 @@ import {
   attributeNames,
   type Character,
   character,
+  combatProfile,
   party,
   statsAtLevel,
 } from "./character";
@@ -16,6 +17,7 @@ import {
 } from "./combat-calculator";
 import { type Rules, rules } from "./config";
 import { eligible, protection, sight } from "./cover";
+import { type SetId, validSet } from "./equipment";
 import { distance, HexGrid, type HexTile } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { type HealingId, isHealing, type SpellId } from "./spells";
@@ -35,6 +37,7 @@ export type Command =
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
+  | { type: "switch"; set: SetId }
   | { type: "end" };
 export interface TileAction {
   type: "move" | "approach" | `approach-${Ability}` | Ability | "defend" | "potion" | "cover";
@@ -76,6 +79,7 @@ export type Resolution =
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
+  | { type: "switch"; set: SetId; actor: number }
   | { type: "end" };
 export class CombatManager {
   readonly grid: HexGrid;
@@ -103,7 +107,7 @@ export class CombatManager {
       if (!tile) throw Error("Each combatant needs a unique spawn tile.");
       tile.occupant = id;
       const roll = die(random, 20);
-      const unit = character(id, tile, roll, config, previous[id]?.level);
+      const unit = character(id, tile, roll, config, previous[id]?.level, previous[id]?.activeSet);
       if (wave === 2 && !unit.player) {
         unit.maxHP = Math.ceil(unit.maxHP * config.reinforcementHpMultiplier);
         unit.hp = unit.maxHP;
@@ -136,7 +140,7 @@ export class CombatManager {
     // Include fallen allies without returning them to the finished encounter.
     for (const hero of this.units) {
       if (!hero.player) continue;
-      Object.assign(hero, statsAtLevel(hero.id, hero.level + 1, this.config));
+      Object.assign(hero, statsAtLevel(hero.id, hero.level + 1, this.config, hero.activeSet));
       if (hero.maxMP) {
         hero.mp = hero.maxMP;
         this.log.push(`${hero.name} mana restored · ${hero.mp}/${hero.maxMP} MP`);
@@ -245,11 +249,43 @@ export class CombatManager {
       unit.hp >= unit.maxHP
     )
       return 0;
-    const { sides, bonus } = this.config.healingPotion;
+    const { sides, bonus } = this.config.equipment.healingPotion;
     return Math.min(unit.maxHP - unit.hp, 2 * sides + bonus);
   }
+  // Preview and commit share the same validation and derived values.
+  switchPreview(id: number, set: SetId) {
+    const unit = this.units[id];
+    if (!unit?.classId || unit.activeSet === set || (this.result && !this.canAdvance)) return null;
+    const definition = this.config.classes[unit.classId];
+    if (!validSet(definition.equipment, set, this.config.equipment)) return null;
+    const cost = this.canAdvance ? 0 : this.config.switchCost;
+    if (!this.canAdvance && (unit !== this.active || unit.hp <= 0 || unit.ap < cost)) return null;
+    const profile = combatProfile(unit.attributes, definition, this.config, set);
+    const defenseBonus =
+      profile.equipment?.shield && unit.equipment?.shield ? unit.defenseBonus : 0;
+    return { cost, profile: { ...profile, defenseBonus } };
+  }
+  private equip(id: number, set: SetId) {
+    const change = this.switchPreview(id, set);
+    if (!change) return false;
+    const unit = this.units[id];
+    Object.assign(unit, change.profile);
+    unit.ap -= change.cost;
+    this.log.push(
+      `${unit.name} switches to set ${set} · ${unit.mainHand} · ${change.cost} AP · AC ${armorClass(unit)}.`,
+    );
+    return true;
+  }
+  prepareSet(id: number, set: SetId) {
+    return this.canAdvance && this.equip(id, set);
+  }
   get canDefend() {
-    return !this.result && !this.active.defenseBonus && this.active.ap >= this.config.defendCost;
+    return (
+      !this.result &&
+      !!this.active.equipment?.shield &&
+      !this.active.defenseBonus &&
+      this.active.ap >= this.config.defendCost
+    );
   }
   tileActions(tile: HexTile): TileAction[] {
     const actor = this.active;
@@ -386,6 +422,9 @@ export class CombatManager {
     if (command.type === "end") {
       event = { type: "end" };
       this.log.push(`${unit.name} ended the turn.`);
+    } else if (command.type === "switch") {
+      if (!this.equip(unit.id, command.set)) return null;
+      event = { ...command, actor: unit.id };
     } else if (command.type === "cover") {
       if (!this.coverSources().includes(command.tile)) return null;
       unit.ap -= this.config.coverCost;
@@ -395,7 +434,7 @@ export class CombatManager {
     } else if (command.type === "potion") {
       const limit = this.potionHealingLimit;
       if (!limit) return null;
-      const { sides, bonus } = this.config.healingPotion;
+      const { sides, bonus } = this.config.equipment.healingPotion;
       const first = die(this.random, sides),
         second = die(this.random, sides);
       const healed = Math.min(limit, first + second + bonus);
@@ -507,7 +546,7 @@ export class CombatManager {
           ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
           : " · miss";
         this.log.push(
-          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.equipment.weapon.name}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
+          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
         );
         this.applyDamage(target, roll.damage);
       }
@@ -525,6 +564,7 @@ export class CombatManager {
       !this.result &&
       (event.type === "end" ||
         (unit.ap < Math.min(moveCost, attackCost) &&
+          !this.switchPreview(unit.id, unit.activeSet === 1 ? 2 : 1) &&
           !this.canDefend &&
           !this.potionHealingLimit &&
           !this.coverSources().length))

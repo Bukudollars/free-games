@@ -42,7 +42,7 @@ export function attackStats(
   const weaponDie = bolt?.die ?? attacker.weaponDie;
   const modifier = attackBonus + aimBonus - penalty;
   const ac = armorClass(target) + bonus;
-  const count = 1 + (feat?.extraWeaponDice ?? 0);
+  const count = (bolt ? 1 : attacker.weaponDice) + (feat?.extraWeaponDice ?? 0);
   return {
     penalty,
     attackBonus,

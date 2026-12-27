@@ -4,6 +4,10 @@ This is the authoritative Mage specification for Hex Tactics. Use the [shared ma
 
 **Implementation status.** The playable Mage has Fire Bolt and Magic Missile as fixed actions. The recommended loadout, other spells, spell selection and Empowered Spell describe planned functionality.
 
+## Starting Equipment
+
+Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Mage carries a quarterstaff (1d6 + STR bludgeoning), an arcane focus, a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Mage has one Healing Potion per wave. The primary set readies the focus for Fire Bolt. Switching to the quarterstaff gives a melee basic attack while keeping Fire Bolt and Magic Missile available.
+
 ## Table of Contents
 
 1. [Class Overview](#class-overview)

@@ -306,13 +306,14 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 | [COMBAT_RULES.md](COMBAT_RULES.md) | Combat simulation, movement, initiative, attacks, cover, targeting, action economy, combat UI and tests |
 | [MAGIC_RULES.md](MAGIC_RULES.md)   | Shared spellcasting, MP, magical targeting, saving throws and spell resolution                          |
 | [Fighter](classes/FIGHTER.md)      | Fighter attributes, exclusive Power Attack, starting equipment and progression                          |
-| [Ranger](classes/RANGER.md)        | Ranger attributes, pistol attacks, starting equipment and progression                                   |
+| [Ranger](classes/RANGER.md)        | Ranger attributes, longbow attacks, starting equipment and progression                                  |
 | [Mage](classes/MAGE.md)            | Mage attributes, abilities, proficiencies, progression and spells                                       |
 | [Cleric](classes/CLERIC.md)        | Cleric attributes, Healing Word, proficiencies, progression and spells                                  |
 
 - Read the relevant class file before implementing or changing class mechanics. Consult all affected references for changes spanning multiple systems.
 - Keep universal rules in the shared files and class abilities and spell libraries in their respective class files. Never grant another class's abilities implicitly. Divine Smite is reserved exclusively for the future Paladin.
 - Keep playable class definitions in `apps/frontend/src/lib/hex/classes.ts`. Store class attributes, progression, attack profile, equipment, resources and loadout IDs together. Keep encounter placement and mutable combat state separate.
+- Define reusable equipment in `apps/frontend/src/lib/hex/equipment.ts`. Assign item IDs by slot in `classes.ts`. Derive weapon and armor statistics from the loadout.
 - Define reusable weapon feats in `apps/frontend/src/lib/hex/feats.ts`. Assign IDs through `featIds` in `classes.ts`. Weapon compatibility alone never grants a feat.
 - Define reusable Hex Tactics spells in `apps/frontend/src/lib/hex/spells.ts`. Grant spell IDs through `spellIds` in `classes.ts`. Reuse the same definition and effect logic across classes.
 - When adding a playable class, follow the existing class structure in a dedicated file under `classes/` and update the [class documentation index](MAGIC_RULES.md#class-documentation-index).

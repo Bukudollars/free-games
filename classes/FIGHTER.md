@@ -17,7 +17,7 @@ The Fighter is a Strength-based front-line combatant. Close to one hex, then cho
 | Statistic                    | Value                                      |
 | ---------------------------- | ------------------------------------------ |
 | Hit die and starting HP      | d10, 10 + 3 CON = 13                       |
-| Armor Class                  | 10 + 3 DEX + 3 armor = 16                  |
+| Armor Class                  | 16 chain mail + 2 shield = 18              |
 | Initiative                   | 1d20 + 3                                   |
 | Speed and actions            | 6 hexes per Move, 3 AP per turn            |
 | Proficiency and melee attack | +2 proficiency, +6 to hit before penalties |
@@ -25,7 +25,9 @@ The Fighter is a Strength-based front-line combatant. Close to one hex, then cho
 
 ## Starting Equipment and Proficiencies
 
-The starting loadout uses a d8 melee weapon, a fixed +3 armor bonus and one Healing Potion per wave. Armor uses the project's additive AC calculation.
+The Fighter starts with a one-handed [longsword](https://roll20.net/compendium/dnd5e/Longsword) (1d8 + STR slashing), chain mail (AC 16 without DEX), a shield (+2 AC), two handaxes, an explorer’s pack and one Healing Potion per wave.
+
+The secondary set uses a greatsword (2d6 + STR slashing, 3d6 + STR for Power Attack). Switching to it removes the shield and ends Defend, leaving AC 16.
 
 The [2014 Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die and fixed HP gain. Its proficiency profile covers simple and martial weapons, light through heavy armor, shields, and STR and CON saves. Equipment restrictions and save proficiencies are not currently enforced. Do not add a second proficiency bonus to attacks.
 
