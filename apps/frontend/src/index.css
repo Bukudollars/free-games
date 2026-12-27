@@ -149,6 +149,15 @@ canvas {
   image-rendering: pixelated;
 }
 
+/* Native fullscreen is on the document. Keep the page locked for the
+   entire modal lifetime, including native entry, exit and CSS fallback. */
+html:has(dialog[data-fullscreen][open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+dialog[data-fullscreen] {
+  overscroll-behavior: contain;
+}
 .game-stage {
   display: contents;
 }
@@ -177,9 +186,6 @@ dialog[data-fullscreen="true"] .game-stage {
 dialog[data-fullscreen="true"] .table-stage {
   --ratio: calc(1050 / 810);
 }
-dialog[data-fullscreen="true"] .arena-stage {
-  --ratio: calc(5 / 3);
-}
 dialog[data-fullscreen="true"] .loading-stage {
   --ratio: calc(16 / 9);
 }
@@ -188,6 +194,81 @@ dialog[data-fullscreen="true"] .game-stage > * {
   max-width: none;
   margin: 0;
   aspect-ratio: var(--ratio);
+}
+/* Keep the combat controls outside the projection. The scene can expand
+   sideways on wide screens without changing the scale of the fighters. */
+.battle-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.battle-dialog > header,
+.battle-dialog > footer {
+  flex: none;
+}
+.battle-dialog[data-fullscreen="false"] .game-stage {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 5 / 3;
+  grid-template-rows: minmax(0, 1fr);
+}
+.battle-dialog[data-fullscreen="false"] .loading-stage {
+  aspect-ratio: 16 / 9;
+}
+.battle-dialog[data-fullscreen="false"] .game-stage > div {
+  aspect-ratio: auto;
+}
+.battle-dialog[data-fullscreen="true"] > header,
+.battle-dialog[data-fullscreen="true"] > footer {
+  padding-block: 6px;
+}
+.battle-dialog[data-fullscreen="true"] .arena-stage {
+  min-height: 0;
+  background: var(--background);
+}
+.battle-dialog[data-fullscreen="true"] .arena-stage > div {
+  width: min(100cqw, 280cqh);
+  height: min(100cqh, 165cqw);
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.battle-dialog canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+@media (max-width: 560px) {
+  .battle-dialog > footer {
+    flex-direction: column;
+    align-items: start;
+    padding-inline: 8px;
+  }
+  .battle-dialog > footer button {
+    padding-inline: 8px;
+  }
+}
+@media (orientation: portrait) {
+  .battle-dialog[data-fullscreen="true"] > footer {
+    padding-block: 16px;
+  }
+  .battle-dialog[data-fullscreen="true"] > footer button {
+    min-height: 44px;
+  }
+}
+@media (max-height: 560px) {
+  .battle-dialog[data-fullscreen] > header,
+  .battle-dialog[data-fullscreen] > footer {
+    gap: 4px;
+    padding: 3px 8px;
+  }
+  .battle-dialog[data-fullscreen] > footer {
+    font-size: 0.875rem;
+  }
+  .battle-dialog[data-fullscreen] > footer p {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
 }
 dialog.arcade[data-fullscreen="true"] {
   align-items: center;

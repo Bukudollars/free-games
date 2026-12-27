@@ -1,6 +1,7 @@
 import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { type Action, strikeFrame } from "./action";
-import { battleCamera } from "./battle-camera";
+import { arenaViewport } from "./arena-viewport";
+import { battleCamera, screensAttack } from "./battle-camera";
 import "@babylonjs/loaders/glTF/2.0";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -39,21 +40,41 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
   scene.clearColor = new Color4(0.035, 0.035, 0.1, 1);
   const camera = new FreeCamera("view", new Vector3(0, 13, -16), scene);
   camera.mode = 1;
+  let rendering = false;
+  const project = arenaViewport(canvas, engine, camera, software ? 640 : 2560, () => {
+    if (rendering) scene.render();
+  });
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const focus = new Vector3();
+  // glTF explicitly marks opaque materials, overriding Babylon's mesh visibility blending.
+  const faded = new Map<PBRMaterial, number | null>();
   function frameCamera(action?: Action, ms = 0) {
-    const { x, y, z, yaw, lift, width, blend } = battleCamera(
-      reducedMotion.matches ? undefined : action,
-      ms,
-    );
-    camera.position.set(x + 16 * Math.sin(yaw), y + lift, z - 16 * Math.cos(yaw));
-    camera.setTarget(focus.set(x, y, z));
-    camera.orthoLeft = -width / 2;
-    camera.orthoRight = width / 2;
-    camera.orthoTop = width * 0.3;
-    camera.orthoBottom = -width * 0.3;
+    const view = battleCamera(reducedMotion.matches ? undefined : action, ms);
+    project(view);
+    const { blend } = view;
     canvas.parentElement?.style.setProperty("--hud-opacity", String(Math.max(0, 1 - blend * 6)));
     cursor.setEnabled(blend < 0.05);
+    models.forEach((_, i) => {
+      const opacity = action && screensAttack(action, i) ? (1 - blend) ** 2 : 1;
+      setOpacity(i, opacity);
+    });
+  }
+  function setOpacity(index: number, opacity: number) {
+    const { body, shadow } = models[index];
+    if (shadow.visibility === opacity) return;
+    shadow.visibility = opacity;
+    for (const mesh of body.getChildMeshes()) {
+      const material = mesh.material;
+      if (material instanceof PBRMaterial) {
+        if (opacity < 1 && !faded.has(material)) {
+          faded.set(material, material.transparencyMode);
+          material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+        } else if (opacity === 1 && faded.has(material)) {
+          material.transparencyMode = faded.get(material) ?? null;
+          faded.delete(material);
+        }
+      }
+      mesh.visibility = opacity;
+    }
   }
   new HemisphericLight("sky", new Vector3(0, 1, 0), scene).intensity = 0.8;
   new DirectionalLight("key", new Vector3(1, -2, 1), scene).intensity = 1.1;
@@ -85,7 +106,7 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     return mesh;
   }
   shade.alpha = 0.55;
-  const models: { body: TransformNode; shadow: TransformNode; play?: PlayAnimation }[] =
+  const models: { body: TransformNode; shadow: ReturnType<typeof disk>; play?: PlayAnimation }[] =
     fighters.map(({ x, z, color }, i) => {
       const body = new TransformNode("fighter", scene);
       body.position.set(x, 0, z);
@@ -237,8 +258,30 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     }
     root.dispose();
   }
+  async function loadStreet() {
+    const { transformNodes } = await ImportMeshAsync(cityUrl, scene);
+    if (scene.isDisposed) return;
+    // Continue the kit's 6 m sections beyond the tactical camera's footprint.
+    // The Scout looks diagonally past the rightmost building on ultrawide screens.
+    const building = transformNodes.find(
+      (node) => node.name === "Building_Medium_2_001" && node.position.x < 0,
+    );
+    if (building) {
+      const extension = building.clone("east block", building.parent);
+      if (extension) extension.position.x = 2 * building.position.x;
+    }
+    const tile = transformNodes.find((node) => node.name === "Street_2Lane");
+    if (!tile) return;
+    for (const x of [-18, -12, -6, 0, 6, 12]) {
+      for (const z of [-14.16, 0]) {
+        if (z === 0 && Math.abs(x) < 12) continue;
+        const copy = tile.clone("street extension", tile.parent);
+        copy?.position.set(x, tile.position.y, z);
+      }
+    }
+  }
   const ready = Promise.all([
-    ImportMeshAsync(cityUrl, scene).catch((error) => {
+    loadStreet().catch((error) => {
       if (!scene.isDisposed) {
         console.warn("Could not load downtown", error);
         disk(10, -0.05, 0.1, edge);
@@ -256,8 +299,18 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
     } catch (error) {
       if (!scene.isDisposed) console.warn("Could not equip props", error);
     }
+    if (!scene.isDisposed && !reducedMotion.matches) {
+      // Compile the blended material variants behind the loading screen.
+      for (const i of models.keys()) setOpacity(i, 0.5);
+      await scene.whenReadyAsync();
+      if (scene.isDisposed) return;
+      for (const i of models.keys()) setOpacity(i, 1);
+    }
     if (!scene.isDisposed) await scene.whenReadyAsync();
-    if (!scene.isDisposed) engine.runRenderLoop(() => scene.render());
+    if (!scene.isDisposed) {
+      rendering = true;
+      engine.runRenderLoop(() => scene.render());
+    }
   });
   const cursor = ring(1.75, 0.035, gold, 0.095);
   const orb = CreateSphere("spell", { diameter: 0.45 }, scene);
@@ -329,9 +382,17 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       const progress = (ms - windup) / duration;
 
       const distance = Math.hypot(dx, dz);
+      // Let the camera widen before the melee fighter crosses back to formation.
+      const retreatStart = action.pullback ? action.finish - retreat : windup + duration;
+      const returning = retreat > 0 && ms >= retreatStart;
       const approach = heal
         ? 0
-        : Math.min(clamp(ms / windup), clamp(1 - (ms - windup - duration) / (retreat || 200)));
+        : Math.min(
+            clamp(ms / windup),
+            retreat
+              ? clamp(1 - (ms - retreatStart) / retreat)
+              : clamp(1 - (ms - windup - duration) / 200),
+          );
       const travel = !reach ? 0 : approach * (1 - reach / distance);
       const base = home[actor].rotation;
       const angle = Math.atan2(-dx, -dz) - base;
@@ -344,9 +405,11 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       cursor.position.x = models[actor].body.position.x;
       cursor.position.z = models[actor].body.position.z;
       const play = models[actor].play;
-      if (retreat && (ms < windup || progress > 1)) {
+      if (retreat && (ms < windup || returning)) {
         if (approach > 0) play?.("Jog_Fwd_Loop", approach);
         else play?.();
+      } else if (progress > 1 && action.pullback) {
+        play?.();
       } else if (progress >= 0) {
         const frame = strikeFrame(action, ms);
         play?.(frame.clip, frame.progress);
@@ -375,7 +438,7 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
         orb.scaling.setAll(0.25 + 0.9 * clamp(ms / windup));
       }
       if (shot) {
-        const firing = ms >= windup && ms < impact + 160;
+        const firing = ms >= windup && ms < impact + (action.pullback ? 240 : 160);
         tracer.setEnabled(firing);
         flash.setEnabled(firing);
         if (firing) {
@@ -389,7 +452,7 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       }
       if (ms < impact) return;
       const elapsed = ms - impact;
-      const wave = clamp(elapsed / (heal ? 480 : 280));
+      const wave = clamp(elapsed / (heal ? 480 : action.pullback ? 380 : 280));
       pulse.material = heal ? green : spell ? magic : gold;
       pulse.setEnabled(wave < 1);
       pulse.position.set(to.x, heal ? 0.1 + wave * 2 : 1.1, to.z);

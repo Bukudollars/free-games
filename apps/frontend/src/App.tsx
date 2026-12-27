@@ -200,6 +200,7 @@ export function App() {
             >
               <button
                 type="button"
+                data-testid={i === 9 ? "rpg-launch" : undefined}
                 className="block w-full text-left focus-visible:outline-offset-[-4px]"
                 onClick={() => play(i)}
               >

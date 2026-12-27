@@ -1,15 +1,31 @@
 import { FlaskConical, LoaderCircle, RotateCcw, Swords, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { planAction } from "@/lib/action";
-import type { createArena } from "@/lib/arena";
+import { type ArenaView, loadRenderer, testOptions } from "@/lib/arena-mode";
 import { enemies, fighters, heroes, startBattle, takeTurn } from "@/lib/combat";
-import loadingScreen from "../../assets/rpg-load-screen.png";
+
 import { useGameDialog } from "./game-dialog";
 import { Button } from "./ui/button";
+
+declare global {
+  interface Window {
+    __rpgTest?: {
+      getState: () => ReturnType<typeof startBattle> & {
+        seed: number;
+        engine: string;
+        ready: boolean;
+        target: number | null;
+        fighters: typeof fighters;
+      };
+    };
+  }
+}
+
 export function Battle({ close }: { close: () => void }) {
   const { dialogProps, fullscreenButton } = useGameDialog(close);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const arena = useRef<ReturnType<typeof createArena> | null>(null);
+  const [mode] = useState(() => testOptions(window.location.search));
+  const arena = useRef<ArenaView | null>(null);
   const [state, set] = useState(startBattle);
   const [target, aim] = useState<number | null>(null);
   const [impact, showImpact] = useState(false);
@@ -18,10 +34,10 @@ export function Battle({ close }: { close: () => void }) {
   const ready = status === "" || status === "fallback";
   useEffect(() => {
     let disposed = false;
-    import("@/lib/arena")
-      .then(async ({ createArena }) => {
+    loadRenderer(mode)
+      .then(async (create) => {
         if (disposed || !canvas.current) return;
-        arena.current = createArena(canvas.current, startBattle());
+        arena.current = create(canvas.current, startBattle());
         await arena.current?.ready;
         if (disposed) return;
         load(arena.current ? "" : "fallback");
@@ -34,19 +50,52 @@ export function Battle({ close }: { close: () => void }) {
       arena.current?.dispose();
       arena.current = null;
     };
-  }, []);
+  }, [mode]);
+  useEffect(() => {
+    if (!mode) return;
+    window.__rpgTest = {
+      getState: () =>
+        structuredClone({
+          ...state,
+          fighters,
+          ready,
+          target,
+          seed: mode.seed,
+          engine: mode.simulation ? "null" : "webgl",
+        }),
+    };
+    return () => {
+      delete window.__rpgTest;
+    };
+  }, [mode, state, ready, target]);
   useEffect(() => {
     if (target === null) {
       if (state.actor < 3 || state.result) return;
-      const timer = setTimeout(
-        () => aim(heroes.find((i) => state.hp[i]) ?? null),
-        arena.current ? 240 : 480,
-      );
+      const select = () => aim(heroes.find((i) => state.hp[i]) ?? null);
+      if (mode) {
+        select();
+        return;
+      }
+      const timer = setTimeout(select, arena.current ? 240 : 480);
       return () => clearTimeout(timer);
     }
     const next = takeTurn(state, target);
-    const action = planAction(state, next);
     const view = arena.current;
+    function complete() {
+      view?.settle(next);
+      set(next);
+      showImpact(false);
+      aim(null);
+    }
+    if (mode) {
+      complete();
+      return;
+    }
+    const action = planAction(
+      state,
+      next,
+      !!view && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
     const started = performance.now();
     let frame = 0,
       hit = false;
@@ -60,15 +109,12 @@ export function Battle({ close }: { close: () => void }) {
       if (ms < action.finish) {
         frame = requestAnimationFrame(tick);
       } else {
-        view?.settle(next);
-        set(next);
-        showImpact(false);
-        aim(null);
+        complete();
       }
     }
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [state, target]);
+  }, [state, target, mode]);
   const { actor, result } = state;
   const display = impact && target !== null ? takeTurn(state, target) : state;
   const hp = display.hp;
@@ -85,7 +131,9 @@ export function Battle({ close }: { close: () => void }) {
     <dialog
       {...dialogProps}
       aria-label="Rune Arena"
-      className="m-auto max-h-[98dvh] w-[min(98vw,118dvh,1000px)] max-w-none overflow-y-auto rounded-2xl border bg-card text-foreground backdrop:bg-black/85"
+      data-testid="rpg-dialog"
+      data-testing={!!mode}
+      className="battle-dialog data-[testing=true]:**:transition-none data-[testing=true]:**:animate-none m-auto max-h-[98dvh] w-[min(98vw,max(600px,118dvh),1000px)] max-w-none overflow-y-auto rounded-2xl border bg-card text-foreground backdrop:bg-black/85"
     >
       <header className="flex items-center gap-1 sm:gap-3 border-b px-2 sm:px-4 py-3">
         <Swords className="hidden sm:block text-primary" />
@@ -93,13 +141,25 @@ export function Battle({ close }: { close: () => void }) {
         {ready && (
           <>
             <span className="text-sm text-muted-foreground">Round {state.round}</span>
-            <Button size="icon" variant="ghost" aria-label="Restart battle" onClick={reset}>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Restart battle"
+              data-testid="rpg-restart"
+              onClick={reset}
+            >
               <RotateCcw />
             </Button>
           </>
         )}
         {fullscreenButton}
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={close}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Close"
+          data-testid="rpg-close"
+          onClick={close}
+        >
           <X />
         </Button>
       </header>
@@ -108,11 +168,20 @@ export function Battle({ close }: { close: () => void }) {
           className={`relative bg-slate-950 text-white ${ready ? "aspect-[5/3]" : "aspect-video"}`}
         >
           <canvas
+            data-testid="rpg-canvas"
             ref={canvas}
             aria-hidden={!ready}
             className="size-full [image-rendering:auto]!"
             aria-label="Three heroes facing two enemies"
           />
+          {mode && (
+            <span
+              data-testid="rpg-test-mode"
+              className="absolute top-1 left-1 z-10 rounded bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground"
+            >
+              TEST MODE
+            </span>
+          )}
           {status === "fallback" && (
             <div className="absolute inset-[6%] rounded-[50%] border-4 border-indigo-400 bg-radial from-indigo-700 to-indigo-950 text-center text-xs">
               2D mode · WebGL unavailable
@@ -120,19 +189,23 @@ export function Battle({ close }: { close: () => void }) {
           )}
           {!ready ? (
             <div className="absolute inset-0 bg-slate-950">
-              <img
-                src={loadingScreen}
-                alt=""
-                fetchPriority="high"
-                className="size-full object-cover"
-              />
+              {!mode && (
+                <img
+                  src={new URL("../../assets/rpg-load-screen.png", import.meta.url).href}
+                  alt=""
+                  fetchPriority="high"
+                  className="size-full object-contain"
+                />
+              )}
               <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-linear-to-t from-black/90 to-transparent px-4 pt-10 pb-4 text-center text-sm font-medium sm:pt-20 sm:pb-7 sm:text-base">
                 {status === "loading" ? (
                   <span role="status" className="flex items-center gap-2">
-                    <LoaderCircle
-                      aria-hidden
-                      className="size-5 text-amber-200 motion-safe:animate-spin"
-                    />
+                    {!mode && (
+                      <LoaderCircle
+                        aria-hidden
+                        className="size-5 text-amber-200 motion-safe:animate-spin"
+                      />
+                    )}
                     Loading arena…
                   </span>
                 ) : (
@@ -146,10 +219,11 @@ export function Battle({ close }: { close: () => void }) {
                 hp[i] > 0 && (
                   <div
                     key={f.name}
+                    data-testid={`rpg-hp-${f.name.toLowerCase()}`}
                     style={{
                       opacity: "var(--hud-opacity, 1)",
-                      left: `${50 + (f.x * 100) / 14}%`,
-                      top: `${50 + ((0.93 - f.z * 0.6) * 100) / 8.4}%`,
+                      left: `calc(50% + ${f.x * 100}% / var(--arena-width, 14))`,
+                      top: `calc(50% + ${(0.93 - f.z * 0.6) * 100}% / var(--arena-height, 8.4))`,
                     }}
                     className={
                       "absolute w-[23%] max-w-32 min-w-20 -translate-x-1/2 rounded-md bg-slate-950/90 px-1.5 py-0.5 text-[10px] sm:text-sm [@media(max-height:550px)]:text-[10px] " +
@@ -182,7 +256,7 @@ export function Battle({ close }: { close: () => void }) {
       </div>
       {ready && (
         <footer className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div aria-live="polite">
+          <div data-testid="rpg-status" aria-live="polite">
             <h3 className="font-bold">{result || `${unit.name}’s turn · ${unit.power} damage`}</h3>
             <p className="text-sm text-muted-foreground">
               {target !== null && !impact
@@ -193,15 +267,23 @@ export function Battle({ close }: { close: () => void }) {
             </p>
           </div>
           {result ? (
-            <Button onClick={reset}>Play again</Button>
+            <Button data-testid="rpg-replay" onClick={reset}>
+              Play again
+            </Button>
           ) : (
             <div className="flex flex-wrap gap-2">
               {enemies.map((i) => (
-                <Button key={i} disabled={locked || !hp[i]} onClick={() => aim(i)}>
+                <Button
+                  key={i}
+                  data-testid={`rpg-attack-${fighters[i].name.toLowerCase()}`}
+                  disabled={locked || !hp[i]}
+                  onClick={() => aim(i)}
+                >
                   Attack {fighters[i].name}
                 </Button>
               ))}
               <Button
+                data-testid="rpg-heal"
                 variant="secondary"
                 disabled={locked || hp[actor] === unit.hp || !state.potions}
                 onClick={() => aim(actor)}

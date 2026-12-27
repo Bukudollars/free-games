@@ -47,3 +47,17 @@ it("keeps the Scout at range and leaves healing independent of the pistol", () =
   expect(planAction(state, takeTurn(state, 4))).toMatchObject({ shot: true, reach: 0, retreat: 0 });
   expect(planAction(state, takeTurn(state, 2))).toMatchObject({ shot: false, clip: "Consume" });
 });
+
+it.each([
+  [0, 7 / 13],
+  [3, 7 / 16],
+  [4, 7 / 13],
+])("holds fighter %i at full extension on contact", (actor, pose) => {
+  const before = { ...startBattle(), actor };
+  const action = planAction(before, takeTurn(before, actor === 0 ? 3 : 0));
+  const at = (offset: number) => strikeFrame(action, action.impact + offset).progress;
+  expect(at(0)).toBeCloseTo(pose);
+  expect(at(-50)).toBeLessThan(pose);
+  expect(at(50)).toBeGreaterThan(pose);
+  expect(at(50) - at(-50)).toBeLessThan(0.06);
+});

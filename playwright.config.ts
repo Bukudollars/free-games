@@ -17,6 +17,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.FRONTEND_URL ?? "http://frontend:5173",
     headless: true,
+    ...devices["Desktop Chrome"],
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
@@ -25,7 +26,17 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      testIgnore: /rpg-.*\.spec\.ts/,
+    },
+    {
+      name: "gameplay",
+      testMatch: "**/rpg-gameplay.spec.ts",
+    },
+    {
+      name: "visual",
+      testMatch: "**/rpg-visual.spec.ts",
+      workers: 1,
+      timeout: 90000,
     },
   ],
 });

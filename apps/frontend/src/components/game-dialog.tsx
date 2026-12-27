@@ -1,5 +1,5 @@
 import { Maximize, Minimize } from "lucide-react";
-import { type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { type SyntheticEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./ui/button";
 
 export function useGameDialog(close: () => void) {
@@ -7,25 +7,39 @@ export function useGameDialog(close: () => void) {
   const [expanded, setExpanded] = useState(false);
   const ownsFullscreen = useRef(false);
   function exit() {
-    setExpanded(false);
     if (ownsFullscreen.current && document.fullscreenElement === document.documentElement) {
-      void document.exitFullscreen();
+      // Let fullscreenchange commit the smaller layout once the browser has exited.
+      void document.exitFullscreen().catch(() => {
+        if (!document.fullscreenElement) setExpanded(false);
+      });
+      return;
     }
     ownsFullscreen.current = false;
+    setExpanded(false);
   }
-  useEffect(() => {
-    ref.current?.showModal();
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const position = { left: window.scrollX, top: window.scrollY, behavior: "instant" as const };
+    const restore = () => window.scrollTo(position);
+    dialog.showModal();
     function sync() {
-      if (ownsFullscreen.current && !document.fullscreenElement) {
+      if (!ownsFullscreen.current) return;
+      if (document.fullscreenElement !== document.documentElement) {
         ownsFullscreen.current = false;
         setExpanded(false);
       }
+      restore();
     }
     document.addEventListener("fullscreenchange", sync);
     return () => {
       document.removeEventListener("fullscreenchange", sync);
-      if (ownsFullscreen.current && document.fullscreenElement === document.documentElement)
-        void document.exitFullscreen();
+      dialog.close();
+      if (ownsFullscreen.current && document.fullscreenElement === document.documentElement) {
+        void document.exitFullscreen().then(restore, restore);
+      }
+      ownsFullscreen.current = false;
+      restore();
     };
   }, []);
   async function toggle() {
@@ -57,7 +71,14 @@ export function useGameDialog(close: () => void) {
   return {
     dialogProps: { ref, onCancel, "data-fullscreen": expanded },
     fullscreenButton: (
-      <Button variant="ghost" size="icon-sm" title={label} aria-label={label} onClick={toggle}>
+      <Button
+        data-testid="game-fullscreen"
+        variant="ghost"
+        size="icon-sm"
+        title={label}
+        aria-label={label}
+        onClick={toggle}
+      >
         {expanded ? <Minimize /> : <Maximize />}
       </Button>
     ),
