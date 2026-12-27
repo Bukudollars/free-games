@@ -169,7 +169,10 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const route =
       event.type === "move" ? [origin, ...event.path.map(position)] : [origin, position(event.to)];
     const { attack } = game.units[actor];
-    const impact = attack === "bolt" ? 740 : attack === "shot" ? 360 : 250;
+    const castTime =
+      attack === "radiant" ? (event.type === "attack" && event.alternate ? 1500 : 1100) : 600;
+    const release = attack === "shot" ? 220 : castTime * 0.8;
+    const impact = attack === "melee" ? 250 : release + (attack === "shot" ? 140 : 260);
     const duration =
       event.type === "move" ? event.path.length * 220 : impact + (event.dead ? 1020 : 600);
     const start = performance.now();
@@ -197,12 +200,16 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           if (attack !== "melee") {
             const shot = attack === "shot";
             const projectile = shot ? tracer : bolt;
-            const launch = shot ? 220 : 480;
+            if (!shot)
+              glow.emissiveColor = Color3.FromHexString(
+                attack === "radiant" ? "#ffe379" : "#83eaff",
+              );
             animation.ranged(
               attack,
-              Math.min(1, shot ? Math.max(0, elapsed - 112) / 540 : elapsed / 600),
+              Math.min(1, shot ? Math.max(0, elapsed - 112) / 540 : elapsed / castTime),
+              event.alternate,
             );
-            const t = Math.max(0, Math.min(1, (elapsed - launch) / (impact - launch)));
+            const t = Math.max(0, Math.min(1, (elapsed - release) / (impact - release)));
             projectile.setEnabled(t > 0 && t < 1);
             projectile.rotation.y = yaw;
             Vector3.LerpToRef(origin, route[1], t, projectile.position);

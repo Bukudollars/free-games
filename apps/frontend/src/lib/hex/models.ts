@@ -13,7 +13,7 @@ import { party } from "./character";
 import type { HexGrid } from "./hex-grid";
 
 const assets = import.meta.glob<string>(
-  "../../models/{Paladin,Imp,Puglin,Downtown,Mage,Scout}.glb",
+  ["../../models/{Paladin,Imp,Puglin,Downtown,Mage,Scout}.glb", "../../../assets/Suzie.glb"],
   {
     query: "?url",
     import: "default",
@@ -26,9 +26,10 @@ const rigs = [
   { file: "Puglin", index: 4 },
   { file: "Mage", index: 1 },
   { file: "Scout", index: 2 },
+  { file: "Suzie", index: 5 },
 ];
 async function load(scene: Scene, name: string) {
-  const url = assets[`../../models/${name}.glb`];
+  const url = assets[`../../models/${name}.glb`] ?? assets[`../../../assets/${name}.glb`];
   if (!url) throw Error(`${name} is not installed`);
   return ImportMeshAsync(url, scene, {
     pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
@@ -68,7 +69,7 @@ export async function loadModels(
     ...bodies.map(async (body, i) => {
       const placeholder = body.getChildMeshes().filter((mesh) => mesh.name !== "Team");
       const { file, index } = rigs[i];
-      const { meshes } = await load(scene, file);
+      const { meshes, animationGroups } = await load(scene, file);
       if (scene.isDisposed) return;
       const root = meshes[0];
       root.setEnabled(false);
@@ -80,23 +81,27 @@ export async function loadModels(
         for (const mesh of meshes)
           if (mesh.name.startsWith("Hair_")) mesh.isVisible = hair.includes(mesh.name);
       }
-      const clips = mage
-        ? ["Spell_Simple_Idle_Loop", animationMap.Cast]
-        : file === "Scout"
-          ? ["Pistol_Idle_Loop", animationMap.Shoot]
-          : [
-              animationMap.Attack1,
-              animationMap.Attack2,
-              index === 0 ? "Sword_Idle" : animationMap.Idle,
-              `${animationMap.Attack1}_Rec`,
-              `${animationMap.Attack2}_Rec`,
-            ];
-      const play = bind(root, party[i].name, index, [
-        animationMap.Walk,
-        animationMap.Hit,
-        animationMap.Death,
-        ...clips,
-      ]);
+      const clips =
+        file === "Suzie"
+          ? [animationMap.Idle]
+          : mage
+            ? ["Spell_Simple_Idle_Loop", animationMap.Cast]
+            : file === "Scout"
+              ? ["Pistol_Idle_Loop", animationMap.Shoot]
+              : [
+                  animationMap.Attack1,
+                  animationMap.Attack2,
+                  index === 0 ? "Sword_Idle" : animationMap.Idle,
+                  `${animationMap.Attack1}_Rec`,
+                  `${animationMap.Attack2}_Rec`,
+                ];
+      const play = bind(
+        root,
+        party[i].name,
+        index,
+        [animationMap.Walk, animationMap.Hit, animationMap.Death, ...clips],
+        file === "Suzie" ? animationGroups : [],
+      );
       controllers[i] = new AnimationController(play);
       for (const mesh of meshes)
         if (mesh.material instanceof PBRMaterial)

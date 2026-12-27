@@ -5,6 +5,7 @@ import type { Scene } from "@babylonjs/core/scene";
 
 // Frame the head joint of each rig in its idle pose, including shoulders and headgear.
 const framing: Record<string, [number, number]> = {
+  Cleric: [0.065, 0.43],
   Knight: [0.028, 0.425],
   Ranger: [0.06, 0.46],
   Mage: [0.06, 0.47],
@@ -26,7 +27,7 @@ export function capturePortraits(scene: Scene, canvas: HTMLCanvasElement, bodies
     return bodies.map((body) => {
       const head = body
         .getChildTransformNodes()
-        .find((node) => node.name === "Head" || node.name === "mixamorig:Head");
+        .find((node) => node.name === "Head" || node.name.endsWith(":Head"));
       if (!head || !framing[body.name]) return undefined;
       const [lift, size] = framing[body.name];
       const radius = body.scaling.x;

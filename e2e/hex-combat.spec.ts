@@ -5,7 +5,7 @@ import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
 test("Hex Tactics previews, cancels, moves, fights through victory and restarts", async ({
   page,
 }) => {
-  await page.goto("/?testMode=true&seed=1816");
+  await page.goto("/?testMode=true&seed=4480");
   await page.getByTestId("hex-launch").click();
   const board = page.getByTestId("hex-board");
   const dialog = page.getByTestId("hex-dialog");
@@ -27,7 +27,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
     .getByRole("list", { name: "Upcoming turns" })
     .getByRole("listitem")
     .locator("span:not([aria-hidden])");
-  await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Brute"]);
+  await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Cleric", "Brute"]);
   const knight = page.getByTestId("hex-unit-0");
   const mage = page.getByTestId("hex-unit-3");
   const filled = '[data-filled="true"]';
@@ -57,13 +57,13 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(dialog.getByRole("heading", { name: "Mage" })).toBeVisible();
   await expect(knight.locator(filled)).toHaveCount(0);
   await expect(turn).toContainText("Mage");
-  await expect(queue).toHaveText(["Ranger", "Brute", "Knight", "Imp"]);
+  await expect(queue).toHaveText(["Ranger", "Cleric", "Brute", "Knight", "Imp"]);
   await expect(mage.locator(filled)).toHaveCount(3);
   await expect(dialog.getByRole("button", { name: "Magic Bolt" })).toBeEnabled();
   await page.getByTestId("hex-unit-1").click();
   await expect(mage.locator(filled)).toHaveCount(2);
-  await expect(queue).toHaveText(["Ranger", "Brute", "Knight"]);
-  await expect(impacts.last()).toHaveText("CRIT! −14");
+  await expect(queue).toHaveText(["Ranger", "Cleric", "Brute", "Knight"]);
+  await expect(impacts.last()).toHaveText("CRIT! −10");
   await expect(page.getByTestId("hex-log")).toContainText("Mage · Magic Bolt → Imp");
   await end.click();
   await expect(turn).toContainText("Ranger");
@@ -80,6 +80,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
     "Knight+9 max HP",
     "Mage+5 max HP",
     "Ranger+8 max HP",
+    "Cleric+7 max HP",
   ]);
   const advance = dialog.getByRole("button", { name: "Next round" });
   await advance.click();
@@ -90,19 +91,17 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(page.getByTestId("hex-unit-1")).toHaveAccessibleName(/Imp, 17 HP/);
   await expect(page.getByTestId("hex-unit-2")).toHaveAccessibleName(/Brute, 30 HP/);
   await expect(page.getByTestId("hex-log")).toContainText("Mage · Magic Bolt → Imp");
-  for (const target of [null, 1, 1, 1, 1, 2, 2, null, 2, 2, 2]) {
+  // The Cleric survives 24 damage thanks to her first level-up.
+  await expect(turn).toContainText("Cleric");
+  await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/Cleric, 7 HP/);
+  await expect(dialog.getByRole("button", { name: "Holy Light" })).toBeEnabled();
+  await page.getByTestId("hex-unit-2").click();
+  await expect(page.getByTestId("hex-log")).toContainText("Cleric · Holy Light → Brute");
+  await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/2 of 3 AP/);
+  for (const target of [2, 2, 2, 2, 2, null, 2, 2, 1, 1, 1, 1, 1]) {
     if (target === null) await end.click();
     else await page.getByTestId(`hex-unit-${target}`).click();
   }
-  // The extra five HP let the Mage survive 25 damage and take another turn.
-  await expect(turn).toContainText("Mage");
-  await expect(mage).toHaveAccessibleName(/Mage, 1 HP/);
-  await end.click();
-  await expect(turn).toContainText("Knight");
-  await end.click();
-  await expect(turn).toContainText("Ranger");
-  await page.getByTestId("hex-unit-2").click();
-  await page.getByTestId("hex-unit-2").click();
   await expect(dialog).toContainText("Both waves cleared!");
   await expect(reward).toContainText("Level 3");
   await expect(advance).toHaveCount(0);
@@ -112,11 +111,12 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(dialog.getByText("Level 1", { exact: true })).toBeVisible();
   await expect(page.getByTestId("hex-log")).not.toContainText("Victory");
   await expect(impacts).toHaveCount(0);
-  await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Brute"]);
+  await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Cleric", "Brute"]);
   await expect(turn).toContainText("Knight");
   await expect(dialog).toContainText("Round 1");
   await expect(dialog).toContainText("3 AP");
   await expect(page.getByTestId("hex-unit-1")).toBeVisible();
+  await end.click();
   await end.click();
   await end.click();
   await end.click();
@@ -127,7 +127,7 @@ test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen cha
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto("/?testMode=true&seed=1816");
+  await page.goto("/?testMode=true&seed=4480");
   await page.getByTestId("hex-launch").click();
   const dialog = page.getByTestId("hex-dialog");
   const board = page.getByTestId("hex-board");
@@ -236,7 +236,7 @@ test("Escape leaves CSS fullscreen before cancelling a Hex Tactics action", asyn
     Object.defineProperty(document, "fullscreenEnabled", { value: false }),
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?testMode=true&seed=1816");
+  await page.goto("/?testMode=true&seed=4480");
   await page.getByTestId("hex-launch").click();
   const move = page.getByRole("button", { name: "Move", exact: true });
   await expect(move).toHaveAttribute("aria-pressed", "true");

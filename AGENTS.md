@@ -279,8 +279,10 @@ the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
 **Current implementation.** Hex Tactics supports Move, Basic Attack, and End Turn.
-The Ranger's Pistol Shot and the Mage's Magic Bolt are ranged basic attacks that
-cost 1 AP and use DEX and INT respectively. The spell actions below are planned.
+The Ranger's Pistol Shot, Mage's Magic Bolt, and Cleric's Holy Light are ranged
+basic attacks costing 1 AP. They use DEX, INT, and WIS respectively. Holy Light
+uses the six-hex bolt range and alternates Suzie's embedded `SpellCast` and
+`Blessing` animations without adding a status effect. The spell actions below are planned.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
 
@@ -401,7 +403,7 @@ Starting proficiency bonus is +2.
 ### Automatic Leveling
 
 - Heroes start each run at level 1. Award one level to every party member on each wave victory, including the final victory and fallen allies. Defeat and individual kills grant no levels.
-- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Knight uses Fighter (6), Mage uses Wizard (4), and Ranger uses Ranger (6). Configure these values in `lib/hex/config.ts`.
+- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Knight uses Fighter (6), Mage uses Wizard (4), Ranger uses Ranger (6), and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/config.ts`.
 - Leveling changes maximum HP only. Preserve current HP and defeated status until the next wave restores the party to its new maximum. Keep enemy scaling independent.
 - Show automatic gains on victory and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
 - Keep leveling deterministic. No XP tracking, manual choices, or extra combat rolls are required.

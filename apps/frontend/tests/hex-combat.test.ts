@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { seededRandom } from "../src/lib/arena-mode";
+import { AnimationController } from "../src/lib/hex/animation-controller";
 import { boardLayout } from "../src/lib/hex/board";
 import { modifier } from "../src/lib/hex/character";
 import { calculateAttack } from "../src/lib/hex/combat-calculator";
@@ -58,7 +59,7 @@ it("applies degree thresholds, natural shifts, minimum and doubled damage", () =
 });
 
 it("alternates attacks, exhausts AP and resets penalties next turn", () => {
-  const game = new CombatManager(seededRandom(1816));
+  const game = new CombatManager(seededRandom(4480));
   const [hero, imp] = game.units;
   imp.hp = 100;
   imp.tile.occupant = null;
@@ -75,12 +76,13 @@ it("alternates attacks, exhausts AP and resets penalties next turn", () => {
   game.execute({ type: "end" });
   game.execute({ type: "end" });
   game.execute({ type: "end" });
+  game.execute({ type: "end" });
   expect(game.active).toMatchObject({ id: 0, attacks: 0, ap: 3 });
 });
 
 it.each([
   [1337, "Defeat"],
-  [1816, "Victory"],
+  [4480, "Victory"],
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
   const game = new CombatManager(seededRandom(seed));
   const initial = game.units.map(({ attackBonus, ac, speed, damageBonus }) => ({
@@ -92,7 +94,7 @@ it.each([
   expect(game.nextWave()).toBeNull();
   for (const id of [79, 92])
     expect(game.execute({ type: "move", tile: game.grid.tiles[id] })).toBeTruthy();
-  for (let n = 0; n < 80 && !game.result; n++) {
+  for (let n = 0; n < game.units.length * game.config.actions * 8 && !game.result; n++) {
     const target = game.targets()[0];
     expect(
       game.execute(
@@ -112,10 +114,10 @@ it.each([
   } else {
     expect(next).toBeTruthy();
     if (!next) throw Error("Second wave unavailable");
-    expect(game.units.map((u) => u.level)).toEqual([2, 1, 1, 2, 2]);
-    expect(game.units.map((u) => u.maxHP)).toEqual([48, 11, 20, 26, 34]);
+    expect(game.units.map((u) => u.level)).toEqual([2, 1, 1, 2, 2, 2]);
+    expect(game.units.map((u) => u.maxHP)).toEqual([48, 11, 20, 26, 34, 31]);
     expect(game.execute({ type: "end" })).toBeNull();
-    expect(game.log.filter((line) => line.includes("reached level 2"))).toHaveLength(3);
+    expect(game.log.filter((line) => line.includes("reached level 2"))).toHaveLength(4);
     expect(next.wave).toBe(2);
     expect(next.turns.round).toBe(1);
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
@@ -140,8 +142,8 @@ it.each([
       );
     }
     expect(next.result).toBe("Victory");
-    expect(next.units.map((u) => u.level)).toEqual([3, 1, 1, 3, 3]);
-    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([57, 31, 42]);
+    expect(next.units.map((u) => u.level)).toEqual([3, 1, 1, 3, 3, 3]);
+    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([57, 31, 42, 38]);
     expect(next.nextWave()).toBeNull();
   }
   expect(game.turns.order).toEqual(expect.arrayContaining(game.units.filter((u) => u.hp)));
@@ -153,7 +155,7 @@ it.each([
 });
 
 it("lets the Mage attack at range without targeting allies or distant enemies", () => {
-  const game = new CombatManager(seededRandom(1816));
+  const game = new CombatManager(seededRandom(4480));
   const [knight, imp, brute, mage] = game.units;
   game.execute({ type: "end" });
   game.execute({ type: "end" });
@@ -185,4 +187,31 @@ it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
     target: brute.id,
   });
   expect(ranger.ap).toBe(2);
+});
+
+it("uses Wisdom for Holy Light and alternates casts across movement", () => {
+  const game = new CombatManager(seededRandom(15));
+  const [, imp, brute, , , cleric] = game.units;
+  expect(game.active).toBe(cleric);
+  expect(cleric).toMatchObject({ range: 6, attackBonus: 6, damageBonus: 4, hp: 24, hpPerLevel: 7 });
+  expect(game.targets()).toEqual([imp]);
+  expect(game.execute({ type: "attack", tile: brute.tile })).toBeNull();
+  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
+    alternate: false,
+    damage: 16,
+  });
+  expect(game.execute({ type: "move", tile: game.grid.tiles[78] })).toBeTruthy();
+  expect(game.execute({ type: "attack", tile: brute.tile })).toMatchObject({ alternate: true });
+  expect(cleric.ap).toBe(0);
+});
+
+it("samples Suzie's embedded animation groups for consecutive Holy Light attacks", () => {
+  const play = vi.fn();
+  const controller = new AnimationController(play);
+  controller.ranged("radiant", 0.25, false);
+  controller.ranged("radiant", 0.75, true);
+  expect(play.mock.calls).toEqual([
+    ["SpellCast", 0.25],
+    ["Blessing", 0.75],
+  ]);
 });

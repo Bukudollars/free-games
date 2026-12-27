@@ -94,6 +94,23 @@ export const party = [
       charisma: 10,
     },
   },
+  {
+    name: "Cleric",
+    progression: "cleric" as const,
+    player: true,
+    cell: [3, 9],
+    baseHP: 22,
+    armor: 2,
+    attack: "radiant" as const,
+    attributes: {
+      strength: 12,
+      dexterity: 10,
+      constitution: 14,
+      intelligence: 10,
+      wisdom: 18,
+      charisma: 14,
+    },
+  },
 ];
 export function character(id: number, tile: HexTile, roll: number, config: Rules) {
   const {
@@ -113,6 +130,7 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
       range: config.boltRange,
       label: "Magic Bolt",
     },
+    radiant: { power: modifier(attributes.wisdom), range: config.boltRange, label: "Holy Light" },
     shot: { power: dexterity, range: config.shotRange, label: "Pistol Shot" },
   }[attack];
   const { power, range, label } = profile;

@@ -238,7 +238,7 @@ export function CombatUI({ close }: { close: () => void }) {
       className="hex-dialog m-auto w-[min(96vw,1380px)] max-w-none rounded-2xl border bg-card text-foreground backdrop:bg-black/85"
     >
       <header className="flex flex-wrap items-center gap-1 border-b px-2 py-1 sm:gap-2 sm:px-3">
-        <div className="hidden flex-1 items-center gap-2 md:flex">
+        <div className="hidden flex-1 items-center gap-2 lg:flex">
           <Hexagon className="text-primary" />
           <h2 className="mr-auto text-lg font-bold">Hex Tactics</h2>
         </div>
@@ -252,25 +252,23 @@ export function CombatUI({ close }: { close: () => void }) {
           </div>
         </div>
         {upcoming.length > 0 && (
-          <div className="flex items-center gap-1 max-[480px]:order-last max-[480px]:w-full max-[480px]:justify-center sm:gap-2">
+          <div className="flex items-center gap-1 max-[540px]:order-last max-[540px]:w-full max-[540px]:justify-center sm:gap-2">
             <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground min-[481px]:max-sm:sr-only">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground min-[541px]:max-sm:sr-only">
               Up next
             </span>
             <ol aria-label="Upcoming turns" className="flex gap-1 sm:gap-2">
               {upcoming.map((unit) => (
                 <li key={unit.id} title={unit.name} className="flex items-center gap-1 text-xs">
-                  {portrait(unit, "size-7 sm:size-9")}
-                  <span className="max-[360px]:sr-only min-[421px]:max-xl:sr-only">
-                    {unit.name}
-                  </span>
+                  {portrait(unit, "size-7 lg:size-9")}
+                  <span className="max-xl:sr-only">{unit.name}</span>
                 </li>
               ))}
             </ol>
           </div>
         )}
-        <div className="ml-auto flex items-center justify-end gap-1 sm:flex-1 sm:gap-2">
-          <span className="text-right text-xs text-muted-foreground sm:text-sm">
+        <div className="ml-auto flex items-center justify-end gap-1 max-[360px]:gap-0 sm:flex-1 sm:gap-2">
+          <span className="text-right whitespace-nowrap text-xs text-muted-foreground sm:text-sm">
             <span className="block">Wave {game.wave}/2</span>Round {round}
           </span>
           <Button
@@ -444,7 +442,7 @@ export function CombatUI({ close }: { close: () => void }) {
                       <p className="font-bold text-primary">
                         Party level up · Level {view.rewards[0].level}
                       </p>
-                      <ul className="mt-1 flex gap-3">
+                      <ul className="mt-1 flex gap-2 max-[400px]:text-[10px] sm:gap-3">
                         {view.rewards.map((hero) => (
                           <li key={hero.name}>
                             {hero.name}

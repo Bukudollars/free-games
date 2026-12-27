@@ -57,6 +57,7 @@ export async function loadAnimations(scene: Scene) {
     name: string,
     index: number,
     requestedClips?: string[],
+    embedded: AnimationGroup[] = [],
   ) {
     const avatar = new AnimatorAvatar(name, root, false, false);
     const ready =
@@ -67,10 +68,19 @@ export async function loadAnimations(scene: Scene) {
           : index === 2
             ? "Pistol_Idle_Loop"
             : "Idle_Loop";
-    const clips = new Map<string, AnimationGroup>();
+    const clips = new Map(embedded.map((group) => [group.name, group]));
+    const hips = root.getChildTransformNodes().find((node) => node.name.endsWith(":Hips"));
+    const bones = hips
+      ? new Map(
+          Array.from(paladinBones, ([source, target]) => [
+            source,
+            target.replace("mixamorig:", hips.name.slice(0, -4)),
+          ]),
+        )
+      : undefined;
     // Retarget only this rig's actions while it is still in its bind pose.
     const attack = attacks[index];
-    const defaults = [
+    const keys = requestedClips ?? [
       ready,
       attack.clip,
       ...(attack.recovery ? [`${attack.clip}_Rec`] : []),
@@ -80,7 +90,7 @@ export async function loadAnimations(scene: Scene) {
       "Dance_Loop",
       ...(index < 3 ? ["Consume", "Hit_Knockback"] : []),
     ];
-    for (const key of requestedClips ?? defaults) {
+    for (const key of keys) {
       const source = sources.get(key);
       if (!source) throw new Error(`Missing animation: ${key}`);
       const group = avatar.retargetAnimationGroup(source, {
@@ -88,7 +98,7 @@ export async function loadAnimations(scene: Scene) {
         rootNodeName: "pelvis",
         groundReferenceNodeName: "ball_l",
         fixAnimations: true,
-        ...(index === 0 ? { mapNodeNames: paladinBones, checkHierarchy: false } : {}),
+        ...(bones ? { mapNodeNames: bones, checkHierarchy: false } : {}),
       });
       if (!group.targetedAnimations.length) throw new Error(`No matching bones for ${name}`);
       clips.set(key, group);
