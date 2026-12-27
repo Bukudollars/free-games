@@ -43,6 +43,36 @@ Thumbs.db
 *.swp
 *.swo
 
-# Temporary API documentation screenshots
-/scalar-docs.png
-/scalar-readiness.png
+# Local game assets, including textures and animation libraries
+/apps/frontend/assets/
+/apps/frontend/src/models/
+/apps/frontend/src/animations/
+
+# Model and animation exports
+*.glb
+*.gltf
+*.fbx
+*.blend
+*.blend[0-9]*
+*.obj
+*.mtl
+*.dae
+*.bvh
+*.anim
+*.usd
+*.usda
+*.usdc
+*.usdz
+*.stl
+*.ply
+
+# Binary files and compiled libraries
+*.bin
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.a
+*.o
+*.wasm

@@ -10,9 +10,11 @@ import {
   Search,
   Settings,
   Star,
+  Swords,
 } from "lucide-react";
 import { useState } from "react";
 import { Art } from "./components/art";
+import { Battle } from "./components/battle";
 import { Player } from "./components/player";
 import { Solitaire } from "./components/solitaire";
 import { Button } from "./components/ui/button";
@@ -27,6 +29,7 @@ const games = [
   ["Cloud Hop", "Action", "Hop over clouds and stay in the sky."],
   ["Alien Attack", "Shooter", "Defend your base from waves of aliens."],
   ["Solitaire", "Cards", "Classic Klondike. Stack the suits from ace to king."],
+  ["Rune Arena", "RPG", "Lead three heroes in turn-based combat."],
 ];
 function useList(key: string) {
   const [ids, set] = useState<number[]>(() => JSON.parse(localStorage.getItem(key) ?? "[]"));
@@ -51,7 +54,7 @@ export function App() {
     setActive(id);
   }
   const ids =
-    tab === "Favorites" ? favorites : tab === "Recent" ? recent : [8, 1, 2, 3, 4, 5, 6, 7, 0];
+    tab === "Favorites" ? favorites : tab === "Recent" ? recent : [9, 8, 1, 2, 3, 4, 5, 6, 7, 0];
   const visible = ids.filter(
     (i) =>
       (category === "All" || games[i][1] === category) &&
@@ -171,19 +174,22 @@ export function App() {
             {query ? "Search results" : tab === "Home" ? "All games" : tab}
           </h2>
           <div className="flex flex-wrap gap-2">
-            {["All", "Cards", "Arcade", "Action", "Puzzle", "Racing", "Shooter"].map((cat) => (
-              <Button
-                key={cat}
-                aria-pressed={cat === category}
-                variant={cat === category ? "default" : "secondary"}
-                className={
-                  "rounded-full px-4 " + (cat !== category ? "bg-muted text-muted-foreground" : "")
-                }
-                onClick={() => filter(cat)}
-              >
-                {cat}
-              </Button>
-            ))}
+            {["All", "RPG", "Cards", "Arcade", "Action", "Puzzle", "Racing", "Shooter"].map(
+              (cat) => (
+                <Button
+                  key={cat}
+                  aria-pressed={cat === category}
+                  variant={cat === category ? "default" : "secondary"}
+                  className={
+                    "rounded-full px-4 " +
+                    (cat !== category ? "bg-muted text-muted-foreground" : "")
+                  }
+                  onClick={() => filter(cat)}
+                >
+                  {cat}
+                </Button>
+              ),
+            )}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
@@ -198,7 +204,11 @@ export function App() {
                 onClick={() => play(i)}
               >
                 <div className="relative aspect-video">
-                  {i === 8 ? (
+                  {i === 9 ? (
+                    <div className="grid size-full place-items-center bg-radial from-indigo-500 via-indigo-900 to-slate-950 text-amber-200">
+                      <Swords size="55%" strokeWidth={1.5} />
+                    </div>
+                  ) : i === 8 ? (
                     <div className="flex size-full items-center justify-center bg-radial from-emerald-500 to-emerald-950">
                       {["♣", "♥", "♠"].map((s, j) => (
                         <div
@@ -254,7 +264,9 @@ export function App() {
                 : "Tap a heart to save a game here."}
           </p>
         )}
-        {active === 8 ? (
+        {active === 9 ? (
+          <Battle close={() => setActive(null)} />
+        ) : active === 8 ? (
           <Solitaire close={() => setActive(null)} />
         ) : (
           active !== null && (

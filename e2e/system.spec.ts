@@ -155,3 +155,35 @@ test("Solitaire remembers the draw count and deals three cards per move", async 
   await dialog.getByRole("button", { name: "Undo" }).click();
   await expect.poll(fan).toBe(0);
 });
+
+test("Rune Arena resolves hero and enemy turns and restarts after victory", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Rune Arena" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rune Arena" });
+  const imp = dialog.getByRole("button", { name: "Attack Imp" });
+  const brute = dialog.getByRole("button", { name: "Attack Brute" });
+  for (let i = 0; i < 3; i++) await imp.click();
+  await expect(dialog).toContainText("Round 2");
+  await expect(dialog).toContainText("14 HP");
+  await imp.click();
+  await expect(imp).toBeDisabled();
+  for (let i = 0; i < 5; i++) await brute.click();
+  await expect(dialog).toContainText("Victory");
+  await dialog.getByRole("button", { name: "Play again" }).click();
+  await expect(dialog).toContainText("Round 1");
+  await expect(imp).toBeEnabled();
+});
+
+test("restarting Rune Arena cancels an attack in progress", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Rune Arena" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rune Arena" });
+  const attack = dialog.getByRole("button", { name: "Attack Brute" });
+  await attack.click();
+  await expect(attack).toBeDisabled();
+  await dialog.getByRole("button", { name: "Restart battle" }).click();
+  await dialog.getByRole("button", { name: "Attack Imp" }).click();
+  await expect(dialog).toContainText("Mage’s turn");
+  await expect(dialog).toContainText("65 HP");
+  await expect(dialog).toContainText("34 HP");
+});
