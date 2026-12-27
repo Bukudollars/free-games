@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { Intermission } from "../src/components/hex-intermission";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { formation } from "../src/lib/hex/encounters";
+import { activeLimit } from "../src/lib/hex/preparation";
 import { skirmishRules } from "./hex-fixture";
 
 function win(rest = true) {
@@ -140,4 +141,50 @@ it("does not reopen healing or rest when the encounter ends in defeat or final v
   expect(final.intermissionHealers).toEqual([]);
   expect(final.healBetweenWaves(5, "heal", 0)).toBeNull();
   expect(final.nextWave()).toBeNull();
+});
+
+it("locks combat until prepared and limits active spells independently per caster", () => {
+  const game = new CombatManager(() => 0.5, skirmishRules(), 1, [], true);
+  const [, enemy, , wizard, , cleric] = game.units;
+  expect(game.execute({ type: "end" })).toBeNull();
+  expect(game.prepareSpell(enemy.id, "blinkStep", true)).toBe(false);
+  expect(game.prepareSpell(wizard.id, "fireBolt", false)).toBe(false);
+  expect(game.prepareSpell(wizard.id, "blinkStep", true)).toBe(false);
+  expect(game.prepareSpell(wizard.id, "burningHands", false)).toBe(true);
+  expect(game.prepareSpell(wizard.id, "blinkStep", true)).toBe(true);
+  expect(wizard.knownSpellIds).toContain("burningHands");
+  expect(wizard.spellIds).not.toContain("burningHands");
+  expect(cleric.spellIds).toEqual(expect.arrayContaining(["heal", "cure"]));
+  expect(game.beginBattle()).toBe(true);
+  expect(game.beginBattle()).toBe(false);
+  expect(game.prepareSpell(wizard.id, "blinkStep", false)).toBe(false);
+});
+
+it("carries preparation across reordered spawns and refreshes potions only on battle entry", () => {
+  const { game, wizard, fighter, cleric, imp, random } = win();
+  const ap = fighter.ap;
+  for (const unit of [wizard, imp]) expect(game.drinkBetweenWaves(unit.id)).toBeNull();
+  expect(game.prepareSpell(cleric.id, "heal", false)).toBe(true);
+  expect(game.healBetweenWaves(cleric.id, "heal", fighter.id)).toBeNull();
+  expect(game.drinkBetweenWaves(fighter.id)).toBeGreaterThan(0);
+  expect(game.drinkBetweenWaves(fighter.id)).toBeNull();
+  expect(fighter).toMatchObject({ ap, potionCharges: 0 });
+  expect(random).toHaveBeenCalledTimes(2);
+  const next = game.nextWave();
+  expect(next?.units[0]).toMatchObject({ hp: fighter.hp, potionCharges: 1 });
+  expect(next?.units[5].spellIds).toEqual(cleric.spellIds);
+});
+
+it("tracks each full caster's capacity separately by spell rank", () => {
+  for (const classId of ["wizard", "cleric"] as const) {
+    expect([1, 2, 3, 4].map((level) => activeLimit({ classId, level }, 1))).toEqual([2, 3, 4, 4]);
+    expect([1, 2, 3, 4].map((level) => activeLimit({ classId, level }, 2))).toEqual([0, 0, 2, 3]);
+  }
+});
+it("directs a living healer with inactive healing spells to preparation", () => {
+  const { game, cleric } = win();
+  game.prepareSpell(cleric.id, "heal", false);
+  game.prepareSpell(cleric.id, "cure", false);
+  openPanel(game);
+  expect(screen.getByText("Choose a healing spell in Active spells.")).toBeVisible();
 });

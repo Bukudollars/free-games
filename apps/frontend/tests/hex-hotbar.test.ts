@@ -13,12 +13,38 @@ function setup(seed: number) {
 }
 it.each([
   [4480, "fighter", ["move", "attack", "power", "switch", "defend", "cover", "potion"]],
-  [1, "wizard", ["move", "attack", "fireBolt", "missile", "cover", "potion"]],
+  [
+    1,
+    "wizard",
+    [
+      "move",
+      "attack",
+      "fireBolt",
+      "missile",
+      "burningHands",
+      "frostBolt",
+      "shockingGrasp",
+      "cover",
+      "potion",
+    ],
+  ],
   [2, "ranger", ["move", "attack", "aimed", "switch", "cover", "potion"]],
   [
     15,
     "cleric",
-    ["move", "attack", "divine", "heal", "cure", "switch", "defend", "cover", "potion"],
+    [
+      "move",
+      "attack",
+      "divine",
+      "heal",
+      "cure",
+      "sacredFlame",
+      "resistance",
+      "switch",
+      "defend",
+      "cover",
+      "potion",
+    ],
   ],
 ] as const)(
   "derives the seeded %i %s bar from the current loadout without side effects",

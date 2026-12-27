@@ -60,6 +60,34 @@ export function supercover(grid: HexGrid, from: HexTile, to: HexTile) {
   return hits.sort((x, y) => x.entry - y.entry || x.tile.id - y.tile.id);
 }
 
+// In axial coordinates 2*dot >= 3*abs(determinant) bounds a 60-degree cone.
+export function coneTiles(grid: HexGrid, from: HexTile, aim: HexTile, range: number) {
+  const x = aim.q - from.q,
+    y = aim.r - from.r;
+  return grid.tiles.filter((tile) => {
+    if (tile === from || aim === from || distance(from, tile) > range) return false;
+    const q = tile.q - from.q,
+      r = tile.r - from.r;
+    return (
+      (2 * x + y) * q + (2 * y + x) * r >= 3 * Math.abs(x * r - y * q) &&
+      !barrier(supercover(grid, from, tile))
+    );
+  });
+}
+
+export function visible(grid: HexGrid, from: HexTile, to: HexTile) {
+  return !barrier(supercover(grid, from, to));
+}
+function barrier(hits: ReturnType<typeof supercover>) {
+  return hits.find(
+    ({ tile, entry, exit }) =>
+      tile.terrain?.cover === "full" ||
+      tile.solidEdges?.some((id) =>
+        hits.some((other) => other.tile.id === id && other.entry <= exit && other.exit >= entry),
+      ),
+  )?.tile;
+}
+
 export function sight(
   grid: HexGrid,
   attacker: Character,
@@ -73,15 +101,9 @@ export function sight(
   const protectedBy = protection(target);
   let cover: Cover = "none";
   let source: HexTile | undefined;
-  for (const { tile, entry, exit } of hits) {
-    if (
-      tile.solidEdges?.some((id) =>
-        hits.some((other) => other.tile.id === id && other.entry <= exit && other.exit >= entry),
-      ) ||
-      tile.terrain?.cover === "full"
-    ) {
-      return { cover: "full" as const, source: tile, bonus: 0, ignored: false };
-    }
+  const wall = barrier(hits);
+  if (wall) return { cover: "full" as const, source: wall, bonus: 0, ignored: false };
+  for (const { tile } of hits) {
     if (tile === from || tile === to) continue;
     const terrain = tile.terrain;
     const low = terrain?.cover === "partial" && !(terrain.fireOver && distance(from, tile) === 1);
@@ -98,7 +120,10 @@ export function sight(
   }
   const feat = isFeat(ability) ? config.feats[ability] : undefined;
   const ignored = cover === "partial" && !!feat?.ignoresPartialCover;
-  const melee = ability === "attack" ? attacker.attack === "melee" : feat?.weapon === "melee";
+  const melee =
+    ability === "shockingGrasp" ||
+    ability === "inflictWounds" ||
+    (ability === "attack" ? attacker.attack === "melee" : feat?.weapon === "melee");
   const bonus = ignored || melee || cover === "none" ? 0 : config.coverBonus[cover];
   return { cover, source, bonus, ignored };
 }

@@ -19,7 +19,15 @@ it("gives repeated monsters separate identities, tiles, rolls and mutable resour
     player: false,
     hp: 11,
     mp: 8,
-    spellIds: ["fireBolt", "missile"],
+    spellIds: [
+      "fireBolt",
+      "missile",
+      "burningHands",
+      "frostBolt",
+      "shockingGrasp",
+      "chromaticOrb",
+      "blinkStep",
+    ],
   });
   expect(b.name).toBe("Imp 2");
   expect(brute.name).toBe("Brute");
@@ -38,10 +46,26 @@ it("gives repeated monsters separate identities, tiles, rolls and mutable resour
     hp: 11,
     mp: 8,
     potionCharges: 1,
-    spellIds: ["fireBolt", "missile"],
+    spellIds: [
+      "fireBolt",
+      "missile",
+      "burningHands",
+      "frostBolt",
+      "shockingGrasp",
+      "chromaticOrb",
+      "blinkStep",
+    ],
   });
   expect(config.monsters.imp.attributes.intelligence).toBe(8);
-  expect(wizard.spellIds).toEqual(["fireBolt", "missile"]);
+  expect(wizard.knownSpellIds).toEqual([
+    "fireBolt",
+    "missile",
+    "burningHands",
+    "frostBolt",
+    "shockingGrasp",
+    "chromaticOrb",
+    "blinkStep",
+  ]);
 });
 
 it("uses class defaults and monster overrides through the ordinary AI and action validation", () => {

@@ -213,7 +213,7 @@ it("requires touch or an affordable approach for Cure Wounds", () => {
   const cast = { type: "cure", tile: fighter.tile } as const;
   expect(game.execute(cast)).toBeNull();
   cleric.ap = 2;
-  expect(game.tileActions(fighter.tile).map((a) => a.type)).toEqual(["heal"]);
+  expect(game.tileActions(fighter.tile).map((a) => a.type)).toEqual(["heal", "resistance"]);
   cleric.ap = 3;
   const plan = game.tileActions(fighter.tile).find((a) => a.type === "approach-cure");
   if (!plan) throw Error("Missing move to Cure Wounds");
@@ -237,7 +237,7 @@ it("reuses a spell with the casting attribute of the class that knows it", () =>
   wizard.hp = 1;
   expect(game.execute({ type: "cure", tile: wizard.tile })).toBeNull();
   const config = structuredClone(game.config);
-  config.classes.wizard.spellIds.push("cure");
+  config.classes.wizard.spellIds.unshift("cure");
   const other = new CombatManager(seededRandom(1), config);
   const caster = other.active;
   caster.hp = 1;

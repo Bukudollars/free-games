@@ -236,6 +236,10 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     event: Resolution,
     onImpact: (attack: Extract<Resolution, { type: "attack" | "heal" }>) => void,
   ): Promise<void> {
+    if (event.type === "blinkStep") {
+      bodies[event.actor].position.copyFrom(position(event.to));
+      return Promise.resolve();
+    }
     if (event.type === "switch") {
       controllers[event.actor].equip(game.units[event.actor]);
       return Promise.resolve();
@@ -256,7 +260,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const spell =
       event.type === "attack" && event.spellId ? config.spells[event.spellId] : undefined;
     const attack = spell
-      ? spell.kind === "bolt" && spell.damage === "radiant"
+      ? "damage" in spell && spell.damage === "radiant"
         ? "radiant"
         : "bolt"
       : game.units[actor].attack;
@@ -271,7 +275,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const duration =
       event.type === "move"
         ? event.path.length * 220
-        : event.type === "heal"
+        : event.type === "heal" || event.type === "support"
           ? 1500
           : impact + (hits.some((hit) => hit.dead) ? 1020 : 600);
     const start = performance.now();
@@ -291,7 +295,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           const yaw = Math.atan2(a.x - b.x, a.z - b.z);
           const previous = i ? Math.atan2(route[i - 1].x - a.x, route[i - 1].z - a.z) : startAngle;
           body.rotation.y = turn(previous, yaw, (step - i) * 3);
-        } else if (event.type === "heal") {
+        } else if (event.type === "heal" || event.type === "support") {
           if (actor !== event.target)
             body.rotation.y = turn(
               startAngle,
@@ -305,7 +309,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           );
           if (!impacted && progress >= 0.7) {
             impacted = true;
-            onImpact(event);
+            if (event.type === "heal") onImpact(event);
           }
         } else if (event.type === "attack") {
           const { target } = event;
@@ -317,7 +321,28 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             const projectile = shot ? arrow : bolt;
             if (!shot)
               glow.emissiveColor = Color3.FromHexString(
-                attack === "radiant" ? "#ffe379" : event.missiles ? "#a58cff" : "#ff5419",
+                event.element
+                  ? {
+                      acid: "#b6fc34",
+                      cold: "#85ecff",
+                      fire: "#ff5419",
+                      lightning: "#ad9cff",
+                      poison: "#42c759",
+                      thunder: "#d1e0ff",
+                    }[event.element]
+                  : attack === "radiant"
+                    ? "#ffe379"
+                    : event.missiles
+                      ? "#a58cff"
+                      : spell?.kind === "strike"
+                        ? {
+                            cold: "#85ecff",
+                            lightning: "#ad9cff",
+                            necrotic: "#952ccf",
+                            acid: "#b6fc34",
+                            radiant: "#ffe379",
+                          }[spell.damage]
+                        : "#ff5419",
               );
             animation.ranged(
               attack === "radiant" && game.units[actor].model !== "cleric" ? "bolt" : attack,
@@ -325,9 +350,18 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
               event.alternate,
             );
             const t = Math.max(0, Math.min(1, (elapsed - release) / (impact - release)));
-            if (event.missiles) {
+            if (event.cone) {
+              event.cone.forEach((tile, i) => {
+                const ember = missileMesh(i);
+                ember.setEnabled(t > 0 && t < 1);
+                Vector3.LerpToRef(origin, position(tile), t, ember.position);
+                ember.position.y += radius * (1 - 0.6 * t);
+                ember.scaling.setAll(1 + 3 * Math.sin(Math.PI * t));
+              });
+            } else if (event.missiles) {
               event.missiles.forEach((tile, i, all) => {
                 const mesh = missileMesh(i);
+                mesh.scaling.setAll(1);
                 mesh.setEnabled(t > 0 && t < 1);
                 Vector3.LerpToRef(origin, position(tile), t, mesh.position);
                 const arc = radius * Math.sin(Math.PI * t);
@@ -336,7 +370,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
                 mesh.position.x += spread * arc;
               });
             }
-            projectile.setEnabled(!event.missiles && t > 0 && t < 1);
+            projectile.setEnabled(!event.cone && !event.missiles && t > 0 && t < 1);
             projectile.rotation.y = yaw;
             Vector3.LerpToRef(origin, route[1], t, projectile.position);
             projectile.position.y +=

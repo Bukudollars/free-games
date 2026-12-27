@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish } from "./hex-skirmish";
 
 for (const [name, seed, actor, action, target, choice, key, cost] of [
   ["Fighter", 10, 0, "power", 2, "approach-power", "3", 3],
@@ -16,7 +16,7 @@ for (const [name, seed, actor, action, target, choice, key, cost] of [
     const unit = id(`unit-${actor}`);
     const toggle = page.getByTestId("game-fullscreen");
     const panel = id("hotbar");
-    await id("launch").click();
+    await launchBattle(page);
     await expect(slot).toBeEnabled();
     await expect(panel).toHaveAccessibleName(`${name} actions`);
     await expect(slot).toHaveAttribute("aria-keyshortcuts", key);
@@ -43,7 +43,7 @@ for (const [name, seed, actor, action, target, choice, key, cost] of [
     await toggle.click();
     await expect(toggle).toHaveAccessibleName("Exit fullscreen");
     await expect(id("end-turn")).toBeInViewport({ ratio: 1 });
-    await expect(panel.locator(".hex-icon-grid > *")).toHaveCount(10);
+    await expect(panel.locator(".hex-icon-grid > *")).toHaveCount(name === "Cleric" ? 15 : 10);
     for (const icon of await panel.locator(".hex-slot").all())
       await expect(icon).toBeInViewport({ ratio: 1 });
     await expect.poll(() => panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
@@ -83,7 +83,7 @@ test("disabled slots explain requirements and keyboard shortcuts respect overlay
 }) => {
   await openSkirmish(page, 4480);
   const id = (key: string) => page.getByTestId(`hex-${key}`);
-  await id("launch").click();
+  await launchBattle(page);
   await expect(id("move")).toBeEnabled();
   await id("power").focus();
   await expect(page.getByRole("tooltip")).toContainText("No enemy");

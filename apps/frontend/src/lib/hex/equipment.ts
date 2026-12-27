@@ -1,8 +1,10 @@
+import type { DamageType } from "./damage";
+
 // Class loadouts reference these items by slot. Encounter resources stay on the unit.
 type Weapon = {
   name: string;
   die: number;
-  damageType: string;
+  damageType: DamageType;
   dice?: number;
   hands?: 2;
   finesse?: boolean;

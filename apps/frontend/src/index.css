@@ -432,6 +432,12 @@ html:fullscreen .hex-dialog[data-fullscreen="true"] {
     grid-template-rows: min(76vw + 72px, 100% - 210px) minmax(0, 1fr);
   }
 }
+@media (max-width: 960px) and (orientation: portrait) {
+  /* Reserve room for three rows of spells without shrinking unit hit areas. */
+  .hex-layout:has(.hex-slot:nth-child(11)) {
+    grid-template-rows: min(76vw + 185px, 100% - 96px) minmax(0, 1fr);
+  }
+}
 @media (max-height: 540px) {
   .hex-hud {
     gap: 4px;
@@ -604,13 +610,24 @@ html:fullscreen .hex-dialog[data-fullscreen="true"] {
 .hex-slot[data-group="magic"] {
   --ink: light-dark(#5c39a7, #c7afff);
 }
-.hex-slot[data-slot-id="fireBolt"] {
+.hex-slot:is([data-slot-id="fireBolt"], [data-slot-id="burningHands"]) {
   --ink: light-dark(#b13314, #ff956d);
 }
 .hex-slot:is([data-slot-id="heal"], [data-slot-id="cure"], [data-slot-id="potion"]) {
   --ink: light-dark(#087145, #78e6ad);
 }
-.hex-slot[data-slot-id="divine"] {
+.hex-slot:is([data-slot-id="frostBolt"], [data-slot-id="blinkStep"]) {
+  --ink: light-dark(#006790, #85dafc);
+}
+.hex-slot:is([data-slot-id="shieldOfFaith"], [data-slot-id="resistance"], [data-slot-id="bless"]) {
+  --ink: light-dark(#087145, #78e6ad);
+}
+.hex-slot:is(
+  [data-slot-id="divine"],
+  [data-slot-id="guidingBolt"],
+  [data-slot-id="sacredFlame"],
+  [data-slot-id="shockingGrasp"]
+) {
   --ink: light-dark(#845411, #ffdd79);
 }
 .hex-slot:is(:hover, :focus-visible, [aria-pressed="true"]) {
@@ -714,5 +731,11 @@ html:fullscreen .hex-dialog[data-fullscreen="true"] {
   .hex-guidance {
     height: 32px;
     font-size: 11px;
+  }
+}
+
+@media (max-width: 960px) and (orientation: portrait) {
+  .hex-layout[data-preparing] {
+    grid-template-rows: minmax(0, 1fr) min(18dvh, 9rem);
   }
 }

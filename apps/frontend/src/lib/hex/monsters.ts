@@ -1,4 +1,5 @@
 import type { Attributes, ClassId } from "./classes";
+import type { Defenses } from "./damage";
 import type { FeatId } from "./feats";
 import type { SpellId } from "./spells";
 
@@ -9,6 +10,7 @@ export interface MonsterDefinition {
   name: string;
   model: ModelId;
   classId?: ClassId;
+  defenses?: Defenses;
   baseHP: number;
   attributes: Attributes;
   naturalArmor?: number;

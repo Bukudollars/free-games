@@ -1,3 +1,4 @@
+import type { Defenses } from "./damage";
 import type { Loadout } from "./equipment";
 import type { FeatId } from "./feats";
 import type { SpellId } from "./spells";
@@ -17,6 +18,7 @@ export interface ClassDefinition {
   name: string;
   attributes: Attributes;
   primary: keyof Attributes;
+  defenses?: Defenses;
   baseHP: number;
   hpPerLevel: number;
   equipment: Loadout;
@@ -69,7 +71,15 @@ export const classes: Record<ClassId, ClassDefinition> = {
       charisma: 12,
     },
     castingAttribute: "intelligence",
-    spellIds: ["fireBolt", "missile"],
+    spellIds: [
+      "fireBolt",
+      "missile",
+      "burningHands",
+      "frostBolt",
+      "shockingGrasp",
+      "chromaticOrb",
+      "blinkStep",
+    ],
     featIds: [],
   },
   ranger: {
@@ -116,7 +126,17 @@ export const classes: Record<ClassId, ClassDefinition> = {
       gear: ["holySymbol"],
     },
     channelDivinityCharges: 1,
-    spellIds: ["divine", "heal", "cure"],
+    spellIds: [
+      "divine",
+      "heal",
+      "cure",
+      "sacredFlame",
+      "resistance",
+      "guidingBolt",
+      "bless",
+      "shieldOfFaith",
+      "inflictWounds",
+    ],
     featIds: [],
   },
 };

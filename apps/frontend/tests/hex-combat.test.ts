@@ -300,7 +300,17 @@ it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
     damageBonus: 2,
     weaponDie: 6,
     spellAttackBonus: 5,
-    spellIds: ["divine", "heal", "cure"],
+    knownSpellIds: [
+      "divine",
+      "heal",
+      "cure",
+      "sacredFlame",
+      "resistance",
+      "guidingBolt",
+      "bless",
+      "shieldOfFaith",
+      "inflictWounds",
+    ],
   });
   cleric.mp = 0;
   expect(game.targets()).toEqual([]);

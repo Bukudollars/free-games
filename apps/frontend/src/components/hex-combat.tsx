@@ -22,6 +22,7 @@ import {
   type Command,
   type MissileCast,
   type Resolution,
+  type TileAction,
 } from "@/lib/hex/combat-manager";
 import { protection } from "@/lib/hex/cover";
 import { enemyAction } from "@/lib/hex/enemy-ai";
@@ -29,7 +30,7 @@ import { isFeat } from "@/lib/hex/feats";
 import { directions, distance, type HexTile } from "@/lib/hex/hex-grid";
 import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
 import type { HexScene } from "@/lib/hex/scene";
-import { isHealing } from "@/lib/hex/spells";
+import { type Element, elements, isHealing, isSupport, spellDetail } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
 import { HexHotbar } from "./hex-hotbar";
@@ -48,6 +49,10 @@ function start() {
   const mode = testOptions(window.location.search);
   return new CombatManager(
     seed !== null || mode ? seededRandom(Number(seed ?? mode?.seed)) : Math.random,
+    undefined,
+    1,
+    [],
+    true,
   );
 }
 
@@ -62,6 +67,7 @@ function snapshot(game: CombatManager) {
     round: game.turns.round,
     result: game.result,
     canAdvance: game.canAdvance,
+    preparing: game.preparing,
     recovery: game.recovery,
     rewards: game.didLevelUp
       ? game.units
@@ -89,6 +95,8 @@ export function CombatUI({ close }: { close: () => void }) {
   const [mode, select] = useState<Mode>(null);
   const [keyboardCursor, setKeyboardCursor] = useState(false);
   const [hover, setHover] = useState<HexTile>();
+  const [element, setElement] = useState<Element>();
+  const [extras, setExtras] = useState<HexTile[]>([]);
   const [menu, setMenu] = useState<{
     tile: HexTile;
     index: number;
@@ -99,7 +107,7 @@ export function CombatUI({ close }: { close: () => void }) {
   useEffect(() => {
     if (menuKey !== undefined)
       menuRef.current
-        ?.querySelector<HTMLButtonElement>("button[data-preview]")
+        ?.querySelector<HTMLElement>("select, button[data-preview]")
         ?.focus({ preventScroll: true });
   }, [menuKey]);
   const [moving, setMoving] = useState<number>();
@@ -137,21 +145,37 @@ export function CombatUI({ close }: { close: () => void }) {
     );
   }
   const layout = boardLayout(game.grid);
-  const canAct = status === "ready" && !busy && !result && active.player;
+  const canAct = !view.preparing && status === "ready" && !busy && !result && active.player;
   const missilePlan = allocation ? game.missilePlan(allocation) : null;
   const weaponUnit = view.party.find((u) => u.id === weaponId);
   const hasAlternate =
     active.player && active.classId && game.config.classes[active.classId].equipment.secondary;
   function openWeapons() {
     if (allocation) return;
-    if (((!canAct || !hasAlternate) && !view.canAdvance) || busy || partyOpen || locked.current)
+    if (((!canAct || !hasAlternate) && !view.preparing) || busy || partyOpen || locked.current)
       return;
-    setWeaponId(view.canAdvance ? view.party[0].id : active.id);
+    setWeaponId(view.preparing ? view.party[0].id : active.id);
   }
   const aiming = targeting && !!selected?.targets;
   // Keep default board interactions basic. Explicit targeting never falls back
   // to movement or a different ability, even on a chosen landing hex.
-  function boardActions(tile: HexTile) {
+  function boardActions(tile: HexTile): TileAction[] {
+    if (aiming && mode === "blinkStep") {
+      const spell = game.config.spells.blinkStep;
+      return selected?.targets?.has(tile)
+        ? [
+            {
+              type: "blinkStep",
+              ability: "blinkStep",
+              label: spell.name,
+              cost: spell.ap,
+              mp: spell.mp,
+              path: [],
+              commands: [{ type: "blinkStep", tile }],
+            },
+          ]
+        : [];
+    }
     return game
       .tileActions(tile)
       .filter((action) =>
@@ -190,12 +214,24 @@ export function CombatUI({ close }: { close: () => void }) {
       ? game.paths.path(active.tile, cursor)
       : undefined;
   const origin = allocation?.from ?? (preview ?? approach)?.path.at(-1) ?? active.tile;
+  const plan = preview ?? approach;
+  const flames =
+    plan?.ability === "burningHands" && plan.target
+      ? game.burningHands(plan.target.tile, origin)
+      : undefined;
+  const fire = game.config.spells.burningHands;
+  const allies = flames?.victims.filter((u) => u.player) ?? [];
+  const candidates =
+    preview?.ability === "bless"
+      ? game.targets("bless", origin).filter((u) => u !== preview.target)
+      : [];
   const aim =
     foe &&
     game.preview(
       foe,
       allocation ? "missile" : (preview?.ability ?? (mode && mode !== "move" ? mode : "attack")),
       origin,
+      element,
     );
   const stats = aim?.stats;
   const focus = preview?.source ?? approach?.target?.tile ?? foe?.tile;
@@ -232,6 +268,12 @@ export function CombatUI({ close }: { close: () => void }) {
       ]
         .filter(Boolean)
         .join(" · ");
+    if (aiming && mode === "blinkStep")
+      return tile.occupant !== null ? "Occupied" : "Choose a visible open hex within range";
+    if (aiming && isSupport(mode))
+      return unit?.player && unit !== active
+        ? "Effect unavailable or out of reach"
+        : "Choose an eligible ally";
     if (aiming && selected) {
       if (!unit || unit.player !== !!healingMode)
         return healingMode ? "Choose an injured ally" : "Choose a marked enemy";
@@ -258,6 +300,8 @@ export function CombatUI({ close }: { close: () => void }) {
   const point = cursor && layout.project(cursor);
   const cancel = useCallback(() => {
     setMenu(undefined);
+    setElement(undefined);
+    setExtras([]);
     setAllocation(undefined);
     setTargeting(false);
     select(null);
@@ -329,7 +373,7 @@ export function CombatUI({ close }: { close: () => void }) {
       await renderer.ready;
       if (disposed) return;
       setStatus("ready");
-      await resolve();
+      if (!initial.preparing) await resolve();
     }
     void init().catch((error) => {
       if (!disposed) {
@@ -349,28 +393,46 @@ export function CombatUI({ close }: { close: () => void }) {
       selected: result || busy ? undefined : active.tile,
       moves: canAct ? moves : new Map(),
       dimMoves: !!(aiming || allocation || preview?.target),
-      healing: preview ? isHealing(preview.ability) : isHealing(mode),
-      targets: allocation
-        ? (missilePlan?.eligible.map((u) => u.tile) ?? [])
-        : preview?.target
-          ? [preview.target.tile]
-          : canAct && selected?.targets
-            ? [...selected.targets.keys()]
-            : [],
+      healing:
+        isSupport(mode) ||
+        mode === "blinkStep" ||
+        (preview ? isHealing(preview.ability) : isHealing(mode)),
+      targets:
+        preview?.ability === "blinkStep" && menu
+          ? [menu.tile]
+          : preview?.ability === "bless" && preview.target
+            ? [preview.target.tile, ...extras]
+            : flames
+              ? flames.tiles
+              : allocation
+                ? (missilePlan?.eligible.map((u) => u.tile) ?? [])
+                : preview?.target
+                  ? [preview.target.tile]
+                  : canAct && selected?.targets
+                    ? [...selected.targets.keys()]
+                    : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
   });
   function resetBattle(advance: boolean) {
     if (locked.current || !scene.current) return;
-    const fresh = advance ? current.current.nextWave() : start();
+    const match = current.current;
+    const fresh = advance
+      ? match.canAdvance
+        ? match.nextWave()
+        : match.beginBattle()
+          ? match
+          : null
+      : start();
     if (!fresh) return;
     requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
     setImpacts([]);
     current.current = fresh;
     scene.current.reset(fresh);
     setView(snapshot(fresh));
-    void resolve();
+    cancel();
+    if (!fresh.preparing) void resolve();
   }
   function beginMissiles(from = game.active.tile, first?: typeof active) {
     cancel();
@@ -391,6 +453,8 @@ export function CombatUI({ close }: { close: () => void }) {
         setAllocation({ ...allocation, targets: [...allocation.targets, { unit, tile }] });
       return;
     }
+    setElement(undefined);
+    setExtras([]);
     const actions = tile ? boardActions(tile) : [];
     if (quickMove && !menu && !aiming && tile && moves.has(tile)) {
       const move = actions.find((action) => action.type === "move");
@@ -456,6 +520,8 @@ export function CombatUI({ close }: { close: () => void }) {
     if (result) return result;
     if (busy) return `${active.name} is acting…`;
     if (preview) {
+      if (flames)
+        return `${preview.label} · ${preview.cost} AP · ${preview.mp} MP · ${flames.victims.length} affected${allies.length ? " · Friendly fire!" : ""}`;
       if (preview.ability === "missile")
         return `${missile.name} · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`;
       if (preview.source)
@@ -480,6 +546,8 @@ export function CombatUI({ close }: { close: () => void }) {
         return `${prefix} · ${cost > selected.ap ? "Move to " : ""}${unit.name} · ${cost} AP`;
       if (targeting && unit)
         return `${prefix} · ${aim?.cover === "full" ? "Full cover" : "Invalid target or out of reach"}`;
+      if (mode === "blinkStep") return `${prefix} · Choose a visible open hex`;
+      if (isSupport(mode)) return `${prefix} · Choose an ally`;
       if (healingMode) return `${prefix} · Choose an injured ally or yourself`;
       if (targeting && [...selected.targets.values()].every((cost) => cost > selected.ap))
         return `${prefix} · Choose a target to move into range`;
@@ -569,7 +637,8 @@ export function CombatUI({ close }: { close: () => void }) {
           {portrait(active, "size-10 sm:size-14")}
           <div className="leading-tight">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {result ?? (active.player ? "Your turn" : "Enemy turn")}
+              {result ??
+                (view.preparing ? "First turn" : active.player ? "Your turn" : "Enemy turn")}
             </div>
             <div className="font-bold sm:text-lg">{active.name}</div>
           </div>
@@ -648,7 +717,7 @@ export function CombatUI({ close }: { close: () => void }) {
           close={() => setWeaponId(undefined)}
           commit={(set) => {
             if (locked.current) return;
-            if (view.canAdvance) {
+            if (view.preparing) {
               if (game.prepareSet(weaponUnit.id, set)) setView(snapshot(game));
             } else if (canAct && active.id === weaponUnit.id) {
               setWeaponId(undefined);
@@ -669,17 +738,18 @@ export function CombatUI({ close }: { close: () => void }) {
           close={() => setPartyOpen(false)}
         />
       )}
-      <div className="hex-layout">
+      <div className="hex-layout" data-preparing={view.preparing || undefined}>
         <section className="hex-play relative">
-          {view.canAdvance && (
+          {view.preparing && (
             <Intermission
               game={game}
+              ready={status === "ready" && !busy}
               refresh={() => setView(snapshot(game))}
               prepare={openWeapons}
               advance={() => resetBattle(true)}
             />
           )}
-          <div inert={view.canAdvance} className="hex-field bg-background">
+          <div inert={view.preparing} className="hex-field bg-background">
             <div
               className="hex-map relative"
               style={{ "--aspect": layout.width / layout.height } as React.CSSProperties}
@@ -892,6 +962,48 @@ export function CombatUI({ close }: { close: () => void }) {
                           : `var(--menu-center, clamp(4rem, ${anchor.top * 100}% + ${anchor.top < 0.5 ? 1 : -1} * ${choices.length * 1.15 + 1.5}rem, 100% - 4rem))`,
                   }}
                 >
+                  {preview.ability === "chromaticOrb" && (
+                    <select
+                      className="shrink-0 rounded border bg-background p-1 text-sm"
+                      aria-label="Orb element"
+                      value={element ?? ""}
+                      onChange={(e) => setElement(elements.find((x) => x === e.target.value))}
+                    >
+                      <option disabled value="">
+                        Choose element
+                      </option>
+                      {elements.map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {preview.ability === "bless" && (
+                    <div className="shrink-0 px-1 text-xs">
+                      Also bless
+                      {candidates.map((u) => (
+                        <label className="flex items-center gap-1 py-1" key={u.id}>
+                          <input
+                            type="checkbox"
+                            checked={extras.includes(u.tile)}
+                            disabled={
+                              !extras.includes(u.tile) &&
+                              extras.length >= game.config.spells.bless.limit - 1
+                            }
+                            onChange={(e) =>
+                              setExtras(
+                                e.target.checked
+                                  ? [...extras, u.tile]
+                                  : extras.filter((tile) => tile !== u.tile),
+                              )
+                            }
+                          />
+                          {u.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex min-h-8 flex-col gap-1 overflow-y-auto">
                     {choices.map((choice, index) => {
                       const highlight = () => setMenu({ ...menu, index });
@@ -905,10 +1017,19 @@ export function CombatUI({ close }: { close: () => void }) {
                           data-preview={index === menu.index || undefined}
                           onPointerMove={index === menu.index ? undefined : highlight}
                           onFocus={highlight}
+                          disabled={choice.ability === "chromaticOrb" && !element}
                           onClick={() =>
                             choice.ability === "missile"
                               ? beginMissiles(choice.path.at(-1), choice.target)
-                              : void resolve(...choice.commands)
+                              : void resolve(
+                                  ...choice.commands.map((c) =>
+                                    c.type === "chromaticOrb"
+                                      ? { ...c, element }
+                                      : c.type === "bless"
+                                        ? { ...c, extra: extras }
+                                        : c,
+                                  ),
+                                )
                           }
                         >
                           {choice.source
@@ -919,7 +1040,7 @@ export function CombatUI({ close }: { close: () => void }) {
                                 ? `Drink Potion · ${potionDice} HP`
                                 : choice.type === "defend"
                                   ? `Defend · +${game.config.defendBonus} AC`
-                                  : `${choice.label} · ${choice.target?.name}`}
+                                  : `${choice.label}${choice.target ? ` · ${choice.target.name}` : ""}`}
                           <span className="shrink-0">
                             {choice.cost} AP
                             {!!choice.mp && (
@@ -958,6 +1079,37 @@ export function CombatUI({ close }: { close: () => void }) {
                       </div>
                       <div>{active.mp - healing.spell.mp} MP left</div>
                     </div>
+                  ) : isSupport(preview.ability) ||
+                    preview.ability === "sacredFlame" ||
+                    preview.ability === "blinkStep" ? (
+                    <div className="text-xs">
+                      {spellDetail(preview.ability, game.config.spells, active)}
+                    </div>
+                  ) : flames ? (
+                    <div
+                      data-testid="hex-cone-preview"
+                      role="status"
+                      className="max-h-24 shrink-0 overflow-auto rounded-md bg-muted px-2 py-1 text-xs"
+                    >
+                      <strong>
+                        {fire.dice}d{fire.die} {fire.damage} · DEX save DC {active.spellSaveDC}
+                      </strong>
+                      {allies.length > 0 && (
+                        <div className="font-bold text-destructive">
+                          Friendly fire · {allies.map((u) => u.name).join(", ")}
+                        </div>
+                      )}
+                      <div>
+                        Targets ·{" "}
+                        {flames.victims
+                          .filter((u) => !u.player)
+                          .map((u) => u.name)
+                          .join(", ")}
+                      </div>
+                      <div>
+                        Critical save avoids damage · Save halves · Critical failure doubles
+                      </div>
+                    </div>
                   ) : preview.ability === "missile" && foe && stats ? (
                     <div
                       data-testid="hex-odds"
@@ -983,7 +1135,7 @@ export function CombatUI({ close }: { close: () => void }) {
                         className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs leading-tight"
                       >
                         <strong>
-                          {foe.name} · {foe.hp} HP · AC {foe.ac}
+                          {foe.name} · {foe.hp} HP · AC {armorClass(foe)}
                           {foe.defenseBonus > 0 && ` +${foe.defenseBonus} shield`}
                         </strong>
                         <div>
@@ -999,10 +1151,12 @@ export function CombatUI({ close }: { close: () => void }) {
                           {stats.modifier}
                         </div>
                         <div>
-                          Hit {stats.hit}% · Crit {stats.critical}%
+                          {active.effects.bless && "+1d4 Bless · "}Hit {stats.hit}% · Crit{" "}
+                          {stats.critical}%
                         </div>
                         <div>
-                          Damage {stats.min}–{stats.max} · Crit {2 * stats.min}–{2 * stats.max}
+                          {preview.ability === "chromaticOrb" && element && `${element} · `}Damage{" "}
+                          {stats.min}–{stats.max} · Crit {2 * stats.min}–{2 * stats.max}
                         </div>
                       </div>
                     )
@@ -1032,9 +1186,19 @@ export function CombatUI({ close }: { close: () => void }) {
                       <strong className="text-[1.4em]">+{impact.healing} HP</strong>
                     ) : damage ? (
                       <>
-                        {critical ? "CRIT!" : "HIT"}{" "}
+                        {impact.type === "attack" && impact.cone
+                          ? "FIRE"
+                          : critical
+                            ? "CRIT!"
+                            : "HIT"}{" "}
                         <strong className="text-[1.4em]">−{damage}</strong>
                       </>
+                    ) : impact.type === "attack" && impact.spellId === "sacredFlame" ? (
+                      "SAVED"
+                    ) : impact.type === "attack" && impact.absorbed ? (
+                      "0 DMG"
+                    ) : impact.type === "attack" && impact.cone ? (
+                      "0 FIRE"
                     ) : (
                       "MISS"
                     )}
@@ -1122,7 +1286,7 @@ export function CombatUI({ close }: { close: () => void }) {
               )}
             </div>
           </div>
-          <div hidden={!!result} className="hex-actions">
+          <div hidden={!!result || view.preparing} className="hex-actions">
             {allocation ? (
               <MissileControls
                 cast={allocation}
@@ -1253,6 +1417,14 @@ export function CombatUI({ close }: { close: () => void }) {
             {active.attackLabel} {active.weaponDice}d{active.weaponDie} {signed(active.damageBonus)}{" "}
             · Multiple attacks −{penalty}
           </div>
+          {order.map((u) =>
+            Object.entries(u.effects).map(([name, effect]) => (
+              <div key={u.id + name} className="text-xs">
+                {u.name} · {game.config.spells[name as keyof typeof game.config.spells].name} ·{" "}
+                {effect.turns ? `${effect.turns} turn(s)` : "Next roll"}
+              </div>
+            )),
+          )}
           {active.spellIds.map((id) => {
             const bolt = game.config.spells[id];
             return (

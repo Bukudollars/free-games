@@ -10,3 +10,14 @@ export async function openSkirmish(page: Page, seed: number) {
     installSkirmish();
   });
 }
+
+export async function launchBattle(page: Page, spell?: string) {
+  await page.getByTestId("hex-launch").click();
+  if (spell) {
+    await page.getByRole("button", { name: "Active spells" }).click();
+    const wizard = spell === "Chromatic Orb" || spell === "Blink Step";
+    await page.getByRole("checkbox", { name: wizard ? "Burning Hands" : "Cure Wounds" }).uncheck();
+    await page.getByRole("checkbox", { name: spell }).check();
+  }
+  await page.getByTestId("hex-start-wave").click();
+}

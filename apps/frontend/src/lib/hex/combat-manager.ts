@@ -4,24 +4,35 @@ import {
   type Character,
   character,
   combatProfile,
+  modifier,
   statsAtLevel,
 } from "./character";
 import {
   type Ability,
   attackStats,
+  basicSave,
   calculateAttack,
   die,
   previewAttack,
   type Random,
 } from "./combat-calculator";
 import { type Rules, rules } from "./config";
-import { eligible, protection, sight } from "./cover";
+import { coneTiles, eligible, protection, sight, visible } from "./cover";
+import { typedDamage } from "./damage";
 import { roster, type Wave } from "./encounters";
 import { type SetId, validSet } from "./equipment";
 import { distance, HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
+import { loadout } from "./preparation";
 import { RestManager, scheduledRest } from "./rest-manager";
-import { type HealingId, isHealing, type SpellId } from "./spells";
+import {
+  type Element,
+  elements,
+  type HealingId,
+  isHealing,
+  isSupport,
+  type SpellId,
+} from "./spells";
 import { TurnManager } from "./turn-manager";
 
 interface TargetedAbility {
@@ -42,7 +53,12 @@ export interface MissileCast {
 }
 export type Command =
   | MissileCast
-  | { type: "move" | Exclude<Ability, "missile">; tile: HexTile }
+  | {
+      type: "move" | Exclude<Ability, "missile">;
+      tile: HexTile;
+      element?: Element;
+      extra?: HexTile[];
+    }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
@@ -60,6 +76,8 @@ export interface TileAction {
   commands: Command[];
 }
 export type Resolution =
+  | { type: "support"; actor: number; target: number; spellId: SpellId; from: HexTile; to: HexTile }
+  | { type: "blinkStep"; actor: number; from: HexTile; to: HexTile }
   | {
       type: "heal";
       spellId: HealingId;
@@ -78,6 +96,9 @@ export type Resolution =
       to: HexTile;
       alternate: boolean;
       spellId?: SpellId;
+      element?: Element;
+      absorbed?: boolean;
+      cone?: HexTile[];
       missiles?: HexTile[];
       additionalHits?: { target: number; to: HexTile; damage: number; dead: boolean }[];
       damage: number;
@@ -110,6 +131,7 @@ export class CombatManager {
     readonly config: Rules = rules,
     readonly wave: Wave = 1,
     previous: readonly Character[] = [],
+    private opening = false,
   ) {
     const { columns, rows, radius, blocked } = config;
     this.grid = new HexGrid(columns, rows, radius);
@@ -134,6 +156,7 @@ export class CombatManager {
         ? previous.find((u) => u.instanceKey === slot.instanceKey)
         : undefined;
       const unit = character(id, tile, roll, config, hero?.level, hero?.activeSet, slot);
+      if (unit.player) unit.spellIds = loadout(unit, this.config, hero?.spellIds);
       if (hero) {
         unit.hp = hero.hp;
         unit.mp = hero.mp;
@@ -159,6 +182,32 @@ export class CombatManager {
   get upcomingRest() {
     return this.canAdvance ? scheduledRest(this.wave + 1, this.config.rest) : null;
   }
+  get preparing() {
+    return this.opening || this.canAdvance;
+  }
+  beginBattle() {
+    if (!this.opening || this.result) return false;
+    this.opening = false;
+    return true;
+  }
+  prepareSpell(id: number, spellId: SpellId, active: boolean) {
+    const unit = this.units[id];
+    if (
+      !this.preparing ||
+      !unit?.player ||
+      !unit.knownSpellIds.includes(spellId) ||
+      this.config.spells[spellId].level === 0 ||
+      unit.spellIds.includes(spellId) === active
+    )
+      return false;
+    const desired = active
+      ? [...unit.spellIds, spellId]
+      : unit.spellIds.filter((key) => key !== spellId);
+    const next = loadout(unit, this.config, desired);
+    if (next.length !== desired.length) return false;
+    unit.spellIds = next;
+    return true;
+  }
   get canAdvance() {
     return this.result === "Victory" && this.wave === 1;
   }
@@ -179,6 +228,7 @@ export class CombatManager {
       Object.assign(
         hero,
         statsAtLevel(slots[hero.id], hero.level + 1, this.config, hero.activeSet),
+        { spellIds: hero.spellIds },
       );
       const { gain } = hero;
       const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
@@ -221,14 +271,29 @@ export class CombatManager {
     });
     for (const id of actor.spellIds) {
       const spell = this.config.spells[id];
-      if (actor.mp < spell.mp) continue;
+      if (actor.mp < spell.mp || spell.kind === "teleport") continue;
       abilities.push({
         spellId: id,
         type: id,
         label: spell.name,
         cost: spell.ap,
         range: spell.range,
-        accepts: spell.kind === "healing" ? (target) => canHeal(actor, target) : hostile,
+        accepts:
+          spell.kind === "healing"
+            ? (target) => canHeal(actor, target)
+            : isSupport(id)
+              ? (target) =>
+                  target.player === actor.player &&
+                  target !== actor &&
+                  !target.effects[id] &&
+                  !(id === "resistance" && target.effects.bless) &&
+                  !(id === "bless" && target.effects.resistance)
+              : (target) =>
+                  hostile(target) &&
+                  !(
+                    (id === "guidingBolt" || id === "frostBolt" || id === "shockingGrasp") &&
+                    target.effects[id]
+                  ),
       });
     }
     for (const id of actor.featIds) {
@@ -304,9 +369,58 @@ export class CombatManager {
     });
     return threatened ? this.config.adjacentRangedPenalty : 0;
   }
-  preview(target: Character, ability: Ability = "attack", from = this.active.tile) {
+  blinkTiles() {
+    const unit = this.active,
+      spell = this.config.spells.blinkStep;
+    if (
+      this.result ||
+      !unit.spellIds.includes("blinkStep") ||
+      unit.mp < spell.mp ||
+      unit.ap < spell.ap
+    )
+      return [];
+    return this.grid.tiles.filter(
+      (tile) =>
+        walkable(tile) &&
+        distance(unit.tile, tile) <= spell.range &&
+        visible(this.grid, unit.tile, tile),
+    );
+  }
+  private dexSave(target: Character, dc: number, damage: number) {
+    const effect = target.effects.resistance ?? target.effects.bless;
+    const extra = effect ? die(this.random, effect.value) : 0;
+    delete target.effects.resistance;
+    const bonus = modifier(target.attributes.dexterity) + extra;
+    const save = basicSave(this.random, bonus, dc, damage, this.config);
+    return { ...save, bonus, extra };
+  }
+  burningHands(aim: HexTile, from = this.active.tile) {
+    const spell = this.config.spells.burningHands;
+    const tiles = coneTiles(this.grid, from, aim, spell.range);
+    const victims = this.turns.order.filter(
+      (u) =>
+        u !== this.active &&
+        (spell.friendlyFire || u.player !== this.active.player) &&
+        tiles.includes(u.tile),
+    );
+    return { tiles, victims };
+  }
+  preview(
+    target: Character,
+    ability: Ability = "attack",
+    from = this.active.tile,
+    element?: Element,
+  ) {
     const line = sight(this.grid, this.active, target, this.config, ability, from);
-    if (isHealing(ability) || line.cover === "full") return { ...line, stats: null };
+    if (
+      isSupport(ability) ||
+      ability === "sacredFlame" ||
+      ability === "blinkStep" ||
+      ability === "burningHands" ||
+      isHealing(ability) ||
+      line.cover === "full"
+    )
+      return { ...line, stats: null };
     return {
       ...line,
       stats: previewAttack(
@@ -316,6 +430,7 @@ export class CombatManager {
         ability,
         line.bonus,
         this.threatPenalty(this.active, from),
+        element,
       ),
     };
   }
@@ -387,18 +502,37 @@ export class CombatManager {
     const commands = complete ? [...this.movementCommands(path), cast] : [];
     return { path, cost, eligible, commands };
   }
-  get potionHealingLimit() {
-    const unit = this.active;
-    if (
-      this.result ||
-      !unit.potionCharges ||
-      unit.ap < this.config.potionCost ||
-      unit.hp <= 0 ||
-      unit.hp >= unit.maxHP
-    )
-      return 0;
+  private potionLimit(unit: Character) {
+    if (unit.potionCharges <= 0 || !injured(unit)) return 0;
     const { sides, bonus } = this.config.equipment.healingPotion;
     return Math.min(unit.maxHP - unit.hp, 2 * sides + bonus);
+  }
+  get potionHealingLimit() {
+    return this.result || this.active.ap < this.config.potionCost
+      ? 0
+      : this.potionLimit(this.active);
+  }
+  private drinkPotion(unit: Character, limit: number) {
+    const { sides, bonus } = this.config.equipment.healingPotion;
+    const first = die(this.random, sides),
+      second = die(this.random, sides);
+    const healed = Math.min(limit, first + second + bonus);
+    unit.hp += healed;
+    unit.potionCharges--;
+    this.log.push(
+      `${unit.name} drinks a potion · +${healed} HP (2d${sides} + ${bonus} = ${first} + ${second} + ${bonus} · ${unit.hp}/${unit.maxHP}).`,
+    );
+    return healed;
+  }
+  preparationPotion(id: number) {
+    const unit = this.units[id];
+    if (!this.canAdvance || !unit?.player) return null;
+    const max = this.potionLimit(unit);
+    return max ? { min: Math.min(max, 2 + this.config.equipment.healingPotion.bonus), max } : null;
+  }
+  drinkBetweenWaves(id: number) {
+    const preview = this.preparationPotion(id);
+    return preview ? this.drinkPotion(this.units[id], preview.max) : null;
   }
   // Preview and commit share the same validation and derived values.
   switchPreview(id: number, set: SetId) {
@@ -412,8 +546,8 @@ export class CombatManager {
       return null;
     const definition = this.config.classes[unit.classId];
     if (!validSet(definition.equipment, set, this.config.equipment)) return null;
-    const cost = this.canAdvance ? 0 : this.config.switchCost;
-    if (!this.canAdvance && (unit !== this.active || unit.hp <= 0 || unit.ap < cost)) return null;
+    const cost = this.preparing ? 0 : this.config.switchCost;
+    if (!this.preparing && (unit !== this.active || unit.hp <= 0 || unit.ap < cost)) return null;
     const profile = combatProfile(unit.attributes, definition, this.config, set, unit.level);
     const defenseBonus =
       profile.equipment?.shield && unit.equipment?.shield ? unit.defenseBonus : 0;
@@ -431,7 +565,7 @@ export class CombatManager {
     return true;
   }
   prepareSet(id: number, set: SetId) {
-    return this.canAdvance && this.equip(id, set);
+    return this.preparing && this.equip(id, set);
   }
   get canDefend() {
     return (
@@ -546,7 +680,7 @@ export class CombatManager {
     this.log.push(`${target.name} defeated.`);
   }
   execute(command: Command): Resolution | null {
-    if (this.result) return null;
+    if (this.opening || this.result) return null;
     const unit = this.active;
     const { moveCost, attackCost } = this.config;
     const from = unit.tile;
@@ -566,17 +700,9 @@ export class CombatManager {
     } else if (command.type === "potion") {
       const limit = this.potionHealingLimit;
       if (!limit) return null;
-      const { sides, bonus } = this.config.equipment.healingPotion;
-      const first = die(this.random, sides),
-        second = die(this.random, sides);
-      const healed = Math.min(limit, first + second + bonus);
-      unit.hp += healed;
+      this.drinkPotion(unit, limit);
       unit.ap -= this.config.potionCost;
-      unit.potionCharges--;
       event = { type: "potion" };
-      this.log.push(
-        `${unit.name} drinks a potion · +${healed} HP (2d${sides} + ${bonus} = ${first} + ${second} + ${bonus} · ${unit.hp}/${unit.maxHP}).`,
-      );
     } else if (command.type === "defend") {
       if (!this.canDefend) return null;
       unit.ap -= this.config.defendCost;
@@ -584,6 +710,19 @@ export class CombatManager {
       event = { type: "defend" };
       this.log.push(
         `${unit.name} defends · +${unit.defenseBonus} AC (${armorClass(unit)}) until next turn.`,
+      );
+    } else if (command.type === "blinkStep") {
+      if (!this.blinkTiles().includes(command.tile)) return null;
+      const spell = this.config.spells.blinkStep;
+      unit.ap -= spell.ap;
+      unit.mp -= spell.mp;
+      unit.shelter = undefined;
+      from.occupant = null;
+      unit.tile = command.tile;
+      unit.tile.occupant = unit.id;
+      event = { type: "blinkStep", from, to: unit.tile, actor: unit.id };
+      this.log.push(
+        `${unit.name} · Blink Step · ${distance(from, unit.tile)} hexes · −${spell.mp} MP`,
       );
     } else if (command.type === "move") {
       if (unit.ap < moveCost || this.grid.tiles[command.tile.id] !== command.tile) return null;
@@ -610,8 +749,23 @@ export class CombatManager {
           ? destinations[0]
           : this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
+      if (
+        command.type === "chromaticOrb" &&
+        (!command.element || !elements.includes(command.element))
+      )
+        return null;
+      const group = [target];
+      if (command.type === "bless") {
+        const eligible = this.targets("bless");
+        for (const tile of command.extra ?? []) {
+          const ally = eligible.find((u) => u.tile === tile);
+          if (!ally || group.includes(ally) || group.length >= this.config.spells.bless.limit)
+            return null;
+          group.push(ally);
+        }
+      }
       unit.ap -= ability.cost;
-      if (!isHealing(command.type)) unit.shelter = undefined;
+      if (!isHealing(command.type) && !isSupport(command.type)) unit.shelter = undefined;
       const cast = ability.spellId ? this.config.spells[ability.spellId] : undefined;
       if (cast && cast.kind !== "healing") unit.mp -= cast.mp;
       if (isHealing(command.type)) {
@@ -625,6 +779,61 @@ export class CombatManager {
           to: target.tile,
           healing,
         };
+      } else if (isSupport(command.type)) {
+        const spell = this.config.spells[command.type];
+        for (const ally of group)
+          ally.effects[command.type] = {
+            source: unit.id,
+            value: "ac" in spell ? spell.ac : spell.die,
+            turns: "turns" in spell ? spell.turns : undefined,
+          };
+        this.log.push(
+          `${unit.name} · ${spell.name} → ${group.map((u) => u.name).join(", ")} · ${spell.detail} · −${spell.mp} MP`,
+        );
+        event = {
+          type: "support",
+          actor: unit.id,
+          target: target.id,
+          from,
+          to: target.tile,
+          spellId: command.type,
+        };
+      } else if (command.type === "burningHands" || command.type === "sacredFlame") {
+        const spell = this.config.spells[command.type];
+        const { tiles, victims } =
+          spell.kind === "cone"
+            ? this.burningHands(target.tile)
+            : { tiles: undefined, victims: [target] };
+        const count = spell.kind === "cone" ? spell.dice : unit.cantripDice;
+        const dice = Array.from({ length: count }, () => die(this.random, spell.die));
+        const total = dice.reduce((a, b) => a + b, 0);
+        const dc = unit.spellSaveDC ?? 8;
+        this.log.push(
+          `${unit.name} · ${spell.name} · ${count}d${spell.die} (${dice.join(" + ")}) = ${total} ${spell.damage} · −${spell.mp} MP`,
+        );
+        const [primary, ...additionalHits] = [target, ...victims.filter((u) => u !== target)].map(
+          (victim) => {
+            const save = this.dexSave(victim, dc, total);
+            const bonus = save.bonus;
+            const damage = typedDamage(save.damage, spell.damage, victim.defenses);
+            this.log.push(
+              `${victim.name} · DEX save d20 (${save.roll}) + ${bonus}${save.extra ? ` (includes +${save.extra} magic)` : ""} vs DC ${dc} · ${save.degree} → ${damage} ${spell.damage} damage${victim.defenses[spell.damage] ? ` · ${victim.defenses[spell.damage]}` : ""}`,
+            );
+            this.applyDamage(victim, damage);
+            return { target: victim.id, to: victim.tile, damage, dead: !victim.hp };
+          },
+        );
+        event = {
+          type: "attack",
+          actor: unit.id,
+          from,
+          alternate: unit.swings++ % 2 === 1,
+          critical: false,
+          spellId: command.type,
+          cone: tiles,
+          ...primary,
+          additionalHits,
+        };
       } else if (command.type === "missile") {
         const spell = this.config.spells.missile;
 
@@ -636,7 +845,11 @@ export class CombatManager {
           rolls.set(victim, hits);
         }
         const [primary, ...additionalHits] = Array.from(rolls, ([victim, hits]) => {
-          const damage = hits.reduce((sum, n) => sum + n, 0);
+          const damage = typedDamage(
+            hits.reduce((sum, n) => sum + n, 0),
+            spell.damage,
+            victim.defenses,
+          );
           this.log.push(
             `${unit.name} · ${spell.name} → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
           );
@@ -667,6 +880,30 @@ export class CombatManager {
         );
 
         const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
+        const type =
+          command.type === "chromaticOrb"
+            ? command.element
+            : cast?.kind === "bolt" || cast?.kind === "strike"
+              ? cast.damage
+              : unit.equipment?.weapon.damageType;
+        delete target.effects.guidingBolt;
+        if (roll.dice.length) {
+          const spells = this.config.spells;
+          if (command.type === "guidingBolt")
+            target.effects.guidingBolt = { source: unit.id, value: spells.guidingBolt.accuracy };
+          if (command.type === "shockingGrasp")
+            target.effects.shockingGrasp = {
+              source: unit.id,
+              value: 1,
+              turns: spells.shockingGrasp.turns,
+            };
+          if (command.type === "frostBolt") {
+            const value = Math.min(target.speed, spells.frostBolt.slow);
+            target.speed -= value;
+            target.effects.frostBolt = { source: unit.id, value, turns: spells.frostBolt.turns };
+          }
+        }
+        if (type) roll.damage = typedDamage(roll.damage, type, target.defenses);
         unit.attacks += stats.attackSteps;
         event = {
           type: "attack",
@@ -676,19 +913,21 @@ export class CombatManager {
           from,
           to: target.tile,
           spellId: ability.spellId,
+          element: command.type === "chromaticOrb" ? command.element : undefined,
+          absorbed: roll.dice.length > 0 && roll.damage === 0,
           damage: roll.damage,
           critical: roll.degree === "Critical success",
           dead: target.hp <= roll.damage,
         };
         const damageType =
-          cast?.kind === "bolt"
-            ? ` ${cast.damage}`
+          cast?.kind === "bolt" || cast?.kind === "strike"
+            ? ` ${type}`
             : ` + ${stats.damageBonus}${unit.equipment ? ` ${unit.equipment.weapon.damageType}` : ""}`;
-        const damage = roll.damage
-          ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
+        const damage = roll.dice.length
+          ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage${type && target.defenses[type] ? ` · ${target.defenses[type]}` : ""}`
           : " · miss";
         this.log.push(
-          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty}${stats.adjacentPenalty ? ` − ${stats.adjacentPenalty} (adjacent hostile)` : ""} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
+          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.blessing ? ` + ${roll.blessing} (Bless)` : ""}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty}${stats.adjacentPenalty ? ` − ${stats.adjacentPenalty} (adjacent hostile)` : ""} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}${cast?.mp ? ` · −${cast.mp} MP` : ""}${roll.dice.length && cast?.kind === "strike" && "turns" in cast ? ` · ${cast.detail}` : ""}`,
         );
         this.applyDamage(target, roll.damage);
       }

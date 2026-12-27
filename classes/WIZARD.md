@@ -2,11 +2,11 @@
 
 This is the authoritative Wizard specification for Hex Tactics. Use the [shared magic rules](../MAGIC_RULES.md) for casting and the [combat rules](../COMBAT_RULES.md) for combat and leveling.
 
-**Implementation status.** The playable Wizard has Fire Bolt and Magic Missile as fixed actions. The recommended loadout, other spells, spell selection and Empowered Spell describe planned functionality.
+**Implementation status.** Seven of the nine default spells are playable. The fixed loadout includes Fire Bolt, Frost Bolt, Shocking Grasp, Magic Missile, Burning Hands, Chromatic Orb and Blink Step. Wizard Armor and Grease remain pending under [unresolved mechanics](../MAGIC_RULES.md#unresolved-mechanics). Spell selection, upcasting and Empowered Spell remain planned.
 
 ## Starting Equipment
 
-Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion action charge per encounter. The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt and Magic Missile remain separate spell actions with no focus or weapon switch required.
+Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion action charge per encounter. The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt, Magic Missile and Burning Hands remain separate spell actions with no focus or weapon switch required.
 
 ## Table of Contents
 
@@ -63,7 +63,7 @@ The playable Wizard starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes 
 
 Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT and Wizard level. Apply [automatic leveling](../COMBAT_RULES.md#automatic-leveling) to attributes and HP. Use the updated INT modifier for the entire MP calculation before [rest recovery](../REST_RULES.md#5-mana-recovery).
 
-Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). All known spells are immediately available without preparation. Empowered Spell is a class ability outside these counts.
+Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). All cantrips stay active. Empowered Spell is a class ability outside these counts.
 
 The following example uses a level 1 Wizard with 16 Intelligence.
 
@@ -92,7 +92,7 @@ Follow the [standard rest rules](../REST_RULES.md). Mana persists across encount
 | Health   | 25% maximum HP | Full      |
 | Mana     | 50% maximum MP | Full      |
 
-Budget MP across encounters. Cantrips remain available at zero MP. Empowered Spell costs no extra mana and needs no recharge. Rests preserve all learned spells without preparation.
+Budget MP across encounters. Cantrips remain available at zero MP. Empowered Spell costs no extra mana and needs no recharge. Rests preserve all learned spells and active selections.
 
 ## Empowered Spell
 
@@ -331,7 +331,7 @@ Use this selection when a new Wizard has not been assigned a custom starting spe
 - Grease
 - Blink Step
 
-All nine starting spells are immediately available without preparation.
+The nine starting spells describe knowledge. Preparation limits active leveled spells. See implementation status above for current availability.
 
 ## Wizard Testing Requirements
 
@@ -353,7 +353,7 @@ Use the [shared tests](../MAGIC_RULES.md#testing-requirements). Check INT scalin
 ## Open Decisions and Future Expansion
 
 - **Empowerment.** Define bonus-die allocation or explicit ineligibility for Magic Missile. Do not multiply the bonus by the projectile count.
-- **Areas and targeting.** Specify friendly fire per spell, exact cone footprints, secondary explosion propagation, trap placement and triggers, and the order for distributing Sleep’s HP pool.
+- **Areas and targeting.** For future spells, specify friendly fire, exact cone footprints, secondary explosion propagation, trap placement and triggers, and the order for distributing Sleep’s HP pool.
 - **Timing and effects.** Define missing durations, expiration boundaries, repeat costs and damage for Witch Bolt, any concentration requirements, non-damage save outcomes, repeat saves, stacking, temporary HP interactions and removal rules.
 
 Define which effects qualify for Absorb Elements. Higher-level spells, spell research and additional learning sources remain future work. The current library contains 8 cantrips and 29 level 1 spells.

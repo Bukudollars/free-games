@@ -1,25 +1,36 @@
 import {
   ArrowLeftRight,
   Ban,
+  MoveUpRight as Blink,
   BowArrow,
   Check,
   ChevronsRight,
   Cross,
   Crosshair,
   Flame,
+  FlameKindling,
   FlaskRound,
   Footprints,
   Hammer,
+  Hand,
+  HandHeart,
   HeartPulse,
   type LucideIcon,
+  Orbit,
   Shield,
+  ShieldCheck,
   ShieldHalf,
+  ShieldPlus,
+  Snowflake,
   Sparkles,
+  Star,
   Sun,
+  Sunrise,
   Sword,
   Swords,
   Wand,
   X,
+  Zap,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Character } from "@/lib/hex/character";
@@ -32,6 +43,17 @@ const icons: Record<SlotId, LucideIcon> = {
   power: Swords,
   aimed: Crosshair,
   fireBolt: Flame,
+  frostBolt: Snowflake,
+  shockingGrasp: Zap,
+  chromaticOrb: Orbit,
+  blinkStep: Blink,
+  sacredFlame: Sunrise,
+  resistance: ShieldPlus,
+  guidingBolt: Star,
+  bless: HandHeart,
+  shieldOfFaith: ShieldCheck,
+  inflictWounds: Hand,
+  burningHands: FlameKindling,
   missile: Sparkles,
   divine: Sun,
   heal: HeartPulse,
@@ -112,7 +134,7 @@ export function HexHotbar({
             const Icon = slot.id === "attack" ? weaponIcon(actor) : icons[slot.id];
             const pressed = slot.id === selected;
             const disabled = !enabled || !!slot.reason;
-            const key = String(i + 1);
+            const key = i < 9 ? String(i + 1) : undefined;
             const testId = slot.buttonId ?? slot.id;
             return (
               <button
@@ -132,7 +154,7 @@ export function HexHotbar({
                 aria-description={slotDetail(slot)}
                 aria-disabled={disabled}
                 aria-pressed={pressed}
-                aria-keyshortcuts={slot.id === "switch" ? `${key} X` : key}
+                aria-keyshortcuts={slot.id === "switch" ? (key ? `${key} X` : "X") : key}
                 onPointerEnter={(e) => show(e.currentTarget, slot.id)}
                 onPointerDown={(e) => {
                   held.current = false;
@@ -177,9 +199,11 @@ export function HexHotbar({
               </button>
             );
           })}
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].slice(slots.length).map((position) => (
-            <span className="hex-empty" aria-hidden="true" key={position} />
-          ))}
+          {Array.from({ length: slots.length > 10 ? 15 : 10 }, (_, i) => i + 1)
+            .slice(slots.length)
+            .map((position) => (
+              <span className="hex-empty" aria-hidden="true" key={position} />
+            ))}
         </div>
         {enabled && detail && inspect && (
           <div
@@ -189,7 +213,9 @@ export function HexHotbar({
           >
             <div className="flex items-center justify-between gap-2 font-bold">
               {detail.name}
-              <kbd className="rounded border px-1.5 text-xs">{slots.indexOf(detail) + 1}</kbd>
+              {slots.indexOf(detail) < 9 && (
+                <kbd className="rounded border px-1.5 text-xs">{slots.indexOf(detail) + 1}</kbd>
+              )}
             </div>
             <div className="my-1 font-semibold">
               {detail.ap} AP{detail.mp !== undefined && ` · ${detail.mp} MP`}

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { launchBattle } from "./hex-skirmish";
 
 for (const ids of [
   [1, 1, 1],
@@ -18,7 +19,7 @@ for (const ids of [
       const path = "/tests/hex-fixture.ts";
       (await import(path)).installMissileEncounter(count);
     }, ids.length);
-    await id("launch").click();
+    await launchBattle(page);
     await page.addStyleTag({ content: ".hex-impact {animation-play-state:paused}" });
     const controls = id("missiles");
     const confirm = controls.getByRole("button", { name: "Confirm" });
@@ -76,7 +77,7 @@ for (const ids of [
 test("Confirm rechecks an allocation that went stale on the default board", async ({ page }) => {
   await page.goto("/?testMode=true&seed=1");
   const id = (key: string) => page.getByTestId(`hex-${key}`);
-  await id("launch").click();
+  await launchBattle(page);
   await id("missile").click();
   for (const n of [6, 6, 1]) await id(`unit-${n}`).click();
   const confirm = id("missiles").getByRole("button", { name: "Confirm" });
@@ -101,7 +102,7 @@ test("Magic Missile tooltip follows the planned casting position", async ({ page
     const path = "/tests/hex-fixture.ts";
     (await import(path)).installMissileEncounter();
   });
-  await id("launch").click();
+  await launchBattle(page);
   await id("missile").click();
   await expect(id("unit-5")).toBeDisabled();
   await id("unit-1").hover();

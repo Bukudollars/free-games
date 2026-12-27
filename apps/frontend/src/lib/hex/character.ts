@@ -66,6 +66,8 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     maxHP,
     ...profile,
     featIds: (monster?.featIds ?? definition?.featIds ?? []).slice(),
+    defenses: { ...definition?.defenses, ...monster?.defenses },
+    knownSpellIds: [...spellIds],
     spellIds,
     castingAttribute,
     castingModifier,
@@ -151,6 +153,12 @@ export function character(
     shelter: undefined as
       | { source: HexTile; position: HexTile; terrain: HexTile["terrain"] }
       | undefined,
+    effects: {} as Partial<
+      Record<
+        "frostBolt" | "shockingGrasp" | "shieldOfFaith" | "bless" | "resistance" | "guidingBolt",
+        { source: number; turns?: number; value: number }
+      >
+    >,
     defenseBonus: 0,
     attacks: 0,
     swings: 0,
@@ -159,5 +167,5 @@ export function character(
 export type Character = ReturnType<typeof character>;
 
 export function armorClass(unit: Character) {
-  return unit.ac + unit.defenseBonus;
+  return unit.ac + unit.defenseBonus + (unit.effects.shieldOfFaith?.value ?? 0);
 }

@@ -28,7 +28,7 @@ export function WeaponSets({
   }, []);
   const next = unit.activeSet === 1 ? 2 : 1;
   const preview = game.switchPreview(unit.id, next);
-  const cost = game.canAdvance ? 0 : game.config.switchCost;
+  const cost = game.preparing ? 0 : game.config.switchCost;
   const remaining = unit.ap - cost;
   return (
     <dialog
@@ -53,7 +53,7 @@ export function WeaponSets({
           <X />
         </Button>
       </div>
-      {game.canAdvance && (
+      {game.preparing && (
         <div className="my-2 grid grid-cols-4 gap-1">
           {party.map((u) => (
             <Button
@@ -70,7 +70,7 @@ export function WeaponSets({
         </div>
       )}
       <p className="my-2 text-sm text-muted-foreground">
-        {game.canAdvance
+        {game.preparing
           ? "Free between waves · Applies to the next wave"
           : `Switch · ${cost} AP · ${unit.ap} → ${remaining} AP remaining`}
       </p>

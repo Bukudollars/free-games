@@ -1,7 +1,7 @@
 import type { Ability } from "./combat-calculator";
 import type { CombatManager } from "./combat-manager";
 import type { HexTile } from "./hex-grid";
-import { isHealing } from "./spells";
+import { isHealing, isSupport, spellDetail } from "./spells";
 
 export type SlotId = Ability | "move" | "switch" | "defend" | "cover" | "potion";
 export interface ActionSlot {
@@ -41,11 +41,13 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
   }
   function targeted(id: Ability, slot: Omit<ActionSlot, "id">) {
     const targets = plans.get(id) ?? new Map();
-    const missing = isHealing(id)
-      ? game.turns.order.some((u) => u.player && u.hp < u.maxHP)
-        ? "No injured ally within reach"
-        : "Party at full HP"
-      : "No enemy in reach with available AP and sight";
+    const missing = isSupport(id)
+      ? "No eligible ally within reach"
+      : isHealing(id)
+        ? game.turns.order.some((u) => u.player && u.hp < u.maxHP)
+          ? "No injured ally within reach"
+          : "Party at full HP"
+        : "No enemy in reach with available AP and sight";
     add({ ...slot, id, targets, reason: slot.reason ?? (targets.size ? undefined : missing) });
   }
   add({
@@ -82,12 +84,22 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
   }
   for (const id of actor.spellIds) {
     const spell = rules.spells[id];
-    const detail =
-      spell.kind === "healing"
-        ? `Heal 1d${spell.die} + ${actor.castingModifier}`
-        : spell.kind === "missiles"
-          ? `${spell.projectiles} automatic hits · 1d${spell.die}+${spell.bonus} each`
-          : `${actor.cantripDice}d${spell.die} ${spell.damage} · Cantrip`;
+    const detail = spellDetail(id, rules.spells, actor);
+    if (spell.kind === "teleport") {
+      const targets = new Map(game.blinkTiles().map((tile) => [tile, spell.ap]));
+      add({
+        id,
+        name: spell.name,
+        group: "magic",
+        ap: spell.ap,
+        mp: spell.mp,
+        range: spell.range,
+        detail,
+        targets,
+        reason: targets.size ? undefined : "No visible open hex",
+      });
+      continue;
+    }
     targeted(id, {
       name: spell.name,
       buttonId: spell.kind === "healing" ? spell.buttonId : id,

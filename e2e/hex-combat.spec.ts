@@ -1,11 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
 import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
-import { openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish } from "./hex-skirmish";
 
 async function reachIntermission(page: Page) {
   await openSkirmish(page, 4480);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const board = page.getByTestId("hex-board");
   const dialog = page.getByTestId("hex-dialog");
   const move = dialog.getByRole("button", { name: "Move", exact: true });
@@ -218,6 +218,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   ]);
   await expect(advance).toHaveCount(0);
   await dialog.getByRole("button", { name: "Play again" }).click();
+  await page.getByTestId("hex-start-wave").click();
   await expect(dialog).toContainText("Wave 1/2");
   await expect(fighter).toHaveAccessibleName(/Fighter, 13 HP/);
   await expect(dialog.getByText("Level 1 · STR 18", { exact: true })).toBeVisible();
@@ -280,7 +281,7 @@ test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen cha
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openSkirmish(page, 4480);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const dialog = page.getByTestId("hex-dialog");
   const board = page.getByTestId("hex-board");
   const toggle = page.getByTestId("game-fullscreen");
@@ -394,7 +395,7 @@ test("Escape leaves CSS fullscreen before cancelling a Hex Tactics action", asyn
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await openSkirmish(page, 4480);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const move = page.getByRole("button", { name: "Move", exact: true });
   await expect(move).toHaveAttribute("aria-pressed", "true");
   const toggle = page.getByTestId("game-fullscreen");
@@ -409,7 +410,7 @@ test("Escape leaves CSS fullscreen before cancelling a Hex Tactics action", asyn
 
 test("Hex Tactics previews and cancels a full approach before committing", async ({ page }) => {
   await openSkirmish(page, 4480);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const imp = page.getByTestId("hex-unit-1");
   const fighter = page.getByTestId("hex-unit-0");
   await imp.click();
@@ -430,7 +431,7 @@ test("Hex Tactics previews and cancels a full approach before committing", async
 
 test("Hex Tactics previews, cancels and confirms Defend", async ({ page }) => {
   await openSkirmish(page, 4480);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const fighter = page.getByTestId("hex-unit-0");
   const defend = page.getByTestId("hex-defend");
   await defend.click();
@@ -460,7 +461,7 @@ test("Hex Tactics previews, cancels and confirms Defend", async ({ page }) => {
 
 test("Hex Tactics previews and spends one potion charge", async ({ page }) => {
   await openSkirmish(page, 27);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const potion = page.getByTestId("hex-potion");
   await potion.click();
   await expect(page.getByTestId("hex-action-potion")).toContainText("2d4+2 HP");
@@ -481,7 +482,7 @@ test("Hex Tactics previews and spends one potion charge", async ({ page }) => {
 
 test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
   await openSkirmish(page, 10);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   await expect(page.getByTestId("hex-turn")).toContainText("Fighter");
   const grid = new HexGrid();
   const { left, top } = boardLayout(grid).project(grid.tiles[27]);
@@ -502,7 +503,7 @@ test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
 
 test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) => {
   await openSkirmish(page, 10);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const option = page.getByTestId("hex-action-approach-power");
   const basic = page.getByTestId("hex-action-approach");
   await page.getByTestId("hex-unit-2").hover();
@@ -528,7 +529,7 @@ test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) =
 
 test("Hex Tactics previews Ranger Aimed Shot and spends two AP", async ({ page }) => {
   await openSkirmish(page, 2);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   await page.getByTestId("hex-aimed").click();
   await page.getByTestId("hex-unit-2").click();
   const shot = page.getByTestId("hex-action-aimed");
@@ -544,7 +545,7 @@ test("Hex Tactics previews Ranger Aimed Shot and spends two AP", async ({ page }
 
 test("Hex Tactics takes directional cover and drops it on attack", async ({ page }) => {
   await openSkirmish(page, 2);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   await page.getByTestId("hex-cover").click();
   await page.getByTestId("hex-action-cover").click();
   const ranger = page.getByTestId("hex-unit-4");
@@ -559,7 +560,7 @@ test("Hex Tactics dims movement during targeting and restores it on cancellation
   page,
 }) => {
   await openSkirmish(page, 2);
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const dialog = page.getByTestId("hex-dialog");
   const move = dialog.getByRole("button", { name: "Move", exact: true });
   await move.click();
@@ -591,7 +592,7 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
 }) => {
   await openSkirmish(page, 1);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
-  await id("launch").click();
+  await launchBattle(page);
   const mana = page.getByRole("meter", { name: "Wizard mana" });
   await id("unit-1").click();
   await expect(id("action-missile")).toHaveCount(0);
@@ -623,7 +624,7 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
 test("Cleric previews, cancels and casts Healing Word without Power Attack", async ({ page }) => {
   await openSkirmish(page, 27);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
-  await id("launch").click();
+  await launchBattle(page);
   await id("unit-1").click();
   await expect(id("action-attack")).toBeVisible();
   await expect(id("action-power")).toHaveCount(0);
@@ -645,7 +646,7 @@ test("Cleric previews, cancels and casts Healing Word without Power Attack", asy
 test("Cure Wounds can be cancelled and confirmed on self for two AP", async ({ page }) => {
   await openSkirmish(page, 27);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
-  await id("launch").click();
+  await launchBattle(page);
   await id("cure-wounds").click();
   await id("unit-5").click();
   await expect(id("action-cure")).toBeFocused();
@@ -669,7 +670,7 @@ test("Cure Wounds can be cancelled and confirmed on self for two AP", async ({ p
 test("Cure Wounds approaches an injured ally before casting", async ({ page }) => {
   await openSkirmish(page, 3);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
-  await id("launch").click();
+  await launchBattle(page);
   await id("cure-wounds").click();
   await id("unit-4").click();
   await expect(id("action-approach-cure")).toBeFocused();
@@ -684,7 +685,7 @@ test("Switching weapons previews, cancels and changes legal attacks", async ({ p
   await page.setViewportSize({ width: 390, height: 800 });
   await openSkirmish(page, 2);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
-  await id("launch").click();
+  await launchBattle(page);
   await expect(id("switch")).toBeEnabled();
   await page.keyboard.press("x");
   await expect(id("weapons")).toContainText("Shortsword");
@@ -708,7 +709,7 @@ test("Switching weapons previews, cancels and changes legal attacks", async ({ p
 test("Threatened Cleric sees the ranged penalty only on Divine Bolt", async ({ page }) => {
   await openSkirmish(page, 27);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
-  await id("launch").click();
+  await launchBattle(page);
   await expect(id("threat")).toContainText("−2 to ranged attacks");
   await id("unit-1").click();
   await id("action-attack").focus();
@@ -727,7 +728,7 @@ test("the default formation deploys four monsters and includes each in initiativ
   page,
 }) => {
   await page.goto("/?testMode=true&seed=4480");
-  await page.getByTestId("hex-launch").click();
+  await launchBattle(page);
   const upcoming = page.getByRole("list", { name: "Upcoming turns" });
   await expect(upcoming.getByRole("listitem")).toHaveCount(7);
   for (const name of ["Imp 1", "Brute 1", "Imp 2", "Brute 2"]) {
@@ -746,7 +747,7 @@ test("Movement explains unreachable tiles, cancels in fullscreen and supports de
 }) => {
   await openSkirmish(page, 4480);
   const id = (key: string) => page.getByTestId(`hex-${key}`);
-  await id("launch").click();
+  await launchBattle(page);
   await expect(id("move")).toBeEnabled();
   await page.getByTestId("game-fullscreen").click();
   await expect(page.getByTestId("game-fullscreen")).toHaveAccessibleName("Exit fullscreen");
@@ -780,7 +781,7 @@ test("Fullscreen Cancel clears a targeted approach without spending or leaving f
 }) => {
   await openSkirmish(page, 10);
   const id = (key: string) => page.getByTestId(`hex-${key}`);
-  await id("launch").click();
+  await launchBattle(page);
   await expect(id("power")).toBeEnabled();
   await page.getByTestId("game-fullscreen").click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
@@ -792,4 +793,25 @@ test("Fullscreen Cancel clears a targeted approach without spending or leaving f
   await expect(id("power")).toHaveAttribute("aria-pressed", "false");
   await expect(id("unit-0")).toHaveAccessibleName(/3 of 3 AP/);
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+});
+
+test("prepares the opening hotbar and spends the remaining potion after victory", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await openSkirmish(page, 1);
+  await page.getByTestId("hex-launch").click();
+  await page.getByRole("button", { name: "Active spells" }).click();
+  const blink = page.getByRole("checkbox", { name: "Blink Step" });
+  await expect(blink).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Burning Hands" }).uncheck();
+  await blink.check();
+  await page.getByTestId("hex-start-wave").click();
+  await expect(page.getByRole("button", { name: "Blink Step", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Burning Hands", exact: true })).toHaveCount(0);
+  await reachIntermission(page);
+  const drink = page.getByRole("button", { name: "Drink potion · Fighter" });
+  await drink.click();
+  await expect(drink).toBeDisabled();
+  await expect(page.getByRole("status")).toContainText("Fighter drank");
 });

@@ -2,7 +2,7 @@
 
 This is the authoritative Cleric specification for Hex Tactics. Follow the [shared magic rules](../MAGIC_RULES.md) and [combat rules](../COMBAT_RULES.md).
 
-**Implementation status.** The Cleric starts with the statistics and equipment below. The basic melee Attack uses the equipped mace. Divine Bolt is the playable ranged cantrip. Healing Word and Cure Wounds are the playable level 1 spells. Power Attack is exclusive to the Fighter. The spell library, spell selection, Divine Grace and Channel Divinity actions remain planned.
+**Implementation status.** All nine default spells are available. Sacred Flame, Divine Bolt and Resistance are cantrips. Cure Wounds, Healing Word, Guiding Bolt, Bless, Shield of Faith and Inflict Wounds are level 1 spells. Healing remains available during intermission. The basic Attack uses the equipped weapon. Divine Grace and Channel Divinity actions remain planned.
 
 ## Table of Contents
 
@@ -131,9 +131,7 @@ Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [stand
 - Gain additional cantrips at levels 4 and 10.
 - Use standard full-caster spell progression.
 - Use standard mana progression.
-- No spell preparation.
-- No spell slots.
-- All known Cleric spells are immediately available.
+- Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). All cantrips stay active.
 - Clerics do not automatically gain access to Wizard-exclusive spells.
 - Clerics do not receive Empowered Spell.
 

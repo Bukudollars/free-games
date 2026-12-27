@@ -53,9 +53,7 @@ The design combines the following systems.
 
 - Each class defines its own spellcasting attribute.
 - Mana (MP) is the primary spellcasting resource.
-- All learned spells are immediately available.
-- No prepared spells.
-- No spell slots.
+- Cantrips are always active. Choose active leveled spells during [preparation](#preparation).
 - No daily casting limits.
 - No spell cooldowns by default.
 - Cantrips cost zero mana.
@@ -63,7 +61,7 @@ The design combines the following systems.
 - Unspent mana carries forward across encounters.
 - Spellcasting follows the established combat rules in [COMBAT_RULES.md](COMBAT_RULES.md).
 
-Do not introduce prepared spells, Vancian magic, spell slots, or rest-based spellcasting restrictions unless explicitly requested.
+Do not consume preparation slots when casting.
 
 ## Spellcasting Attributes
 
@@ -154,10 +152,12 @@ Both the Wizard and Cleric use this progression by default.
 
 - 3 known cantrips.
 - 6 known level 1 spells.
-- All known spells are available for casting.
-- No preparation requirements.
-- No spell slot restrictions.
-- No limit on how many learned spells can be accessed during combat.
+
+### Preparation
+
+Before wave 1 and after each nonfinal victory's scheduled recovery, choose active leveled spells independently for each caster. Use the 2014 SRD [Wizard](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) daily slots per rank as the maximum number of distinct active spells of that rank. Both classes have two rank-1 choices at level 1, three at level 2 and four from level 3. Only implemented known spells can be selected. Cantrips take no slots.
+
+Changes are free and retained across waves. Only active spells can be cast, including during intermission. Changing selections does not refund mana. Lock choices during combat. Restart defaults to Magic Missile and Burning Hands for the Wizard and Healing Word and Cure Wounds for the Cleric.
 
 ### Learning New Spells
 
@@ -523,7 +523,13 @@ Follow [Directional Cover](COMBAT_RULES.md#directional-cover) and [Line of Sight
 - Slashing
 - Bludgeoning
 
-Integrate with existing damage resistance, vulnerability, and immunity rules when available.
+Classes and monsters can declare one defense per damage type in `defenses`. Each instance inherits its class defenses with monster overrides. Unlisted types deal normal damage. Apply immunity (zero), resistance (half, rounded down) or vulnerability (double) after critical or save adjustments. Magic Missile applies the defense to the combined damage per target. See [SRD damage modifiers](https://www.5esrd.com/gamemastering/special-abilities/).
+
+### Burning Hands
+
+The Wizard can select [Burning Hands](https://www.5esrd.com/database/spell/burning-hands/) for 2 AP and 3 MP. Aim through a visible enemy from the current or planned casting hex. Include centers within 30 degrees on either side of that direction, up to three hexes away. Full cover and solid edges block propagation. Partial and heavy cover grant no save bonus. The caster is excluded. Allies can be hit.
+
+Roll 3d6 fire once. Each affected creature rolls its own basic DEX save against the caster’s spell DC. Use the current DEX modifier without additional save proficiencies. Apply the four outcomes above. This cast neither uses nor changes the multiple attack penalty.
 
 ## Magical Conditions
 
@@ -624,14 +630,14 @@ Provide the following filters.
 - Mana cost.
 - Action cost.
 
-Do not create a spell preparation interface.
+Show active counts and limits for each rank in preparation.
 
 ### Spell Hotbar
 
 - Allow players to assign learned spells to a customizable hotbar.
 - Hotbar changes consume no AP or mana.
 - Removing a spell from the hotbar does not remove spell knowledge.
-- All learned spells remain available through the spellbook.
+- The spellbook can display inactive spells for inspection.
 - Grey out unavailable spells.
 - Display why a spell cannot currently be cast.
 
@@ -802,7 +808,7 @@ Cover the following cases when implementing magic.
 - Preventing duplicate spells.
 - Spell level restrictions.
 - External spell acquisition.
-- Access to all known spells without preparation.
+- Access to all cantrips and prepared spells.
 - Hotbar changes preserving spell knowledge.
 
 ### Spell Combat
@@ -902,6 +908,14 @@ Follow the [project rules hierarchy](AGENTS.md#rules-precedence). Class exceptio
 Do not automatically import tabletop mechanics that conflict with the custom game design.
 
 Use original game-facing spell descriptions and verify applicable licensing requirements before incorporating third-party content.
+
+## Starting spell interactions
+
+- The fixed playable grants are in the [Wizard](classes/WIZARD.md) and [Cleric](classes/CLERIC.md) sheets. Preparation is enabled. Upcasting and class modifiers remain pending.
+- Select a spell before choosing a target. Chromatic Orb requires an element. Blink Step chooses an open visible destination directly. Bless previews a primary ally and up to two additional eligible allies from the casting position.
+- The implementation counts the stated one or three turns on the recipient's turn counter. Resistance and Guiding Bolt use the next relevant roll. Shocking Grasp records reaction suppression, but the encounter has no reaction actions.
+- Support currently targets other living allies. Duplicate active conditions and the overlapping Bless and Resistance save bonuses are unavailable pending stacking decisions. These implementation limits do not establish stacking or concentration rules.
+- Wizard Armor awaits a duration and removal rules. Grease awaits duration, save triggers and outcomes, friendly fire and prone recovery. Neither spell is granted yet.
 
 ## Unresolved Mechanics
 

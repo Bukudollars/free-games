@@ -4,6 +4,7 @@ import { armorClass, attributeNames, type Character, modifier } from "@/lib/hex/
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import type { Rules } from "@/lib/hex/config";
 import { protection } from "@/lib/hex/cover";
+import { spellDetail } from "@/lib/hex/spells";
 import { Button } from "./ui/button";
 
 const scores = Object.keys(attributeNames) as (keyof typeof attributeNames)[];
@@ -229,17 +230,16 @@ function Profile({
                 Channel Divinity {unit.channelDivinityCharges}/{definition.channelDivinityCharges}
               </p>
             )}
-            {unit.spellIds.map((id) => {
+            {unit.knownSpellIds.map((id) => {
               const spell = config.spells[id];
               return (
-                <Entry key={id} name={spell.name} cost={`${spell.ap} AP · ${spell.mp} MP`}>
+                <Entry
+                  key={id}
+                  name={unit.spellIds.includes(id) ? spell.name : `${spell.name} · Inactive`}
+                  cost={`${spell.ap} AP · ${spell.mp} MP`}
+                >
                   {spell.level === 0 ? "Cantrip" : `Level ${spell.level}`} · Range {spell.range} ·
-                  {spell.kind === "bolt" ? unit.cantripDice : 1}d{spell.die}
-                  {spell.kind === "healing"
-                    ? ` + ${unit.castingModifier} HP`
-                    : spell.kind === "missiles"
-                      ? ` + ${spell.bonus} ${spell.damage} per missile`
-                      : ` ${spell.damage}`}
+                  {spellDetail(id, config.spells, unit)}
                 </Entry>
               );
             })}

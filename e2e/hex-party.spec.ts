@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
 import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
-import { openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish } from "./hex-skirmish";
 
 async function launch(page: Page, seed: number) {
   await openSkirmish(page, seed);
   const id = (key: string) => page.getByTestId(`hex-${key}`);
-  await id("launch").click();
+  await launchBattle(page);
   await expect(id("unit-4")).toBeVisible();
   const sheet = id("character-sheet");
   const member = (name: string) => sheet.getByRole("button", { name, exact: true });

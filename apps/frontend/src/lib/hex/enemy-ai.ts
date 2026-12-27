@@ -1,7 +1,7 @@
 import type { CombatManager, Command } from "./combat-manager";
 import { sight } from "./cover";
 import { distance } from "./hex-grid";
-import { isHealing } from "./spells";
+import { isHealing, isSupport } from "./spells";
 
 export function enemyAction(game: CombatManager): Command {
   const actor = game.active,
@@ -15,7 +15,7 @@ export function enemyAction(game: CombatManager): Command {
     if (ally) return { type, tile: ally.tile };
   }
   for (const type of [...actor.featIds, ...actor.spellIds]) {
-    if (isHealing(type)) continue;
+    if (isHealing(type) || isSupport(type) || type === "chromaticOrb") continue;
     const foe = game.targets(type)[0];
     if (foe) return type === "missile" ? game.focusedMissiles(foe) : { type, tile: foe.tile };
   }

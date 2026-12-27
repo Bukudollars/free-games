@@ -6,20 +6,20 @@ Arena is a separate encounter with its own rules.
 
 **Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Defend, Take Cover, Drink Potion, and End Turn.
 The Ranger's Longbow Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses STR and the equipped mace (1d6 + STR modifier bludgeoning).
-The Wizard uses [Fire Bolt and Magic Missile](MAGIC_RULES.md#wizard-spell-library).
+See the playable [Wizard](classes/WIZARD.md) and [Cleric](classes/CLERIC.md) loadouts.
 The playable bolts scale by power tier. Proficiency follows the bounded accuracy table. Weapon Mastery and upcasting remain design targets.
 
 Fire Bolt (INT, fire) and [Divine Bolt](classes/CLERIC.md#cantrips-level-0) (WIS, radiant) each require 2 AP and 0 MP for a ranged spell attack at range 8, starting at 2d6. Magic Missile costs 2 AP and 3 MP for three automatic force hits at range 8.
 
 Divine Bolt alternates Suzie's embedded `SpellCast` and
-`Blessing` animations without adding a status effect. [Healing Word](classes/CLERIC.md#level-1-healing-spells) costs 1 AP and 3 MP. Cure Wounds costs 2 AP and 3 MP at touch range. Other spells remain planned.
+`Blessing` animations without adding a status effect. [Healing Word](classes/CLERIC.md#level-1-healing-spells) costs 1 AP and 3 MP. Cure Wounds costs 2 AP and 3 MP at touch range. See [starting spell interactions](MAGIC_RULES.md#starting-spell-interactions) for support and attack effects.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
 
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
 game offers Defend (Raise Shield) only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
-Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and proficiency checks are approved
+Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and proficiency checks are approved
 design, pending implementation. [Future feats](#future-weapon-switching-feats)
 are proposals only.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
@@ -252,7 +252,7 @@ Finalize pending actions, outcomes, victory progression and expiring combat effe
 
 The temporary development scheduler requests exactly one [rest](REST_RULES.md#8-temporary-wave-based-rest-system) per successful wave, including the final victory. By default, odd waves request a short rest and even waves a long rest. Wait for resolution before starting another wave. Only the resting system applies rest recovery.
 
-After recovery, if another wave remains, the party regroups for an intermission until the player chooses **Continue**. Living healers can cast known healing spells on themselves or other injured living party members. The group is together, so no movement, range or line-of-sight check applies outside combat. Pay the usual MP cost and use the normal healing roll and HP cap. Healing Word and Cure Wounds cost no charges. Intermission casts spend no AP, take no turn and never trigger another rest. Carry the resulting resources into the next wave. The [fallen ally rule](REST_RULES.md#4-health-recovery) applies before healing becomes available.
+After recovery, if another wave remains, the party regroups for an intermission until the player chooses **Continue**. Each living injured hero may drink their own remaining potion for 0 AP before charges refresh on next-wave entry. During [preparation](MAGIC_RULES.md#preparation), living healers can cast active healing spells on themselves or other injured living party members. The group is together, so no movement, range or line-of-sight check applies outside combat. Pay the usual MP cost and use the normal healing roll and HP cap. Healing Word and Cure Wounds cost no charges. Intermission casts spend no AP, take no turn and never trigger another rest. Carry the resulting resources into the next wave. The [fallen ally rule](REST_RULES.md#4-health-recovery) applies before healing becomes available.
 
 Between-wave equipment management remains free. Preserve the active weapon set unless changed. Resting never replaces consumed items. Each character still receives normal AP at turn start independently of rests.
 
@@ -1082,8 +1082,8 @@ Allow for the following additions without implementing them prematurely.
 - Attacks of opportunity
 - Difficult terrain
 - Elevation
-- Area-of-effect abilities
-- Damage types and resistances
+- Additional area spells beyond [Burning Hands](MAGIC_RULES.md#burning-hands)
+- Additional creature-specific [damage defenses](MAGIC_RULES.md#damage-types)
 - Multiplayer combat
 
 ### Future weapon switching feats
