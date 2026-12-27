@@ -5,7 +5,6 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import libraryUrl from "../animations/UAL1_Standard.glb?url";
 import combatUrl from "../animations/UAL2_Standard.glb?url";
-import { attacks } from "./action";
 
 // Paladin uses a Mixamo skeleton with a separate joint for each weapon.
 const paladinBones = new Map(
@@ -37,7 +36,7 @@ for (const [side, prefix] of [
 }
 
 export async function loadAnimations(scene: Scene) {
-  // Keep the source mannequin outside the arena. Each fighter owns its retargeted clip.
+  // Keep the source mannequin outside the scene. Each fighter owns its retargeted clip.
   const libraries = await Promise.all(
     [libraryUrl, combatUrl].map(async (url) => {
       const library = await LoadAssetContainerAsync(url, scene);
@@ -56,7 +55,7 @@ export async function loadAnimations(scene: Scene) {
     root: TransformNode,
     name: string,
     index: number,
-    requestedClips?: string[],
+    requestedClips: string[],
     embedded: AnimationGroup[] = [],
   ) {
     const avatar = new AnimatorAvatar(name, root, false, false);
@@ -79,18 +78,7 @@ export async function loadAnimations(scene: Scene) {
         )
       : undefined;
     // Retarget only this rig's actions while it is still in its bind pose.
-    const attack = attacks[index];
-    const keys = requestedClips ?? [
-      ready,
-      attack.clip,
-      ...(attack.recovery ? [`${attack.clip}_Rec`] : []),
-      ...(attack.reach ? ["Jog_Fwd_Loop"] : []),
-      "Death01",
-      "Hit_Chest",
-      "Dance_Loop",
-      ...(index < 3 ? ["Consume", "Hit_Knockback"] : []),
-    ];
-    for (const key of keys) {
+    for (const key of requestedClips) {
       const source = sources.get(key);
       if (!source) throw new Error(`Missing animation: ${key}`);
       const group = avatar.retargetAnimationGroup(source, {

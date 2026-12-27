@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { seededRandom, testOptions } from "../src/lib/arena-mode";
+import { seededRandom, testOptions } from "../src/lib/hex/test-mode";
 
 it("keeps simulation and seed parameters inert without an explicit test flag", () => {
   expect(testOptions("?engine=null&seed=99&testMode=false")).toBeNull();

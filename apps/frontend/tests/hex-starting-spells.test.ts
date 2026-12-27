@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { armorClass } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { elements } from "../src/lib/hex/spells";
 import { applyEffect } from "../src/lib/hex/status-effects";
+import { seededRandom } from "../src/lib/hex/test-mode";
 import { skirmishRules } from "./hex-fixture";
 
 function encounter(seed = 1, spell?: import("../src/lib/hex/spells").SpellId) {

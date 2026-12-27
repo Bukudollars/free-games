@@ -33,22 +33,22 @@ The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-referen
 
 ## Combat Actions
 
-Starting [weapon feat](../COMBAT_RULES.md#weapon-feats) — **Aimed Shot**.
+Starting [weapon feat](../docs/rules/attacks.md#weapon-feats) — **Aimed Shot**.
 
 | Action                                      | AP  | Range | Level 1 effect                                        |
 | ------------------------------------------- | --- | ----- | ----------------------------------------------------- |
 | Longbow Shot                                | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
-| [Aimed Shot](../COMBAT_RULES.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
+| [Aimed Shot](../docs/rules/attacks.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
 
 Both shots use the current attack penalty and count as one attack. Aimed Shot adapts [Hunter's Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) to the hex cover system. It requires no prey designation. Heavy cover still increases AC and full cover blocks the shot.
 
 ## Resource Recovery
 
-The Ranger uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes inventory consumables.
+The Ranger uses [standard HP recovery](../REST_RULES.md#health-recovery) and has no mana pool. Resting preserves equipment and never replenishes inventory consumables.
 
 ## Weapon Mastery
 
-Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mastery rules](../COMBAT_RULES.md#weapon-mastery). The Ranger has full mastery. Add 0, 1d4, 2d4 or 3d4 once per proficient weapon hit at levels 1, 5, 11 and 17 respectively, including Aimed Shot. Aimed Shot then Longbow Shot costs 3 AP with net adjustments +2 and −5 before other modifiers. Switching sets preserves the shared attack counter. Action table values describe level 1.
+Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mastery rules](../docs/rules/attacks.md#weapon-mastery). The Ranger has full mastery. Add 0, 1d4, 2d4 or 3d4 once per proficient weapon hit at levels 1, 5, 11 and 17 respectively, including Aimed Shot. Aimed Shot then Longbow Shot costs 3 AP with net adjustments +2 and −5 before other modifiers. Switching sets preserves the shared attack counter. Action table values describe level 1.
 
 ## Progression and Verification
 

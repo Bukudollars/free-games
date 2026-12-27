@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
+import { seededRandom } from "../src/lib/hex/test-mode";
 import { skirmishRules } from "./hex-fixture";
 
 it("grants the documented feats through leveling and leaves enemies without feats", () => {

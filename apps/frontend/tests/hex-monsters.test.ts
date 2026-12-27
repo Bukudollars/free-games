@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
 import { formation } from "../src/lib/hex/encounters";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
+import { seededRandom } from "../src/lib/hex/test-mode";
 
 it("gives repeated monsters separate identities, tiles, rolls and mutable resources", () => {
   const config = structuredClone(rules);

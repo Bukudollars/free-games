@@ -6,9 +6,9 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { expect, it } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { models } from "../src/lib/hex/kaykit";
+import { seededRandom } from "../src/lib/hex/test-mode";
 import { bindWeapons } from "../src/lib/hex/weapon-models";
 import { skirmishRules } from "./hex-fixture";
 

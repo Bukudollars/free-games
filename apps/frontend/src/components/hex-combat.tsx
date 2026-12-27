@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
 import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
@@ -32,6 +31,7 @@ import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
 import type { HexScene } from "@/lib/hex/scene";
 import { type Element, elements, isHealing, isSupport, spellDetail } from "@/lib/hex/spells";
 import { statusDetails } from "@/lib/hex/status-effects";
+import { seededRandom, testOptions } from "@/lib/hex/test-mode";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
 import { HexHotbar } from "./hex-hotbar";

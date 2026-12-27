@@ -23,20 +23,5 @@ export default defineConfig({
     video: "off",
   },
 
-  projects: [
-    {
-      name: "chromium",
-      testIgnore: /rpg-.*\.spec\.ts/,
-    },
-    {
-      name: "gameplay",
-      testMatch: "**/rpg-gameplay.spec.ts",
-    },
-    {
-      name: "visual",
-      testMatch: "**/rpg-visual.spec.ts",
-      workers: 1,
-      timeout: 90000,
-    },
-  ],
+  projects: [{ name: "chromium" }],
 });

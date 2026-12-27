@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { buildHotbar, type SlotId } from "../src/lib/hex/hotbar";
+import { seededRandom } from "../src/lib/hex/test-mode";
 import { skirmishRules } from "./hex-fixture";
 
 function setup(seed: number) {

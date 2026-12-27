@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { armorClass, statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
+import { seededRandom } from "../src/lib/hex/test-mode";
 
 it("resolves starting weapons and supplies independently of spell attacks", () => {
   const hero = (id: number) => statsAtLevel(id, 1, rules);

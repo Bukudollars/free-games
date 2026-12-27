@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { AnimationController } from "../src/lib/hex/animation-controller";
 import { boardLayout } from "../src/lib/hex/board";
 import { modifier, statsAtLevel } from "../src/lib/hex/character";
@@ -7,6 +6,7 @@ import { calculateAttack } from "../src/lib/hex/combat-calculator";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { distance, HexGrid, walkable } from "../src/lib/hex/hex-grid";
+import { seededRandom } from "../src/lib/hex/test-mode";
 import { skirmishRules } from "./hex-fixture";
 
 it("derives the four level-one profiles from their class sheets", () => {

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { distance } from "../src/lib/hex/hex-grid";
+import { seededRandom } from "../src/lib/hex/test-mode";
 import { missileRules } from "./hex-fixture";
 
 function encounter(count = 3) {

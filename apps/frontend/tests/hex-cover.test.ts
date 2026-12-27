@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { protection, sight, supercover } from "../src/lib/hex/cover";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { HexGrid } from "../src/lib/hex/hex-grid";
+import { seededRandom } from "../src/lib/hex/test-mode";
 
 function lane() {
   const rng = vi.fn(seededRandom(2));
