@@ -52,7 +52,12 @@ export async function loadAnimations(scene: Scene) {
       library.animationGroups.map((group) => [group.name, group] as const),
     ),
   );
-  return function bind(root: TransformNode, name: string, index: number) {
+  return function bind(
+    root: TransformNode,
+    name: string,
+    index: number,
+    requestedClips?: string[],
+  ) {
     const avatar = new AnimatorAvatar(name, root, false, false);
     const ready =
       index === 0
@@ -65,7 +70,7 @@ export async function loadAnimations(scene: Scene) {
     const clips = new Map<string, AnimationGroup>();
     // Retarget only this rig's actions while it is still in its bind pose.
     const attack = attacks[index];
-    for (const key of [
+    const defaults = [
       ready,
       attack.clip,
       ...(attack.recovery ? [`${attack.clip}_Rec`] : []),
@@ -74,7 +79,8 @@ export async function loadAnimations(scene: Scene) {
       "Hit_Chest",
       "Dance_Loop",
       ...(index < 3 ? ["Consume", "Hit_Knockback"] : []),
-    ]) {
+    ];
+    for (const key of requestedClips ?? defaults) {
       const source = sources.get(key);
       if (!source) throw new Error(`Missing animation: ${key}`);
       const group = avatar.retargetAnimationGroup(source, {

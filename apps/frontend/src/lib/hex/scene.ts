@@ -1,0 +1,202 @@
+import "@babylonjs/core/Meshes/instancedMesh";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Scene } from "@babylonjs/core/scene";
+import { AnimationController } from "./animation-controller";
+import { boardLayout, type Highlights } from "./board";
+import type { CombatManager, Resolution } from "./combat-manager";
+import { gridMesh } from "./grid-mesh";
+import type { HexTile } from "./hex-grid";
+
+export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, fast: boolean) {
+  const engine = new Engine(canvas, !fast, { preserveDrawingBuffer: true });
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.045, 0.055, 0.1, 1);
+  const { grid, config } = game;
+  const { radius } = grid;
+  const layout = boardLayout(grid);
+  const width = fast ? 640 : /swiftshader|llvmpipe/i.test(engine.getGlInfo().renderer) ? 900 : 1600;
+  engine.setSize(width, Math.round((width * layout.height) / layout.width));
+  const camera = new FreeCamera(
+    "Tactical",
+    new Vector3(0, layout.center + 25 * 0.84, -25 * layout.elevation),
+    scene,
+  );
+  camera.setTarget(new Vector3(0, layout.center, 0));
+  camera.mode = 1;
+  camera.orthoLeft = -layout.width / 2;
+  camera.orthoRight = layout.width / 2;
+  camera.orthoTop = layout.height / 2;
+  camera.orthoBottom = -layout.height / 2;
+  new HemisphericLight("Sky", Vector3.Up(), scene).intensity = 0.78;
+  new DirectionalLight("Sun", new Vector3(1, -2, 1), scene).intensity = 1.1;
+  function paint(hex: string) {
+    const mat = new StandardMaterial(hex, scene);
+    mat.diffuseColor = Color3.FromHexString(hex);
+    mat.specularColor = Color3.Black();
+    return mat;
+  }
+  const ground = CreateBox(
+    "Plaza",
+    { width: layout.width * 1.4, depth: layout.height * 2, height: 0.1 },
+    scene,
+  );
+  ground.position.y = -0.065;
+  ground.material = paint("#263145");
+  let board = grid;
+  const draw = gridMesh(scene, grid, config.colors);
+  const block = CreateBox(
+    "Barricade",
+    { width: 1.16 * radius, height: 0.7 * radius, depth: 1.06 * radius },
+    scene,
+  );
+  block.material = paint("#505972");
+  const cap = CreateBox(
+    "Hazard stripe",
+    { width: 1.18 * radius, height: 0.06 * radius, depth: 0.27 * radius },
+    scene,
+  );
+  cap.material = paint("#fc9950");
+  block.setEnabled(false);
+  cap.setEnabled(false);
+  for (const tile of grid.tiles.filter((t) => t.blocked)) {
+    const { x, z } = grid.world(tile);
+    for (const source of [block, cap]) {
+      const mesh = source.createInstance(source.name);
+      mesh.position.set(x, (source === block ? 0.36 : 0.73) * radius, z);
+      mesh.setEnabled(true);
+    }
+  }
+  function position(tile: HexTile) {
+    const { x, z } = grid.world(tile);
+    return new Vector3(x, 0.05 * radius, z);
+  }
+  const bases = game.units.map((unit) => {
+    const base = CreateCylinder("Team", { height: 0.05, diameter: 1.14, tessellation: 24 }, scene);
+    base.material = paint(unit.player ? config.colors.player : config.colors.enemy);
+    return base;
+  });
+  const bodies = game.units.map((unit) => {
+    const body = new TransformNode(unit.name, scene);
+    body.scaling.setAll(radius);
+    const pawn = CreateCylinder(
+      "Pawn",
+      { height: 1.25, diameterTop: 0.54, diameterBottom: 0.8, tessellation: 8 },
+      scene,
+    );
+    pawn.parent = body;
+    pawn.position.y = 0.65;
+    pawn.material = bases[unit.id].material;
+    const head = CreateBox("Helmet", { size: 0.53 }, scene);
+    head.parent = body;
+    head.position.y = 1.45;
+    head.material = paint("#dedfea");
+    const base = bases[unit.id];
+    base.parent = body;
+    return body;
+  });
+  const controllers = bodies.map(() => new AnimationController());
+  function reset(state: CombatManager) {
+    board = state.grid;
+    for (const unit of state.units) {
+      const body = bodies[unit.id];
+      body.position.copyFrom(position(unit.tile));
+      body.rotation.y = unit.player ? -Math.PI / 2 : Math.PI / 2;
+      body.setEnabled(unit.hp > 0);
+      controllers[unit.id].idle();
+    }
+  }
+  reset(game);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const ready = (async () => {
+    if (!fast) {
+      const { loadModels } = await import("./models");
+      if (!scene.isDisposed) await loadModels(scene, grid, bodies, controllers);
+    }
+    if (scene.isDisposed) return;
+    await scene.whenReadyAsync();
+    if (scene.isDisposed) return;
+    if (fast) scene.render();
+    else engine.runRenderLoop(() => scene.render());
+  })();
+  let pending = 0;
+  let finish: (() => void) | undefined;
+  function turn(from: number, to: number, t: number) {
+    const delta = to - from;
+    return from + Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, t);
+  }
+  function play(event: Resolution): Promise<void> {
+    if (event.type === "end") return Promise.resolve();
+    const { actor } = event;
+    const body = bodies[actor],
+      animation = controllers[actor];
+    const origin = position(event.from);
+    const route =
+      event.type === "move" ? [origin, ...event.path.map(position)] : [origin, position(event.to)];
+    const duration = event.type === "move" ? event.path.length * 220 : event.dead ? 1270 : 850;
+    const start = performance.now();
+    if (event.type === "move") animation.walk();
+    return new Promise((resolve) => {
+      finish = resolve;
+      function sample(now: number) {
+        const elapsed = fast || reduced.matches ? duration : Math.max(0, now - start);
+        const progress = Math.min(1, elapsed / duration);
+        if (event.type === "move") {
+          const step = progress * (route.length - 1);
+          const i = Math.min(route.length - 2, Math.floor(step));
+          const a = route[i],
+            b = route[i + 1];
+          Vector3.LerpToRef(a, b, step - i, body.position);
+          const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+          const previous = i ? Math.atan2(route[i - 1].x - a.x, route[i - 1].z - a.z) : startAngle;
+          body.rotation.y = turn(previous, yaw, (step - i) * 3);
+        } else if (event.type === "attack") {
+          const { target, damage, dead } = event;
+          const yaw = Math.atan2(origin.x - route[1].x, origin.z - route[1].z);
+          body.rotation.y = turn(startAngle, yaw, elapsed / 120);
+          bodies[target].rotation.y = turn(targetAngle, yaw + Math.PI, elapsed / 120);
+          animation.strike(event.alternate, Math.min(1, elapsed / 800));
+          if (damage && elapsed >= 250)
+            controllers[target].react(dead, Math.min(1, (elapsed - 250) / (dead ? 1000 : 550)));
+          if (progress === 1) {
+            if (dead) bodies[target].setEnabled(false);
+            else controllers[target].idle();
+          }
+        }
+        if (progress < 1) {
+          pending = requestAnimationFrame(sample);
+          return;
+        }
+        animation.idle();
+        finish = undefined;
+        resolve();
+      }
+      const startAngle = body.rotation.y;
+      const targetAngle = event.type === "attack" ? bodies[event.target].rotation.y : 0;
+      sample(start);
+    });
+  }
+  return {
+    ready,
+    play,
+    reset,
+    highlight(data: Highlights) {
+      draw(data, board);
+      if (fast && !scene.isDisposed) scene.render();
+    },
+    dispose() {
+      cancelAnimationFrame(pending);
+      finish?.();
+      engine.dispose();
+    },
+  };
+}
+export type HexScene = ReturnType<typeof createHexScene>;

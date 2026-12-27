@@ -1,0 +1,423 @@
+import {
+  ChevronRight,
+  Footprints,
+  Hexagon,
+  LoaderCircle,
+  RotateCcw,
+  Swords,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { seededRandom, testOptions } from "@/lib/arena-mode";
+import { boardLayout, type Mode } from "@/lib/hex/board";
+import { attackPenalty } from "@/lib/hex/combat-calculator";
+import { CombatManager, type Command } from "@/lib/hex/combat-manager";
+import { enemyAction } from "@/lib/hex/enemy-ai";
+import { directions, type HexTile } from "@/lib/hex/hex-grid";
+import type { HexScene } from "@/lib/hex/scene";
+import { useGameDialog } from "./game-dialog";
+import { Button } from "./ui/button";
+
+function start() {
+  const seed = new URLSearchParams(window.location.search).get("seed");
+  const mode = testOptions(window.location.search);
+  return new CombatManager(
+    seed !== null || mode ? seededRandom(Number(seed ?? mode?.seed)) : Math.random,
+  );
+}
+
+// Keep the previous HUD visible while Babylon plays a resolved command.
+function snapshot(game: CombatManager) {
+  return {
+    active: { ...game.active },
+    order: game.turns.order.map((unit) => ({ ...unit })),
+    round: game.turns.round,
+    result: game.result,
+    log: game.log
+      .slice(-60)
+      .reverse()
+      .map((text, index) => ({ text, id: game.log.length - index })),
+    moves: game.reachable(),
+    targets: game.targets().map((u) => u.tile),
+  };
+}
+export function CombatUI({ close }: { close: () => void }) {
+  const { dialogProps, fullscreenButton } = useGameDialog(close);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<HexScene | null>(null);
+  const [initial] = useState(start);
+  const current = useRef(initial);
+  const [view, setView] = useState(() => snapshot(initial));
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [mode, select] = useState<Mode>(null);
+  const [hover, setHover] = useState<HexTile>();
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  const game = current.current;
+  const { active, order, round, log, result, moves, targets } = view;
+  const layout = boardLayout(game.grid);
+  const canAct = status === "ready" && !busy && !result && active.player;
+  const path =
+    canAct && mode === "move" && hover && moves.has(hover)
+      ? (game.paths.path(active.tile, hover) ?? [])
+      : [];
+  const cancel = useCallback(() => {
+    select(null);
+    setHover(undefined);
+  }, []);
+  const resolve = useCallback(
+    async (command?: Command) => {
+      const renderer = scene.current;
+      if (!renderer || locked.current) return;
+      const match = current.current;
+      locked.current = true;
+      setBusy(true);
+      cancel();
+      let next = command;
+      try {
+        while (!match.result && (next || !match.active.player)) {
+          const action = match.execute(next ?? enemyAction(match));
+          if (!action) break;
+          await renderer.play(action);
+          if (scene.current !== renderer) return;
+          setView(snapshot(match));
+          next = undefined;
+        }
+      } finally {
+        if (scene.current === renderer) {
+          locked.current = false;
+          setBusy(false);
+          if (!match.result) select(match.targets().length ? "attack" : "move");
+        }
+      }
+    },
+    [cancel],
+  );
+  useEffect(() => {
+    let disposed = false;
+    async function init() {
+      const { createHexScene } = await import("@/lib/hex/scene");
+      if (disposed || !canvas.current) return;
+      const renderer = createHexScene(
+        canvas.current,
+        initial,
+        !!testOptions(window.location.search),
+      );
+      scene.current = renderer;
+      await renderer.ready;
+      if (disposed) return;
+      setStatus("ready");
+      await resolve();
+    }
+    void init().catch((error) => {
+      if (!disposed) {
+        console.error("Unable to start hex scene", error);
+        setStatus("error");
+      }
+    });
+    return () => {
+      disposed = true;
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, [initial, resolve]);
+  useEffect(() => {
+    if (status !== "ready") return;
+    scene.current?.highlight({
+      selected: result || busy ? undefined : active.tile,
+      moves: canAct && mode === "move" ? moves : new Map(),
+      targets: canAct && mode === "attack" ? targets : [],
+      hover: canAct ? hover : undefined,
+      path,
+    });
+  });
+  function restart() {
+    if (locked.current || !scene.current) return;
+    const fresh = start();
+    current.current = fresh;
+    scene.current.reset(fresh);
+    setView(snapshot(fresh));
+    void resolve();
+  }
+  function confirm(tile?: HexTile) {
+    if (!canAct || !tile) return;
+    if (tile === active.tile) {
+      select(targets.length ? "attack" : "move");
+      return;
+    }
+    if (mode === "move" && moves.has(tile)) void resolve({ type: "move", tile });
+    if (mode === "attack" && targets.includes(tile)) void resolve({ type: "attack", tile });
+  }
+  function pick(event: { clientX: number; clientY: number }) {
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!rect) return;
+    return layout.pick(
+      (event.clientX - rect.left) / rect.width,
+      (event.clientY - rect.top) / rect.height,
+    );
+  }
+  const penalty = attackPenalty(active, game.config);
+  const hint =
+    result ??
+    (busy
+      ? `${active.name} is acting…`
+      : mode === "move"
+        ? path.length
+          ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+          : "Choose a blue hex to move"
+        : mode === "attack"
+          ? targets.length
+            ? "Choose a red target"
+            : "No adjacent targets"
+          : "Select the Knight or choose an action");
+  return (
+    <dialog
+      {...dialogProps}
+      onCancel={(event) => {
+        if (mode || busy) {
+          event.preventDefault();
+          cancel();
+        } else dialogProps.onCancel(event);
+      }}
+      aria-label="Hex Tactics"
+      data-testid="hex-dialog"
+      className="hex-dialog m-auto w-[min(96vw,1380px)] max-w-none rounded-2xl border bg-card text-foreground backdrop:bg-black/85"
+    >
+      <header className="flex items-center gap-2 border-b px-3 py-2">
+        <Hexagon className="text-primary" />
+        <h2 className="mr-auto text-lg font-bold">Hex Tactics</h2>
+        <span className="text-xs text-muted-foreground sm:text-sm">Round {round}</span>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Restart combat"
+          disabled={busy || status !== "ready"}
+          onClick={restart}
+        >
+          <RotateCcw />
+        </Button>
+        {fullscreenButton}
+        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={close}>
+          <X />
+        </Button>
+      </header>
+      <div className="hex-layout">
+        <section className="hex-play">
+          <div className="hex-field bg-background">
+            <div
+              className="hex-map relative"
+              style={{ "--aspect": layout.width / layout.height } as React.CSSProperties}
+            >
+              <canvas
+                ref={canvas}
+                aria-label="Combat grid"
+                data-testid="hex-board"
+                tabIndex={0}
+                className="absolute inset-0 size-full touch-none select-none outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-primary [image-rendering:auto]!"
+                onPointerMove={(e) => {
+                  if (canAct) setHover(pick(e));
+                }}
+                onPointerLeave={() => setHover(undefined)}
+                onClick={(e) => confirm(pick(e))}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  cancel();
+                }}
+                onKeyDown={(e) => {
+                  if (!canAct) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    confirm(hover ?? active.tile);
+                    return;
+                  }
+                  const index = [
+                    "ArrowRight",
+                    "ArrowLeft",
+                    "ArrowUp",
+                    "ArrowDown",
+                    "q",
+                    "e",
+                    "a",
+                    "d",
+                    "z",
+                    "c",
+                  ].indexOf(e.key);
+                  if (index < 0) return;
+                  e.preventDefault();
+                  const [dq, dr] = directions[[0, 3, 5, 2, 4, 5, 3, 0, 2, 1][index]];
+                  const tile = hover ?? active.tile;
+                  setHover(game.grid.at(tile.q + dq, tile.r + dr) ?? tile);
+                }}
+              />
+              {status === "ready" &&
+                !busy &&
+                order.map((u) => {
+                  const pos = layout.project(u.tile);
+                  return (
+                    <button
+                      type="button"
+                      key={u.id}
+                      data-testid={`hex-unit-${u.id}`}
+                      aria-label={`${u.name}, ${u.hp} HP`}
+                      onPointerEnter={() => setHover(u.tile)}
+                      onPointerLeave={() => setHover(undefined)}
+                      onClick={() => confirm(u.tile)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        cancel();
+                      }}
+                      className="absolute -translate-x-1/2 rounded bg-background/95 px-1 text-[clamp(9px,1.45cqw,13px)] font-bold shadow"
+                      style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
+                    >
+                      <span className="hex-name">{u.name} </span>
+                      {u.hp}
+                      <span
+                        className="block h-0.5"
+                        style={{
+                          background: u.player
+                            ? game.config.colors.player
+                            : game.config.colors.enemy,
+                          width: `${(100 * u.hp) / u.maxHP}%`,
+                        }}
+                      />
+                    </button>
+                  );
+                })}
+              {status !== "ready" && (
+                <div
+                  role="status"
+                  className="absolute inset-0 flex items-center justify-center gap-2 bg-background/90 text-sm"
+                >
+                  {status === "loading" ? (
+                    <>
+                      <LoaderCircle className="animate-spin" />
+                      Preparing the battlefield…
+                    </>
+                  ) : (
+                    "Unable to load the battlefield. Check WebGL and reopen."
+                  )}
+                </div>
+              )}
+              {result && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/70">
+                  <h3 className="text-3xl font-bold">{result}</h3>
+                  <Button onClick={restart}>Play again</Button>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3">
+            <span
+              className="w-full text-center text-xs text-muted-foreground lg:mr-auto lg:w-auto"
+              aria-live="polite"
+            >
+              {status === "error" ? "Scene unavailable" : status === "ready" ? hint : "Loading…"}
+            </span>
+            <Button
+              size="sm"
+              variant={mode === "move" ? "default" : "secondary"}
+              aria-pressed={mode === "move"}
+              disabled={!canAct || !moves.size}
+              onClick={() => select("move")}
+            >
+              <Footprints />
+              Move
+            </Button>
+            <Button
+              size="sm"
+              variant={mode === "attack" ? "default" : "secondary"}
+              aria-pressed={mode === "attack"}
+              disabled={!canAct || !targets.length}
+              onClick={() => select("attack")}
+            >
+              <Swords />
+              Attack
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canAct}
+              onClick={() => void resolve({ type: "end" })}
+            >
+              End Turn
+              <ChevronRight />
+            </Button>
+          </div>
+        </section>
+        <aside className="hex-hud flex min-h-0 flex-col gap-3 p-3">
+          <div>
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold">{active.name}</h3>
+              <span className="ml-auto mr-2 text-xs text-muted-foreground">{active.ap} AP</span>
+              <div role="img" aria-label={`${active.ap} action points`} className="flex gap-1">
+                {Array.from({ length: game.config.actions }, (_, i) => (
+                  <Hexagon
+                    key={String(i + 1)}
+                    className={
+                      i < active.ap
+                        ? "size-4 fill-primary text-primary"
+                        : "size-4 text-muted-foreground"
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="my-2 h-1.5 overflow-hidden rounded bg-muted">
+              <div
+                className="h-full bg-primary"
+                style={{ width: `${(active.hp * 100) / active.maxHP}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-xs">
+              <strong>
+                {active.hp}/{active.maxHP} HP
+              </strong>
+              <span>AC {active.ac}</span>
+              <span>Speed {active.speed}</span>
+              <span>
+                Atk {active.attackBonus - penalty >= 0 ? "+" : ""}
+                {active.attackBonus - penalty}
+              </span>
+            </div>
+          </div>
+          <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
+            Weapon 1d{active.weaponDie} + {active.damageBonus} · Penalty −{penalty}
+          </div>
+          <div className="border-t pt-2">
+            <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+              Initiative
+            </h4>
+            <ol className="hex-order flex flex-col gap-1">
+              {order.map((u) => (
+                <li
+                  className={`flex items-center gap-2 rounded-md px-2 py-1 text-xs ${active.id === u.id ? "bg-primary/15 font-bold" : "bg-muted"}`}
+                  key={u.id}
+                >
+                  <span className="text-muted-foreground">{u.initiative}</span>
+                  {u.name}
+                  <span className="ml-auto">{u.hp} HP</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <section className="flex min-h-0 flex-1 flex-col border-t pt-2">
+            <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+              Combat log
+            </h4>
+            <ol
+              key={log[0]?.id}
+              data-testid="hex-log"
+              className="overflow-y-auto text-xs leading-relaxed text-muted-foreground"
+            >
+              {log.map((line) => (
+                <li key={line.id} className="border-b py-1.5 first:text-foreground">
+                  {line.text}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </aside>
+      </div>
+    </dialog>
+  );
+}

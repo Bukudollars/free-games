@@ -1,0 +1,27 @@
+import type { PlayAnimation } from "../animations";
+
+export const animationMap = {
+  Idle: "Idle_Loop",
+  Walk: "Walk_Loop",
+  Attack1: "Sword_Regular_A",
+  Attack2: "Sword_Regular_B",
+  Hit: "Hit_Chest",
+  Death: "Death01",
+};
+export class AnimationController {
+  constructor(private play?: PlayAnimation) {}
+  idle() {
+    this.play?.();
+  }
+  walk() {
+    this.play?.(animationMap.Walk);
+  }
+  strike(alternate: boolean, t: number) {
+    const key = alternate ? animationMap.Attack2 : animationMap.Attack1;
+    if (t < 0.64) this.play?.(key, t / 0.64);
+    else this.play?.(`${key}_Rec`, (t - 0.64) / 0.36);
+  }
+  react(dead: boolean, t: number) {
+    this.play?.(dead ? animationMap.Death : animationMap.Hit, t);
+  }
+}

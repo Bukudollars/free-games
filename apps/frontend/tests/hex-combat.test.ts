@@ -1,0 +1,98 @@
+import { expect, it } from "vitest";
+import { seededRandom } from "../src/lib/arena-mode";
+import { boardLayout } from "../src/lib/hex/board";
+import { modifier } from "../src/lib/hex/character";
+import { calculateAttack } from "../src/lib/hex/combat-calculator";
+import { CombatManager } from "../src/lib/hex/combat-manager";
+import { enemyAction } from "../src/lib/hex/enemy-ai";
+import { distance, HexGrid, walkable } from "../src/lib/hex/hex-grid";
+
+it("round trips each axial center through world and pointer coordinates", () => {
+  const grid = new HexGrid(9, 7, 1.25),
+    layout = boardLayout(grid);
+  for (const tile of grid.tiles) {
+    const { x, z } = grid.world(tile),
+      { left, top } = layout.project(tile);
+    expect(grid.fromWorld(x, z)).toBe(tile);
+    expect(layout.pick(left, top)).toBe(tile);
+  }
+  const center = grid.tiles[31];
+  expect(grid.neighbors(center)).toHaveLength(6);
+  for (const neighbor of grid.neighbors(center)) expect(distance(center, neighbor)).toBe(1);
+  expect(grid.fromWorld(100, 100)).toBeUndefined();
+});
+
+it("matches A* to bounded movement costs and rejects illegal actions without spending AP", () => {
+  const game = new CombatManager(seededRandom(1337)),
+    knight = game.active;
+  for (const [tile, cost] of game.reachable()) {
+    const path = game.paths.path(knight.tile, tile);
+    expect(path).toHaveLength(cost);
+    expect(path?.every(walkable)).toBe(true);
+    expect(cost).toBeLessThanOrEqual(6);
+  }
+  for (const tile of [game.units[1].tile, game.grid.tiles[51], game.grid.tiles[143]]) {
+    expect(game.execute({ type: "move", tile })).toBeNull();
+    expect(game.execute({ type: "attack", tile })).toBeNull();
+  }
+  expect(knight.ap).toBe(3);
+});
+
+it("applies degree thresholds, natural shifts, minimum and doubled damage", () => {
+  const game = new CombatManager(() => 0);
+  const [hero, imp] = game.units;
+  expect(modifier(9)).toBe(-1);
+  const attack = (roll: number, ac: number) =>
+    calculateAttack(
+      { ...hero, damageBonus: -10 },
+      { ...imp, ac },
+      game.config,
+      () => (roll - 0.5) / 20,
+    );
+  expect(attack(10, 26).degree).toBe("Critical failure");
+  expect(attack(10, 17).degree).toBe("Failure");
+  expect(attack(10, 16)).toMatchObject({ degree: "Success", damage: 1 });
+  expect(attack(10, 6)).toMatchObject({ degree: "Critical success", damage: 2 });
+  expect(attack(20, 27).degree).toBe("Success");
+  expect(attack(1, 7).degree).toBe("Failure");
+});
+
+it("alternates attacks, exhausts AP and resets penalties next turn", () => {
+  const game = new CombatManager(() => 0);
+  const [hero, imp] = game.units;
+  imp.tile.occupant = null;
+  imp.tile = game.grid.neighbors(hero.tile)[0];
+  imp.tile.occupant = imp.id;
+  for (const penalty of [0, 5, 10]) {
+    expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
+      alternate: penalty === 5,
+    });
+    expect(game.log.some((line) => line.includes(`− ${penalty} =`))).toBe(true);
+  }
+  expect(game.active).toBe(imp);
+  game.execute({ type: "end" });
+  game.execute({ type: "end" });
+  expect(game.active).toMatchObject({ id: 0, attacks: 0, ap: 3 });
+});
+
+it.each([
+  [1337, "Defeat"],
+  [1340, "Victory"],
+] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
+  const game = new CombatManager(seededRandom(seed));
+  for (const id of [79, 92])
+    expect(game.execute({ type: "move", tile: game.grid.tiles[id] })).toBeTruthy();
+  for (let n = 0; n < 80 && !game.result; n++) {
+    const target = game.targets()[0];
+    expect(
+      game.execute(game.active.player ? { type: "attack", tile: target.tile } : enemyAction(game)),
+    ).toBeTruthy();
+  }
+  expect(game.result).toBe(result);
+  expect(game.turns.order).toEqual(expect.arrayContaining(game.units.filter((u) => u.hp)));
+  for (const unit of game.units.filter((u) => !u.hp)) {
+    expect(game.turns.order).not.toContain(unit);
+    expect(unit.tile.occupant).not.toBe(unit.id);
+  }
+  expect(game.execute({ type: "end" })).toBeNull();
+});

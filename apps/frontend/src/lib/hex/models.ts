@@ -1,0 +1,90 @@
+import "@babylonjs/loaders/glTF/2.0";
+import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Axis } from "@babylonjs/core/Maths/math.axis";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Scene } from "@babylonjs/core/scene";
+import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader";
+import { loadAnimations } from "../animations";
+import { AnimationController, animationMap } from "./animation-controller";
+import { party } from "./character";
+import type { HexGrid } from "./hex-grid";
+
+const assets = import.meta.glob<string>("../../models/{Paladin,Imp,Puglin,Downtown}.glb", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+const rigs = [
+  { file: "Paladin", index: 0 },
+  { file: "Imp", index: 3 },
+  { file: "Puglin", index: 4 },
+];
+async function load(scene: Scene, name: string) {
+  const url = assets[`../../models/${name}.glb`];
+  if (!url) throw Error(`${name} is not installed`);
+  return ImportMeshAsync(url, scene, {
+    pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
+  });
+}
+
+async function terrain(scene: Scene, grid: HexGrid) {
+  const { transformNodes, meshes } = await load(scene, "Downtown");
+  if (scene.isDisposed) return;
+  // Widen the road to fit the board. Keep sidewalks, bollards and facades outside play.
+  const back = grid.depth / 2 + 1;
+  const scale = (grid.width + 4) / 18;
+  for (const node of [...transformNodes, ...meshes]) {
+    if (node.parent !== meshes[0]) continue;
+    if (node.name === "Street_2Lane") {
+      node.scaling.x *= scale;
+      node.position.x *= scale;
+      node.scaling.z = back / 3;
+      node.scaling.y = 0.15;
+      node.position.y = 0.0225;
+    } else if (node.name.startsWith("Building_")) node.position.z = back + 1.6;
+    else if (node.name.startsWith("Prop_Bollard") || node.name.startsWith("Prop_Planter")) {
+      node.position.z = Math.sign(node.position.z) * (back + 0.52);
+      node.position.y = 0.02;
+    } else if (node.name.startsWith("Decal_")) node.setEnabled(false);
+  }
+}
+export async function loadModels(
+  scene: Scene,
+  grid: HexGrid,
+  bodies: TransformNode[],
+  controllers: AnimationController[],
+) {
+  const library = loadAnimations(scene).catch(() => undefined);
+  const results = await Promise.allSettled([
+    terrain(scene, grid),
+    ...bodies.map(async (body, i) => {
+      const placeholder = body.getChildMeshes().filter((mesh) => mesh.name !== "Team");
+      const { file, index } = rigs[i];
+      const { meshes } = await load(scene, file);
+      if (scene.isDisposed) return;
+      const root = meshes[0];
+      root.setEnabled(false);
+      const bind = await library;
+      if (!bind || scene.isDisposed) return;
+      const play = bind(root, party[i].name, index, [
+        ...Object.values(animationMap),
+        ...(index === 0 ? ["Sword_Idle"] : []),
+        `${animationMap.Attack1}_Rec`,
+        `${animationMap.Attack2}_Rec`,
+      ]);
+      controllers[i] = new AnimationController(play);
+      for (const mesh of meshes)
+        if (mesh.material instanceof PBRMaterial)
+          mesh.material.directIntensity = i === 0 ? 3 : 1.55;
+      root.scaling.scaleInPlace(i === 2 ? 1.68 : 1.08);
+      root.parent = body;
+      root.rotate(Axis.Y, Math.PI);
+      root.setEnabled(true);
+      for (const mesh of placeholder) mesh.dispose();
+    }),
+  ]);
+  if (!scene.isDisposed)
+    for (const result of results)
+      if (result.status === "rejected") console.warn("Hex scene using fallback", result.reason);
+}

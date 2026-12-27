@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Gamepad2,
   Heart,
+  Hexagon,
   History,
   LayoutGrid,
   Play,
@@ -15,6 +16,7 @@ import {
 import { useState } from "react";
 import { Art } from "./components/art";
 import { Battle } from "./components/battle";
+import { CombatUI } from "./components/hex-combat";
 import { Player } from "./components/player";
 import { Solitaire } from "./components/solitaire";
 import { Button } from "./components/ui/button";
@@ -30,6 +32,7 @@ const games = [
   ["Alien Attack", "Shooter", "Defend your base from waves of aliens."],
   ["Solitaire", "Cards", "Classic Klondike. Stack the suits from ace to king."],
   ["Rune Arena", "RPG", "Lead three heroes in turn-based combat."],
+  ["Hex Tactics", "RPG", "Outmaneuver two enemies in a tactical skirmish."],
 ];
 function useList(key: string) {
   const [ids, set] = useState<number[]>(() => JSON.parse(localStorage.getItem(key) ?? "[]"));
@@ -54,7 +57,11 @@ export function App() {
     setActive(id);
   }
   const ids =
-    tab === "Favorites" ? favorites : tab === "Recent" ? recent : [9, 8, 1, 2, 3, 4, 5, 6, 7, 0];
+    tab === "Favorites"
+      ? favorites
+      : tab === "Recent"
+        ? recent
+        : [9, 10, 8, 1, 2, 3, 4, 5, 6, 7, 0];
   const visible = ids.filter(
     (i) =>
       (category === "All" || games[i][1] === category) &&
@@ -200,12 +207,19 @@ export function App() {
             >
               <button
                 type="button"
-                data-testid={i === 9 ? "rpg-launch" : undefined}
+                data-testid={i === 9 ? "rpg-launch" : i === 10 ? "hex-launch" : undefined}
                 className="block w-full text-left focus-visible:outline-offset-[-4px]"
                 onClick={() => play(i)}
               >
                 <div className="relative aspect-video">
-                  {i === 9 ? (
+                  {i === 10 ? (
+                    <div className="grid size-full place-items-center bg-radial from-teal-500 via-sky-900 to-slate-950 text-cyan-100">
+                      <div className="relative grid size-full place-items-center">
+                        <Hexagon className="absolute" size="77%" strokeWidth={0.7} />
+                        <Swords className="absolute" size="38%" />
+                      </div>
+                    </div>
+                  ) : i === 9 ? (
                     <div className="grid size-full place-items-center bg-radial from-indigo-500 via-indigo-900 to-slate-950 text-amber-200">
                       <Swords size="55%" strokeWidth={1.5} />
                     </div>
@@ -265,7 +279,9 @@ export function App() {
                 : "Tap a heart to save a game here."}
           </p>
         )}
-        {active === 9 ? (
+        {active === 10 ? (
+          <CombatUI close={() => setActive(null)} />
+        ) : active === 9 ? (
           <Battle close={() => setActive(null)} />
         ) : active === 8 ? (
           <Solitaire close={() => setActive(null)} />
