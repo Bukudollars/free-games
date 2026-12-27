@@ -20,7 +20,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
 import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
-import { attackPenalty } from "@/lib/hex/combat-calculator";
+import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
 import { protection } from "@/lib/hex/cover";
 import { enemyAction } from "@/lib/hex/enemy-ai";
@@ -59,6 +59,7 @@ function snapshot(game: CombatManager) {
     }
   return {
     active: { ...game.active },
+    threats: game.units.map((u) => game.threatPenalty(u)),
     party: game.units.filter((u) => u.player).map((u) => ({ ...u })),
     order: game.turns.order.map((unit) => ({ ...unit })),
     round: game.turns.round,
@@ -308,7 +309,13 @@ export function CombatUI({ close }: { close: () => void }) {
       (event.clientY - rect.top) / rect.height,
     );
   }
-  const penalty = attackPenalty(active, game.config);
+  const threat = view.threats[active.id];
+  const { penalty, total: basicPenalty } = totalAttackPenalty(
+    active,
+    "attack",
+    game.config,
+    threat,
+  );
   const { sides, bonus } = game.config.equipment.healingPotion;
   const potionDice = `2d${sides}+${bonus}`;
   const potionHint = !active.potionCharges
@@ -495,6 +502,7 @@ export function CombatUI({ close }: { close: () => void }) {
         <CharacterSheet
           party={view.party}
           selected={inspected}
+          threat={view.threats[inspected.id]}
           actingId={result ? undefined : active.id}
           portrait={portrait}
           config={game.config}
@@ -772,8 +780,11 @@ export function CombatUI({ close }: { close: () => void }) {
                           {aim.ignored ? "ignored (+0)" : `+${aim.bonus}`} · AC {stats.ac}
                         </div>
                         <div>
-                          Atk {stats.attackBonus} + {stats.aimBonus} − {stats.penalty} ={" "}
-                          {stats.modifier >= 0 ? "+" : ""}
+                          Atk {stats.attackBonus} + {stats.aimBonus} − {stats.penalty}
+                          {stats.adjacentPenalty
+                            ? ` − ${stats.adjacentPenalty} (adjacent hostile)`
+                            : ""}{" "}
+                          = {stats.modifier >= 0 ? "+" : ""}
                           {stats.modifier}
                         </div>
                         <div>
@@ -1077,11 +1088,15 @@ export function CombatUI({ close }: { close: () => void }) {
                 {active.defenseBonus > 0 && ` (+${active.defenseBonus})`}
               </span>
               <span>Speed {active.speed}</span>
-              <span>
-                Atk {active.attackBonus - penalty >= 0 ? "+" : ""}
-                {active.attackBonus - penalty}
-              </span>
+              <span>Atk {signed(active.attackBonus - basicPenalty)}</span>
             </div>
+            {threat > 0 &&
+              (active.attack !== "melee" ||
+                active.spellIds.some((id) => isRangedAttack(active, id, game.config))) && (
+                <p className="text-xs font-medium text-destructive" data-testid="hex-threat">
+                  Adjacent hostile · −{threat} to ranged attacks
+                </p>
+              )}
             {active.maxMP > 0 && (
               <div className="mt-1 flex items-center gap-2 text-xs">
                 <meter
@@ -1103,13 +1118,13 @@ export function CombatUI({ close }: { close: () => void }) {
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
             {active.attackLabel} {active.weaponDice}d{active.weaponDie}
-            {active.attack === "bolt" ? " fire · 0 MP" : ` ${signed(active.damageBonus)}`} · Penalty
-            −{penalty}
+            {active.attack === "bolt" ? " fire · 0 MP" : ` ${signed(active.damageBonus)}`} ·
+            Multiple attacks −{penalty}
           </div>
           {active.spellIds.includes("divine") && (
             <div className="text-xs">
-              {divine.name} · Cantrip · 0 MP · {signed((active.spellAttackBonus ?? 0) - penalty)} to
-              hit · 1d
+              {divine.name} · Cantrip · 0 MP ·{" "}
+              {signed((active.spellAttackBonus ?? 0) - penalty - threat)} to hit · 1d
               {divine.die} radiant · Range {divine.range}
             </div>
           )}

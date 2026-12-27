@@ -75,7 +75,7 @@ Use the permanent attribute score for maximum MP. Class level and spell level ar
 
 `Spell Attack Bonus = Spellcasting Modifier + Proficiency Bonus`
 
-`Spell Attack Roll = 1d20 + Spellcasting Modifier + Proficiency Bonus - Multiple Attack Penalty`
+`Spell Attack Roll = 1d20 + Spellcasting Modifier + Proficiency Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty`
 
 `Spell Save DC = 8 + Spellcasting Modifier + Proficiency Bonus`
 
@@ -261,9 +261,9 @@ Reaction spells require reaction support. Until that system exists, their entrie
 
 ## Spell Attack Rolls
 
-`Spell Attack Roll = 1d20 + Spellcasting Modifier + Proficiency Bonus - Multiple Attack Penalty`
+`Spell Attack Roll = 1d20 + Spellcasting Modifier + Proficiency Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty`
 
-Resolve against the target's effective AC.
+Resolve against the target's effective AC. Use the [adjacent hostile penalty](COMBAT_RULES.md#ranged-attacks-in-melee) once for ranged spell attack rolls (2 when threatened, otherwise 0). Melee spells, saving throws, automatic hits and healing are unaffected. This changes neither save DC nor resource costs.
 
 ## Degrees of Success
 

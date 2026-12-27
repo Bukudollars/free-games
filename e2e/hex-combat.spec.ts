@@ -613,3 +613,18 @@ test("Switching weapons previews, cancels and changes legal attacks", async ({ p
   await id("set-1").click();
   await expect(id("turn")).toContainText("Mage");
 });
+
+test("Threatened Cleric sees the ranged penalty only on Divine Bolt", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=27");
+  const id = (name: string) => page.getByTestId(`hex-${name}`);
+  await id("launch").click();
+  await expect(id("threat")).toContainText("−2 to ranged attacks");
+  await id("unit-1").click();
+  await id("action-attack").focus();
+  await expect(id("odds")).toContainText("= +4");
+  await expect(id("odds")).not.toContainText("adjacent hostile");
+  await id("action-divine").focus();
+  await expect(id("odds")).toContainText("− 2 (adjacent hostile) = +3");
+  await id("action-divine").press("Enter");
+  await expect(id("log")).toContainText("− 2 (adjacent hostile) = 6 vs AC 12");
+});

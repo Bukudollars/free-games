@@ -215,10 +215,34 @@ export class CombatManager {
     const missing = target.maxHP - target.hp;
     return { bonus, min: Math.min(missing, 1 + bonus), max: Math.min(missing, spell.die + bonus) };
   }
+  // Test melee contact separately from the shot's line to its selected target.
+  threatPenalty(unit: Character, from = unit.tile) {
+    if (unit.hp <= 0) return 0;
+    const threatened = this.grid.neighbors(from).some((tile) => {
+      const other = tile.occupant === null ? undefined : this.units[tile.occupant];
+      return (
+        other &&
+        other.hp > 0 &&
+        other.player !== unit.player &&
+        sight(this.grid, unit, other, this.config, "attack", from).cover !== "full"
+      );
+    });
+    return threatened ? this.config.adjacentRangedPenalty : 0;
+  }
   preview(target: Character, ability: Ability = "attack", from = this.active.tile) {
     const line = sight(this.grid, this.active, target, this.config, ability, from);
     if (isHealing(ability) || line.cover === "full") return { ...line, stats: null };
-    return { ...line, stats: previewAttack(this.active, target, this.config, ability, line.bonus) };
+    return {
+      ...line,
+      stats: previewAttack(
+        this.active,
+        target,
+        this.config,
+        ability,
+        line.bonus,
+        this.threatPenalty(this.active, from),
+      ),
+    };
   }
   approach(target: Character, range: number) {
     return this.paths.path(
@@ -522,7 +546,14 @@ export class CombatManager {
         this.log.push(`${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
       } else {
         const line = sight(this.grid, unit, target, this.config, ability.type);
-        const stats = attackStats(unit, target, this.config, ability.type, line.bonus);
+        const stats = attackStats(
+          unit,
+          target,
+          this.config,
+          ability.type,
+          line.bonus,
+          this.threatPenalty(unit),
+        );
 
         const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
         unit.attacks += stats.attackSteps;
@@ -546,7 +577,7 @@ export class CombatManager {
           ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
           : " · miss";
         this.log.push(
-          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
+          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty}${stats.adjacentPenalty ? ` − ${stats.adjacentPenalty} (adjacent hostile)` : ""} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
         );
         this.applyDamage(target, roll.damage);
       }

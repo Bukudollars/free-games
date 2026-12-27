@@ -1,0 +1,103 @@
+import { expect, it, vi } from "vitest";
+import { seededRandom } from "../src/lib/arena-mode";
+import { CombatManager } from "../src/lib/hex/combat-manager";
+import { rules } from "../src/lib/hex/config";
+
+function encounter(seed = 2) {
+  const random = vi.fn(seededRandom(seed));
+  const game = new CombatManager(random, structuredClone(rules));
+  random.mockClear();
+  const actor = game.active,
+    imp = game.units[1],
+    brute = game.units[2];
+  function place(id: number, index: number) {
+    const unit = game.units[id];
+    unit.tile.occupant = null;
+    unit.tile = game.grid.tiles[index];
+    unit.tile.occupant = id;
+  }
+  place(actor.id, 0);
+  place(imp.id, 12);
+  place(brute.id, 4);
+  return { game, actor, imp, brute, random, place };
+}
+
+it("applies one penalty for any number of threats and ignores allies, dead enemies and solid barriers", () => {
+  const { game, actor, imp, brute, place, random } = encounter();
+  const stats = () => game.preview(brute).stats;
+  expect(stats()).toMatchObject({ adjacentPenalty: 2, modifier: 4 });
+  place(brute.id, 1);
+  expect(stats()?.modifier).toBe(4);
+  place(brute.id, 4);
+  place(0, 1);
+  imp.tile.solidEdges = [actor.tile.id];
+  expect(stats()?.modifier).toBe(6);
+  imp.tile.solidEdges = [];
+  actor.tile.solidEdges = [imp.tile.id];
+  expect(stats()?.modifier).toBe(6);
+  actor.tile.solidEdges = [];
+  imp.hp = 0;
+  expect(stats()?.modifier).toBe(6);
+  imp.hp = 1;
+  place(imp.id, 24);
+  expect(stats()?.modifier).toBe(6);
+  expect(random).not.toHaveBeenCalled();
+});
+
+it("uses the firing hex for move previews and checks again after movement", () => {
+  const { game, actor, brute, random } = encounter();
+  const landing = game.grid.tiles[2];
+  const plan = game.tileActions(landing).find((a) => a.target === brute && a.ability === "attack");
+  expect(plan?.cost).toBe(2);
+  expect(game.preview(brute, "attack", landing).stats?.modifier).toBe(6);
+  expect(game.preview(brute).stats?.modifier).toBe(4);
+  expect(actor.ap).toBe(3);
+  random.mockReturnValue(0.26); // 6 + 6 hits exactly after moving away.
+  for (const action of plan?.commands ?? []) game.execute(action);
+  expect(actor.tile).toBe(landing);
+  expect(brute.hp).toBeLessThan(brute.maxHP);
+  expect(game.log.at(-1)).toContain("= 12 vs AC 12");
+  expect(game.preview(brute, "attack", game.grid.tiles[0]).stats?.modifier).toBe(-1);
+});
+
+it("combines Aimed Shot, multiple attacks and adjacency independently of cover", () => {
+  const { game, actor, brute, random } = encounter();
+  game.grid.tiles[2].terrain = game.config.terrain["4,4"];
+  expect(game.preview(brute).stats).toMatchObject({ modifier: 4, ac: 14 });
+  expect(game.preview(brute, "aimed").stats).toMatchObject({ aimBonus: 2, modifier: 6, ac: 12 });
+  actor.attacks = 1;
+  expect(game.preview(brute).stats?.modifier).toBe(-1);
+  expect(game.preview(brute, "aimed").stats).toMatchObject({
+    penalty: 5,
+    adjacentPenalty: 2,
+    modifier: 1,
+    ac: 12,
+  });
+  game.grid.tiles[2].terrain = game.config.terrain["3,4"];
+  expect(game.preview(brute, "aimed").stats?.ac).toBe(16);
+  random.mockReturnValue(0.66); // 14 + 1 misses by one.
+  game.execute({ type: "aimed", tile: brute.tile });
+  expect(game.log.at(-1)).toContain("− 5 − 2 (adjacent hostile) = 15 vs AC 16");
+  expect(actor).toMatchObject({ ap: 1, attacks: 2 });
+  expect(random).toHaveBeenCalledTimes(1);
+});
+
+it("checks the chosen weapon or spell even after switching sets", () => {
+  const { game, actor, brute, imp } = encounter(15);
+  game.config.adjacentRangedPenalty = 3;
+  expect(game.preview(imp).stats).toMatchObject({ adjacentPenalty: 0, modifier: 4 });
+  expect(game.preview(brute, "divine").stats).toMatchObject({ adjacentPenalty: 3, modifier: 2 });
+  game.execute({ type: "switch", set: 2 });
+  expect(game.preview(brute).stats).toMatchObject({ modifier: -1, adjacentPenalty: 3 });
+  expect(actor).toMatchObject({ mp: 16, ap: 2, attacks: 0, spellSaveDC: 13 });
+});
+
+it("penalizes Fire Bolt but preserves auto hits, damage, costs and save DC", () => {
+  const { game, brute, actor } = encounter(1);
+  expect(game.preview(brute).stats).toMatchObject({ modifier: 4, min: 1, max: 10 });
+  expect(game.preview(brute, "missile").stats).toMatchObject({ hit: 100, adjacentPenalty: 0 });
+  game.execute({ type: "switch", set: 2 });
+  expect(game.preview(brute, "fireBolt").stats?.modifier).toBe(4);
+  game.execute({ type: "missile", tile: brute.tile });
+  expect(actor).toMatchObject({ mp: 15, ap: 0, attacks: 0, spellSaveDC: 14 });
+});

@@ -16,7 +16,7 @@ through the initiative order within that combat.
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
 game offers Defend (Raise Shield) only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
-Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. Inventory editing, battlefield items, proficiency checks and [adjacent ranged penalty](#ranged-attacks-in-melee) are approved
+Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and proficiency checks are approved
 design, pending implementation. [Future feats](#future-weapon-switching-feats)
 are proposals only.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
@@ -834,7 +834,7 @@ Keep item instances distinct from reusable definitions. Centralize the two-set l
 
 ### Dependencies and documentation differences
 
-- [Shared spell attacks](MAGIC_RULES.md#spell-attack-rolls) state the base roll without the new situational penalty. Apply the [ranged adjustment](#ranged-attacks-in-melee) once to eligible rolls only. Keep spell attack bonuses and save DCs intact.
+- [Shared spell attacks](MAGIC_RULES.md#spell-attack-rolls) include the [ranged adjustment](#ranged-attacks-in-melee) once for eligible rolls. Keep spell attack bonuses and save DCs intact.
 - Defend requires a physical shield. The separate Shield spell neither grants nor requires Defend.
 - [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) sheets describe current loadouts and unenforced restrictions. Their listed bonuses assume proficient starting weapons and no situational penalties. The [Mage](classes/MAGE.md) specifies no further weapon proficiencies. Resolve missing grants explicitly before enforcement. Preserve class-specific abilities and spell access.
 - Still open are owned item instance tracking, battlefield item persistence and retrieval range, how to redraw a missing weapon in the active set without self-switching, finesse attribute selection and off-hand attack rules. Dual wielding alone grants no extra attack. No switch may conjure a missing item.

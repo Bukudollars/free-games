@@ -9,6 +9,22 @@ const degrees = ["Critical failure", "Failure", "Success", "Critical success"] a
 export function attackPenalty(unit: Character, config: Rules) {
   return config.penalties[Math.min(unit.attacks, config.penalties.length - 1)];
 }
+// Determine the roll from the selected action, even when the caster holds a melee weapon.
+export function isRangedAttack(unit: Character, ability: Ability, config: Rules) {
+  if (isSpell(ability)) return config.spells[ability].kind === "bolt";
+  if (isFeat(ability)) return config.feats[ability].weapon === "shot";
+  return unit.attack === "shot" || unit.attack === "bolt";
+}
+export function totalAttackPenalty(
+  unit: Character,
+  ability: Ability,
+  config: Rules,
+  threatPenalty: number,
+) {
+  const penalty = attackPenalty(unit, config);
+  const adjacentPenalty = isRangedAttack(unit, ability, config) ? threatPenalty : 0;
+  return { penalty, adjacentPenalty, total: penalty + adjacentPenalty };
+}
 function outcome(roll: number, margin: number, config: Rules) {
   let degree =
     margin >= config.criticalMargin
@@ -28,8 +44,14 @@ export function attackStats(
   config: Rules,
   ability: Ability,
   bonus: number,
+  threatPenalty: number,
 ) {
-  const penalty = attackPenalty(attacker, config);
+  const { penalty, adjacentPenalty, total } = totalAttackPenalty(
+    attacker,
+    ability,
+    config,
+    threatPenalty,
+  );
   const feat = isFeat(ability) ? config.feats[ability] : undefined;
   const aimBonus = feat?.accuracyBonus ?? 0;
   const spell = isSpell(ability) ? config.spells[ability] : undefined;
@@ -40,11 +62,12 @@ export function attackStats(
       : attacker.attackBonus;
   const damageBonus = bolt ? 0 : attacker.damageBonus;
   const weaponDie = bolt?.die ?? attacker.weaponDie;
-  const modifier = attackBonus + aimBonus - penalty;
+  const modifier = attackBonus + aimBonus - total;
   const ac = armorClass(target) + bonus;
   const count = (bolt ? 1 : attacker.weaponDice) + (feat?.extraWeaponDice ?? 0);
   return {
     penalty,
+    adjacentPenalty,
     attackBonus,
     damageBonus,
     weaponDie,
@@ -62,8 +85,9 @@ export function previewAttack(
   config: Rules,
   ability: Ability,
   bonus: number,
+  threatPenalty: number,
 ) {
-  const stats = attackStats(attacker, target, config, ability, bonus);
+  const stats = attackStats(attacker, target, config, ability, bonus, threatPenalty);
   if (ability === "missile") {
     const { die, bonus } = config.spells.missile;
     return { ...stats, hit: 100, critical: 0, min: 3 * (1 + bonus), max: 3 * (die + bonus) };
@@ -85,7 +109,7 @@ export function calculateAttack(
   config: Rules,
   random: Random,
   ability: Ability = "attack",
-  stats = attackStats(attacker, target, config, ability, 0),
+  stats = attackStats(attacker, target, config, ability, 0, 0),
 ) {
   const roll = die(random, 20);
   const { penalty, aimBonus } = stats;

@@ -1,7 +1,7 @@
 import { Backpack, Sparkles, Swords, UsersRound, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { armorClass, attributeNames, type Character, modifier } from "@/lib/hex/character";
-import { attackPenalty } from "@/lib/hex/combat-calculator";
+import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import type { Rules } from "@/lib/hex/config";
 import { protection } from "@/lib/hex/cover";
 import { Button } from "./ui/button";
@@ -86,9 +86,19 @@ function Entry({ name, cost, children }: { name: string; cost: string; children:
   );
 }
 
-function Profile({ unit, config, acting }: { unit: Character; config: Rules; acting: boolean }) {
+function Profile({
+  unit,
+  config,
+  acting,
+  threat,
+}: {
+  unit: Character;
+  config: Rules;
+  acting: boolean;
+  threat: number;
+}) {
   const definition = unit.classId && config.classes[unit.classId];
-  const penalty = attackPenalty(unit, config);
+  const { penalty, total: basicPenalty } = totalAttackPenalty(unit, "attack", config, threat);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -162,11 +172,16 @@ function Profile({ unit, config, acting }: { unit: Character; config: Rules; act
                 name={unit.equipment?.weapon.name ?? unit.attackName}
                 cost={`${config.attackCost} AP`}
               >
-                {signed(unit.attackBonus - penalty)} to hit · {unit.weaponDice}d{unit.weaponDie}{" "}
-                {signed(unit.damageBonus)} · Range {unit.range}
+                {signed(unit.attackBonus - basicPenalty)} to hit · {unit.weaponDice}d
+                {unit.weaponDie} {signed(unit.damageBonus)} · Range {unit.range}
               </Entry>
             )}
             <p className="text-xs text-muted-foreground">
+              {threat > 0 &&
+                (unit.attack !== "melee" ||
+                  unit.spellIds.some((id) => isRangedAttack(unit, id, config))) && (
+                  <>Ranged attacks −{threat} (adjacent hostile) · </>
+                )}
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
             {unit.equipment?.shield && (
@@ -181,7 +196,7 @@ function Profile({ unit, config, acting }: { unit: Character; config: Rules; act
                 const feat = config.feats[id];
                 return (
                   <Entry key={id} name={feat.name} cost={`Feat · ${feat.ap} AP`}>
-                    {signed(unit.attackBonus + feat.accuracyBonus - penalty)} to hit ·{" "}
+                    {signed(unit.attackBonus + feat.accuracyBonus - basicPenalty)} to hit ·{" "}
                     {unit.weaponDice + feat.extraWeaponDice}d{unit.weaponDie} + {unit.damageBonus} ·
                     Range {unit.range}
                     {feat.ignoresPartialCover && " · Ignores partial cover"}
@@ -208,7 +223,8 @@ function Profile({ unit, config, acting }: { unit: Character; config: Rules; act
             </h4>
             {unit.spellAttackBonus !== undefined && (
               <p className="text-xs text-muted-foreground">
-                Spell attack {signed(unit.spellAttackBonus - penalty)} · Save DC {unit.spellSaveDC}
+                Spell attack {signed(unit.spellAttackBonus - penalty - threat)} · Save DC{" "}
+                {unit.spellSaveDC}
               </p>
             )}
             {definition?.channelDivinityCharges !== undefined && (
@@ -240,6 +256,7 @@ function Profile({ unit, config, acting }: { unit: Character; config: Rules; act
 interface SheetProps {
   party: Character[];
   selected: Character;
+  threat: number;
   actingId?: number;
   config: Rules;
   portrait: (unit: Character, size: string) => ReactNode;
@@ -250,6 +267,7 @@ interface SheetProps {
 export function CharacterSheet({
   party,
   selected,
+  threat,
   actingId,
   config,
   portrait,
@@ -319,7 +337,12 @@ export function CharacterSheet({
           aria-label={`${selected.name} character sheet`}
           className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 text-sm tabular-nums outline-offset-[-3px] sm:space-y-4 sm:p-5"
         >
-          <Profile unit={selected} config={config} acting={selected.id === actingId} />
+          <Profile
+            threat={threat}
+            unit={selected}
+            config={config}
+            acting={selected.id === actingId}
+          />
         </section>
       </div>
     </dialog>

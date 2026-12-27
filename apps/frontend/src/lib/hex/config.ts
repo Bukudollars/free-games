@@ -47,6 +47,7 @@ export const rules = {
   range: 1,
   spells,
   equipment,
+  adjacentRangedPenalty: 2,
   penalties: [0, 5, 10],
   proficiency: 2,
   attributeGain: 2,
