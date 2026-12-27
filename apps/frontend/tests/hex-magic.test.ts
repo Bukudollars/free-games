@@ -80,3 +80,99 @@ it("rejects full cover and plans a legal move before casting", () => {
   for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
   expect(mage).toMatchObject({ ap: 0, mp: 15, attacks: 0 });
 });
+
+function clericTurn() {
+  const random = vi.fn(seededRandom(15));
+  const game = new CombatManager(random);
+  const [fighter, imp, , , ranger, cleric] = game.units;
+  expect(game.active).toBe(cleric);
+  random.mockClear().mockReturnValue(0.5);
+  return { game, random, fighter, imp, ranger, cleric };
+}
+
+it("reserves Power Attack and move-to-power for Fighters", () => {
+  const { game, cleric, imp, random } = clericTurn();
+  expect(game.tileActions(imp.tile).some((a) => a.ability === "power")).toBe(false);
+  imp.tile.occupant = null;
+  const tile = game.grid.neighbors(cleric.tile).find((t) => !t.blocked && t.occupant === null);
+  if (!tile) throw Error("No melee position");
+  imp.tile = tile;
+  tile.occupant = imp.id;
+  expect(game.targets()).toContain(imp);
+  expect(game.targets("power")).toEqual([]);
+  expect(game.execute({ type: "power", tile })).toBeNull();
+  expect(cleric.ap).toBe(3);
+  expect(random).not.toHaveBeenCalled();
+  game.execute({ type: "end" });
+  for (let i = 0; i < 5; i++) {
+    if (game.active !== game.units[0])
+      expect(
+        game.execute({ type: "power", tile: game.active.player ? imp.tile : cleric.tile }),
+      ).toBeNull();
+    game.execute({ type: "end" });
+  }
+});
+
+it("casts Healing Word on living allies and self with one roll, capped HP and unchanged attack penalty", () => {
+  const { game, cleric, fighter, random } = clericTurn();
+  fighter.hp = 1;
+  cleric.hp--;
+  cleric.attacks = 1;
+  expect(game.tileActions(fighter.tile)[0]).toMatchObject({ type: "heal", cost: 1 });
+  expect(game.healingWordPreview(fighter)).toEqual({ min: 4, max: 7, bonus: 3 });
+  expect(random).not.toHaveBeenCalled();
+  expect(game.execute({ type: "heal", tile: fighter.tile })).toMatchObject({
+    type: "heal",
+    healing: 6,
+    target: fighter.id,
+  });
+  expect(fighter.hp).toBe(7);
+  expect(game.execute({ type: "heal", tile: cleric.tile })).toMatchObject({ healing: 1 });
+  expect(cleric).toMatchObject({ hp: 10, mp: 10, ap: 1, attacks: 1, potionCharges: 1 });
+  expect(random).toHaveBeenCalledTimes(2);
+  expect(game.log.at(-1)).toContain("Healing Word → Cleric");
+});
+
+it("rejects invalid Healing Word targets and insufficient resources without committing", () => {
+  const { game, cleric, fighter, imp, random } = clericTurn();
+  const cast = { type: "heal", tile: fighter.tile } as const;
+  expect(game.execute(cast)).toBeNull();
+  imp.hp = 1;
+  expect(game.execute({ ...cast, tile: imp.tile })).toBeNull();
+  fighter.hp = 0;
+  expect(game.execute(cast)).toBeNull();
+  fighter.hp = 1;
+  cleric.mp = 2;
+  expect(game.execute(cast)).toBeNull();
+  cleric.mp = 3;
+  cleric.ap = 0;
+  expect(game.execute(cast)).toBeNull();
+  cleric.ap = 1;
+  fighter.tile.terrain = { cover: "full", height: 2 };
+  expect(game.execute(cast)).toBeNull();
+  expect(cleric).toMatchObject({ ap: 1, mp: 3 });
+  expect(random).not.toHaveBeenCalled();
+  const mage = setup();
+  mage.fighter.hp = 1;
+  expect(mage.game.execute({ type: "heal", tile: mage.fighter.tile })).toBeNull();
+});
+
+it("reserves AP for a legal approach and heals at range", () => {
+  const { game, fighter, cleric, random } = clericTurn();
+  fighter.hp = 1;
+  fighter.tile.occupant = null;
+  fighter.tile = game.grid.tiles[0];
+  fighter.tile.occupant = fighter.id;
+  expect(game.execute({ type: "heal", tile: fighter.tile })).toBeNull();
+  cleric.ap = 1;
+  expect(game.tileActions(fighter.tile)).toEqual([]);
+  cleric.ap = 2;
+  cleric.mp = 3;
+  const [plan] = game.tileActions(fighter.tile);
+  expect(plan).toMatchObject({ type: "approach-heal", cost: 2 });
+  expect(random).not.toHaveBeenCalled();
+  for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
+  expect(fighter.hp).toBe(7);
+  expect(cleric).toMatchObject({ ap: 0, mp: 0 });
+  expect(game.active).not.toBe(cleric);
+});

@@ -30,7 +30,7 @@ import { Button } from "./ui/button";
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 const attributes = Object.keys(attributeNames) as (keyof typeof attributeNames)[];
 
-type Impact = Extract<Resolution, { type: "attack" }> & { id: number };
+type Impact = Extract<Resolution, { type: "attack" | "heal" }> & { id: number };
 
 function start() {
   const seed = new URLSearchParams(window.location.search).get("seed");
@@ -59,6 +59,12 @@ function snapshot(game: CombatManager) {
       .reverse()
       .map((text, index) => ({ text, id: game.log.length - index })),
     moves: game.reachable(),
+    healingTargets:
+      game.active.progression === "cleric"
+        ? game.turns.order
+            .filter((u) => u.player && game.tileActions(u.tile).some((a) => a.ability === "heal"))
+            .map((u) => u.tile)
+        : [],
     divineTargets: game.targets("divine").map((u) => u.tile),
     targets: game.targets().map((u) => u.tile),
   };
@@ -116,11 +122,18 @@ export function CombatUI({ close }: { close: () => void }) {
     ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
     : [];
   const preview = menu && choices[menu.index];
+  const heal = game.config.healingWord;
+  const healing =
+    preview?.ability === "heal" && preview.target
+      ? game.healingWordPreview(preview.target)
+      : undefined;
   const missile = game.config.missile;
   const shelters = canAct ? game.coverSources() : [];
   const foe =
     preview?.target ??
-    (canAct && !menu ? order.find((u) => !u.player && u.tile === hover) : undefined);
+    (canAct && !menu && mode !== "heal"
+      ? order.find((u) => !u.player && u.tile === hover)
+      : undefined);
   const origin = preview?.path.at(-1) ?? active.tile;
   const aim =
     foe && game.preview(foe, preview?.ability ?? (mode === "divine" ? "divine" : "attack"), origin);
@@ -214,13 +227,16 @@ export function CombatUI({ close }: { close: () => void }) {
     scene.current?.highlight({
       selected: result || busy ? undefined : active.tile,
       moves: canAct ? moves : new Map(),
+      healing: preview ? preview.ability === "heal" : mode === "heal",
       targets: preview?.target
         ? [preview.target.tile, ...(preview.split ? [preview.split.tile] : [])]
-        : canAct && mode === "divine"
-          ? view.divineTargets
-          : canAct && mode === "attack"
-            ? targets
-            : [],
+        : canAct && mode === "heal"
+          ? view.healingTargets
+          : canAct && mode === "divine"
+            ? view.divineTargets
+            : canAct && mode === "attack"
+              ? targets
+              : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
@@ -235,12 +251,19 @@ export function CombatUI({ close }: { close: () => void }) {
     setView(snapshot(fresh));
     void resolve();
   }
-  function confirm(tile?: HexTile) {
+  function confirm(tile?: HexTile, preferred = mode) {
     if (!canAct) return;
     const actions = tile ? game.tileActions(tile) : [];
-    const index = mode === "divine" ? actions.findIndex((a) => a.ability === "divine") : 0;
+    const index =
+      preferred === "divine" || preferred === "heal"
+        ? actions.findIndex((a) => a.ability === preferred)
+        : 0;
+    if (preferred === "heal" && index < 0) {
+      setMenu(undefined);
+      return;
+    }
     setMenu(tile && actions.length ? { tile, index: Math.max(0, index) } : undefined);
-    if (tile === active.tile) select(targets.length ? "attack" : "move");
+    if (tile === active.tile && mode !== "heal") select(targets.length ? "attack" : "move");
   }
   function pick(event: { clientX: number; clientY: number }) {
     const rect = canvas.current?.getBoundingClientRect();
@@ -261,41 +284,43 @@ export function CombatUI({ close }: { close: () => void }) {
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const hint =
     result ??
-    (preview?.ability === "missile"
-      ? `Magic Missile · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`
-      : preview?.source
-        ? `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`
-        : !menu && aim
-          ? aim.cover === "full"
-            ? "Full cover · Firing line blocked"
-            : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`
-          : !menu && hover?.terrain
-            ? `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`
-            : preview?.type === "aimed" || preview?.type === "approach-aimed"
-              ? `${preview.label} · +${game.config.aimedShotBonus} to hit · ${preview.cost} AP`
-              : preview?.type === "power" || preview?.type === "approach-power"
-                ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
-                : preview?.type === "potion"
-                  ? potionHint
-                  : preview?.type === "defend"
-                    ? defenseHint
-                    : preview
-                      ? `Confirm action · ${preview.cost} AP`
-                      : busy
-                        ? `${active.name} is acting…`
-                        : mode === "divine"
-                          ? `Divine Bolt · Cantrip · Range ${active.divineBolt?.range} · 0 MP`
-                          : mode === "move"
-                            ? path.length
-                              ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                              : "Choose a blue hex to move"
-                            : mode === "attack"
-                              ? targets.length
-                                ? active.attack !== "melee"
-                                  ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                                  : "Choose a red target"
-                                : "No targets in range"
-                              : `Select the ${active.name} or choose an action`);
+    (mode === "heal" && !preview
+      ? `Healing Word · ${heal.ap} AP · ${heal.mp} MP · Range ${heal.range} · Choose an injured ally or yourself`
+      : preview?.ability === "missile"
+        ? `Magic Missile · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`
+        : preview?.source
+          ? `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`
+          : !menu && aim
+            ? aim.cover === "full"
+              ? "Full cover · Firing line blocked"
+              : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`
+            : !menu && hover?.terrain
+              ? `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`
+              : preview?.type === "aimed" || preview?.type === "approach-aimed"
+                ? `${preview.label} · +${game.config.aimedShotBonus} to hit · ${preview.cost} AP`
+                : preview?.type === "power" || preview?.type === "approach-power"
+                  ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
+                  : preview?.type === "potion"
+                    ? potionHint
+                    : preview?.type === "defend"
+                      ? defenseHint
+                      : preview
+                        ? `Confirm action · ${preview.cost} AP`
+                        : busy
+                          ? `${active.name} is acting…`
+                          : mode === "divine"
+                            ? `Divine Bolt · Cantrip · Range ${active.divineBolt?.range} · 0 MP`
+                            : mode === "move"
+                              ? path.length
+                                ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                                : "Choose a blue hex to move"
+                              : mode === "attack"
+                                ? targets.length
+                                  ? active.attack !== "melee"
+                                    ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                                    : "Choose a red target"
+                                  : "No targets in range"
+                                : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
@@ -582,10 +607,10 @@ export function CombatUI({ close }: { close: () => void }) {
                                     : `${choice.label} · ${choice.target?.name}`}
                           <span className="shrink-0">
                             {choice.cost} AP
-                            {choice.ability === "missile" && (
+                            {(choice.ability === "missile" || choice.ability === "heal") && (
                               <>
                                 <br />
-                                {missile.mp} MP
+                                {choice.ability === "heal" ? heal.mp : missile.mp} MP
                               </>
                             )}
                           </span>
@@ -597,10 +622,27 @@ export function CombatUI({ close }: { close: () => void }) {
                     <div className="grid h-[83px] shrink-0 place-items-center text-center text-xs text-muted-foreground">
                       Move {path.length} hexes · {preview.cost} AP
                       <br />
-                      Select an attack to preview odds
+                      Select an action to preview
                     </div>
                   )}
-                  {preview.ability === "missile" && foe && stats ? (
+                  {healing && foe ? (
+                    <div
+                      data-testid="hex-healing-preview"
+                      className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs"
+                    >
+                      <strong>
+                        {foe.name} · {foe.hp}/{foe.maxHP} HP
+                      </strong>
+                      <div>
+                        1d{heal.die} + {healing.bonus} WIS · Heal{" "}
+                        {healing.min === healing.max
+                          ? healing.min
+                          : `${healing.min}–${healing.max}`}{" "}
+                        HP
+                      </div>
+                      <div>{active.mp - heal.mp} MP left</div>
+                    </div>
+                  ) : preview.ability === "missile" && foe && stats ? (
                     <div
                       data-testid="hex-odds"
                       className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs"
@@ -651,13 +693,15 @@ export function CombatUI({ close }: { close: () => void }) {
               )}
               {impacts.map((impact) => {
                 const { left, top } = layout.project(impact.to);
-                const { damage, critical, id } = impact;
+                const { id } = impact;
+                const damage = impact.type === "attack" && impact.damage;
+                const critical = impact.type === "attack" && impact.critical;
                 return (
                   <span
                     key={id}
                     data-testid="hex-impact"
                     data-target={impact.target}
-                    className={`hex-impact pointer-events-none absolute z-10 select-none whitespace-nowrap font-black ${critical ? "text-amber-300" : damage ? "text-rose-300" : "text-slate-100"}`}
+                    className={`hex-impact pointer-events-none absolute z-10 select-none whitespace-nowrap font-black ${impact.type === "heal" ? "text-emerald-300" : critical ? "text-amber-300" : damage ? "text-rose-300" : "text-slate-100"}`}
                     style={{
                       left: `clamp(3.5em, ${left * 100}%, 100% - 3.5em)`,
                       top: `max(3.2em + 5cqw, ${top * 100}%)`,
@@ -666,7 +710,9 @@ export function CombatUI({ close }: { close: () => void }) {
                       setImpacts((items) => items.filter((item) => item.id !== id))
                     }
                   >
-                    {damage ? (
+                    {impact.type === "heal" ? (
+                      <strong className="text-[1.4em]">+{impact.healing} HP</strong>
+                    ) : damage ? (
                       <>
                         {critical ? "CRIT!" : "HIT"}{" "}
                         <strong className="text-[1.4em]">−{damage}</strong>
@@ -743,7 +789,7 @@ export function CombatUI({ close }: { close: () => void }) {
                 variant="secondary"
                 data-testid="hex-cover"
                 className="max-[500px]:hidden"
-                onClick={() => confirm(shelters.length === 1 ? shelters[0] : active.tile)}
+                onClick={() => confirm(shelters.length === 1 ? shelters[0] : active.tile, null)}
               >
                 <ShieldHalf />
                 Take Cover
@@ -789,13 +835,29 @@ export function CombatUI({ close }: { close: () => void }) {
                 Divine Bolt
               </Button>
             )}
+            {active.progression === "cleric" && (
+              <Button
+                size="sm"
+                data-testid="hex-healing-word"
+                variant={mode === "heal" ? "default" : "secondary"}
+                aria-pressed={mode === "heal"}
+                title={`Healing Word · ${heal.ap} AP · ${heal.mp} MP · Range ${heal.range}`}
+                disabled={!canAct || !view.healingTargets.length}
+                onClick={() => {
+                  setMenu(undefined);
+                  select(mode === "heal" ? null : "heal");
+                }}
+              >
+                Healing Word
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"
               data-testid="hex-defend"
               title={defenseHint}
               disabled={!canAct || !game.canDefend}
-              onClick={() => confirm(active.tile)}
+              onClick={() => confirm(active.tile, null)}
             >
               <Shield />
               {active.defenseBonus ? "Defending" : "Defend"}

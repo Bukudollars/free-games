@@ -1,6 +1,6 @@
 import { armorClass, type Character } from "./character";
 import type { Rules } from "./config";
-export type Ability = "attack" | "power" | "aimed" | "missile" | "divine";
+export type Ability = "attack" | "power" | "aimed" | "missile" | "divine" | "heal";
 export type Random = () => number;
 export const die = (random: Random, sides: number) => 1 + Math.floor(random() * sides);
 const degrees = ["Critical failure", "Failure", "Success", "Critical success"] as const;

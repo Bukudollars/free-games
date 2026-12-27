@@ -70,22 +70,24 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
       colors[offset++] = alpha;
     }
   }
-  return ({ selected, hover, moves, targets, path }: Highlights, board: HexGrid) => {
+  return ({ selected, hover, moves, targets, healing, path }: Highlights, board: HexGrid) => {
     offset = 0;
     for (const tile of board.tiles) {
       const step = path.includes(tile);
       const fill =
-        tile === selected
-          ? palette.selected
-          : targets.includes(tile)
-            ? palette.attack
-            : step
-              ? palette.path
-              : moves.has(tile)
-                ? palette.move
-                : tile.blocked
-                  ? palette.blocked
-                  : null;
+        healing && targets.includes(tile)
+          ? palette.heal
+          : tile === selected
+            ? palette.selected
+            : targets.includes(tile)
+              ? palette.attack
+              : step
+                ? palette.path
+                : moves.has(tile)
+                  ? palette.move
+                  : tile.blocked
+                    ? palette.blocked
+                    : null;
       const alpha =
         tile === selected || targets.includes(tile)
           ? 0.65

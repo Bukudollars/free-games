@@ -164,6 +164,7 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
   const attackPower = modifier(attributes[attackAttribute]);
   return {
     attributes,
+    progression,
     level,
     primary,
     gain,

@@ -9,7 +9,7 @@ The Ranger's Pistol Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses
 The Mage uses [Fire Bolt and Magic Missile](MAGIC_RULES.md#mage-spell-library).
 Fire Bolt costs 1 AP and 0 MP, uses INT for accuracy and deals 1d10 fire damage.
 Magic Missile costs 2 AP and 3 MP for three automatic force hits. Both have range 8. The Cleric's [Divine Bolt](classes/CLERIC.md#cantrips-level-0) cantrip costs 1 AP and 0 MP, uses WIS for accuracy and deals 1d8 radiant damage at range 8. It alternates Suzie's embedded `SpellCast` and
-`Blessing` animations without adding a status effect. Other spells remain planned.
+`Blessing` animations without adding a status effect. [Healing Word](classes/CLERIC.md#level-1-healing-spells) costs 1 AP and 3 MP. Other spells remain planned.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
 
@@ -247,7 +247,7 @@ Resolve a default melee attack with `1d20 + STR modifier + proficiency bonus - m
 
 ### Power Attack
 
-Adapt [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775). Require a melee
+Only the Fighter can use Power Attack. Adapt [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775). Require a melee
 weapon, at least 2 AP and an unobstructed path to a valid hostile within reach.
 Spend 2 AP for one roll at the current penalty, with no additional accuracy
 penalty, cooldown, level scaling or other resource cost.

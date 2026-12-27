@@ -191,7 +191,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   }
   function play(
     event: Resolution,
-    onImpact: (attack: Extract<Resolution, { type: "attack" }>) => void,
+    onImpact: (attack: Extract<Resolution, { type: "attack" | "heal" }>) => void,
   ): Promise<void> {
     if (
       event.type === "cover" ||
@@ -214,7 +214,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const duration =
       event.type === "move"
         ? event.path.length * 220
-        : impact + (event.dead || event.secondary?.dead ? 1020 : 600);
+        : event.type === "heal"
+          ? 1500
+          : impact + (event.dead || event.secondary?.dead ? 1020 : 600);
     const start = performance.now();
     if (event.type === "move") animation.walk();
     return new Promise((resolve) => {
@@ -232,6 +234,18 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           const yaw = Math.atan2(a.x - b.x, a.z - b.z);
           const previous = i ? Math.atan2(route[i - 1].x - a.x, route[i - 1].z - a.z) : startAngle;
           body.rotation.y = turn(previous, yaw, (step - i) * 3);
+        } else if (event.type === "heal") {
+          if (actor !== event.target)
+            body.rotation.y = turn(
+              startAngle,
+              Math.atan2(origin.x - route[1].x, origin.z - route[1].z),
+              elapsed / 180,
+            );
+          animation.ranged("radiant", progress, true);
+          if (!impacted && progress >= 0.7) {
+            impacted = true;
+            onImpact(event);
+          }
         } else if (event.type === "attack") {
           const { target, damage, dead } = event;
           const yaw = Math.atan2(origin.x - route[1].x, origin.z - route[1].z);

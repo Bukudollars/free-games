@@ -1,9 +1,10 @@
 import type { HexGrid, HexTile } from "./hex-grid";
-export type Mode = "move" | "attack" | "divine" | null;
+export type Mode = "move" | "attack" | "divine" | "heal" | null;
 export interface Highlights {
   selected?: HexTile;
   moves: Map<HexTile, number>;
   targets: HexTile[];
+  healing?: boolean;
   hover?: HexTile;
   path: HexTile[];
 }

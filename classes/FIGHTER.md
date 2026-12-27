@@ -36,7 +36,7 @@ The [2014 Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFight
 | Attack                                          | 1   | 1     | Roll at +6 for 1d8 + 4 damage      |
 | [Power Attack](../COMBAT_RULES.md#power-attack) | 2   | 1     | Roll once at +6 for 2d8 + 4 damage |
 
-Both rolls use the current attack penalty. Power Attack counts as two attacks even on a miss. It adapts [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775) with one extra die at every level. Other eligible melee weapon users can also use it.
+Both rolls use the current attack penalty. Power Attack counts as two attacks even on a miss. It adapts [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775) with one extra die at every level. Only the Fighter can use Power Attack, including after moving.
 
 ## Progression and Verification
 

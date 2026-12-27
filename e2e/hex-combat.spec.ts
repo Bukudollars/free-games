@@ -499,3 +499,25 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
   await expect(id("unit-3")).toHaveAccessibleName(/1 of 3 AP/);
   await expect(id("log")).toContainText("Magic Missile → Imp");
 });
+
+test("Cleric previews, cancels and casts Healing Word without Power Attack", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=27");
+  const id = (name: string) => page.getByTestId(`hex-${name}`);
+  await id("launch").click();
+  await id("unit-1").click();
+  await expect(id("action-attack")).toBeVisible();
+  await expect(id("action-power")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await id("healing-word").click();
+  await id("unit-5").click();
+  await expect(id("action-heal")).toBeFocused();
+  await expect(id("healing-preview")).toContainText("Heal 4–7 HP");
+  await page.keyboard.press("Escape");
+  await expect(id("unit-5")).toHaveAccessibleName(/2 HP, 3 of 3 AP/);
+  await id("unit-5").click();
+  await id("action-heal").click();
+  await expect(id("unit-5")).toHaveAccessibleName(/6 HP, 2 of 3 AP/);
+  await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "13");
+  await expect(id("log")).toContainText("Healing Word → Cleric");
+  await expect(id("potion")).toBeEnabled();
+});

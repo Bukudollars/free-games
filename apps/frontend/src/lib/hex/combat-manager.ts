@@ -3,6 +3,7 @@ import {
   attributeNames,
   type Character,
   character,
+  modifier,
   party,
   statsAtLevel,
 } from "./character";
@@ -46,6 +47,7 @@ export interface TileAction {
   commands: Command[];
 }
 export type Resolution =
+  | { type: "heal"; actor: number; target: number; from: HexTile; to: HexTile; healing: number }
   | { type: "move"; actor: number; from: HexTile; path: HexTile[] }
   | {
       type: "attack";
@@ -167,6 +169,16 @@ export class CombatManager {
         range: actor.divineBolt.range,
         accepts: hostile,
       });
+    const heal = this.config.healingWord;
+    if (actor.progression === "cleric" && actor.mp >= heal.mp)
+      abilities.push({
+        type: "heal",
+        label: "Healing Word",
+        cost: heal.ap,
+        range: heal.range,
+        accepts: (target) =>
+          target.player === actor.player && target.hp > 0 && target.hp < target.maxHP,
+      });
     const missile = this.config.missile;
     if (actor.attack === "bolt" && actor.mp >= missile.mp)
       abilities.push({
@@ -176,7 +188,7 @@ export class CombatManager {
         range: missile.range,
         accepts: hostile,
       });
-    if (actor.attack === "melee")
+    if (actor.progression === "fighter")
       abilities.push({
         type: "power",
         label: "Power Attack",
@@ -199,9 +211,15 @@ export class CombatManager {
     if (this.result || actor.ap < this.config.coverCost || protection(actor)) return [];
     return this.grid.neighbors(actor.tile).filter(eligible);
   }
+  healingWordPreview(target: Character) {
+    const spell = this.config.healingWord;
+    const bonus = modifier(this.active.attributes.wisdom);
+    const missing = target.maxHP - target.hp;
+    return { bonus, min: Math.min(missing, 1 + bonus), max: Math.min(missing, spell.die + bonus) };
+  }
   preview(target: Character, ability: Ability = "attack", from = this.active.tile) {
     const line = sight(this.grid, this.active, target, this.config, ability, from);
-    if (line.cover === "full") return { ...line, stats: null };
+    if (ability === "heal" || line.cover === "full") return { ...line, stats: null };
     return { ...line, stats: previewAttack(this.active, target, this.config, ability, line.bonus) };
   }
   approach(target: Character, range: number) {
@@ -253,6 +271,7 @@ export class CombatManager {
       }),
     );
     if (tile.blocked) return shelters.filter((action) => action.source === tile);
+    const choices: TileAction[] = [];
     if (tile === actor.tile) {
       const actions: TileAction[] = this.canDefend
         ? [
@@ -271,14 +290,14 @@ export class CombatManager {
           path: [],
           commands: [{ type: "potion" }],
         });
-      return [...actions, ...shelters];
+      choices.push(...actions, ...shelters);
     }
     const occupant = tile.occupant === null ? undefined : this.units[tile.occupant];
-    const choices: TileAction[] = [];
     // A selected landing hex fixes the route. For a unit, find the closest
     // legal destination separately for each distinct ability range.
     const routes = new Map<number, HexTile[] | null>();
     const route = (range: number) => {
+      if (occupant === actor) return [];
       if (!routes.has(range))
         routes.set(
           range,
@@ -301,6 +320,7 @@ export class CombatManager {
       const destination = path.at(-1) ?? actor.tile;
       for (const target of occupant ? [occupant] : this.turns.order) {
         if (
+          (target === actor && path.length > 0) ||
           !ability.accepts(target) ||
           distance(destination, target.tile) > ability.range ||
           sight(this.grid, actor, target, this.config, ability.type, destination).cover === "full"
@@ -419,8 +439,19 @@ export class CombatManager {
       const split = command.split && this.targets("missile").find((u) => u.tile === command.split);
       if (command.split && (command.type !== "missile" || !split || split === target)) return null;
       unit.ap -= ability.cost;
-      unit.shelter = undefined;
-      if (command.type === "missile") {
+      if (command.type !== "heal") unit.shelter = undefined;
+      if (command.type === "heal") {
+        const spell = this.config.healingWord;
+        const { bonus, max } = this.healingWordPreview(target);
+        const roll = die(this.random, spell.die);
+        const healing = Math.min(max, roll + bonus);
+        unit.mp -= spell.mp;
+        target.hp += healing;
+        event = { type: "heal", actor: unit.id, target: target.id, from, to: target.tile, healing };
+        this.log.push(
+          `${unit.name} · Healing Word → ${target.name} · d${spell.die} (${roll}) + ${bonus} WIS · +${healing} HP (${target.hp}/${target.maxHP}) · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
+        );
+      } else if (command.type === "missile") {
         const spell = this.config.missile;
         unit.mp -= spell.mp;
         const destinations = [target, target, split ?? target];

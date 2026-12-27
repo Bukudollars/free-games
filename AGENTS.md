@@ -305,10 +305,10 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 | [AGENTS.md](AGENTS.md)             | Project instructions, development conventions and documentation references                              |
 | [COMBAT_RULES.md](COMBAT_RULES.md) | Combat simulation, movement, initiative, attacks, cover, targeting, action economy, combat UI and tests |
 | [MAGIC_RULES.md](MAGIC_RULES.md)   | Shared spellcasting, MP, magical targeting, saving throws and spell resolution                          |
-| [Fighter](classes/FIGHTER.md)      | Fighter attributes, melee attacks, starting equipment and progression                                   |
+| [Fighter](classes/FIGHTER.md)      | Fighter attributes, exclusive Power Attack, starting equipment and progression                          |
 | [Ranger](classes/RANGER.md)        | Ranger attributes, pistol attacks, starting equipment and progression                                   |
 | [Mage](classes/MAGE.md)            | Mage attributes, abilities, proficiencies, progression and spells                                       |
-| [Cleric](classes/CLERIC.md)        | Cleric attributes, abilities, proficiencies, progression and spells                                     |
+| [Cleric](classes/CLERIC.md)        | Cleric attributes, Healing Word, proficiencies, progression and spells                                  |
 
 - Read the relevant class file before implementing or changing class mechanics. Consult all affected references for changes spanning multiple systems.
 - Keep universal rules in the shared files and class abilities and spell libraries in their respective class files. Never grant another class's abilities implicitly. Divine Smite is reserved exclusively for the future Paladin.
