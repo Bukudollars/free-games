@@ -21,7 +21,12 @@ import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
 import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
-import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
+import {
+  CombatManager,
+  type Command,
+  type MissileCast,
+  type Resolution,
+} from "@/lib/hex/combat-manager";
 import { protection } from "@/lib/hex/cover";
 import { enemyAction } from "@/lib/hex/enemy-ai";
 import { isFeat } from "@/lib/hex/feats";
@@ -31,6 +36,7 @@ import { type HealingId, isHealing } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
 import { Intermission } from "./hex-intermission";
+import { MissileControls } from "./hex-missile-controls";
 import { WeaponSets } from "./hex-weapon-sets";
 import { Button } from "./ui/button";
 
@@ -91,6 +97,7 @@ export function CombatUI({ close }: { close: () => void }) {
   const current = useRef(initial);
   const [view, setView] = useState(() => snapshot(initial));
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [allocation, setAllocation] = useState<MissileCast>();
   const [mode, select] = useState<Mode>(null);
   const [hover, setHover] = useState<HexTile>();
   const [menu, setMenu] = useState<{ tile: HexTile; index: number; potionOnly?: boolean }>();
@@ -137,10 +144,12 @@ export function CombatUI({ close }: { close: () => void }) {
   }
   const layout = boardLayout(game.grid);
   const canAct = status === "ready" && !busy && !result && active.player;
+  const missilePlan = allocation ? game.missilePlan(allocation) : null;
   const weaponUnit = view.party.find((u) => u.id === weaponId);
   const hasAlternate =
     active.player && active.classId && game.config.classes[active.classId].equipment.secondary;
   function openWeapons() {
+    if (allocation) return;
     if (((!canAct || !hasAlternate) && !view.canAdvance) || busy || partyOpen || locked.current)
       return;
     setWeaponId(view.canAdvance ? view.party[0].id : active.id);
@@ -164,12 +173,14 @@ export function CombatUI({ close }: { close: () => void }) {
     (canAct && !menu && !healingMode
       ? order.find((u) => !u.player && u.tile === hover)
       : undefined);
-  const origin = preview?.path.at(-1) ?? active.tile;
+  const origin = allocation?.from ?? preview?.path.at(-1) ?? active.tile;
   const aim =
     foe &&
     game.preview(
       foe,
-      preview?.ability ?? (mode === "divine" || mode === "fireBolt" ? mode : "attack"),
+      allocation
+        ? "missile"
+        : (preview?.ability ?? (mode === "divine" || mode === "fireBolt" ? mode : "attack")),
       origin,
     );
   const stats = aim?.stats;
@@ -177,15 +188,19 @@ export function CombatUI({ close }: { close: () => void }) {
   const lineStart = layout.project(origin);
   const lineEnd = focus && layout.project(focus);
   const anchor = menu && layout.project(menu.tile);
-  const pendingCost = weaponUnit && canAct ? game.config.switchCost : preview?.cost;
+  const pendingCost =
+    weaponUnit && canAct ? game.config.switchCost : (missilePlan?.cost ?? preview?.cost);
   const spending = (i: number) => i < active.ap && i >= active.ap - (pendingCost ?? 0);
-  const path = preview
-    ? preview.path
-    : canAct && mode === "move" && hover && moves.has(hover)
-      ? (game.paths.path(active.tile, hover) ?? [])
-      : [];
+  const path =
+    missilePlan?.path ??
+    (preview
+      ? preview.path
+      : canAct && mode === "move" && hover && moves.has(hover)
+        ? (game.paths.path(active.tile, hover) ?? [])
+        : []);
   const cancel = useCallback(() => {
     setMenu(undefined);
+    setAllocation(undefined);
     select(null);
     setHover(undefined);
   }, []);
@@ -274,17 +289,19 @@ export function CombatUI({ close }: { close: () => void }) {
       selected: result || busy ? undefined : active.tile,
       moves: canAct ? moves : new Map(),
       healing: preview ? isHealing(preview.ability) : isHealing(mode),
-      targets: preview?.target
-        ? [preview.target.tile, ...(preview.split ? [preview.split.tile] : [])]
-        : canAct && isHealing(mode)
-          ? (view.healingTargets.get(mode) ?? [])
-          : canAct && mode === "fireBolt"
-            ? view.fireTargets
-            : canAct && mode === "divine"
-              ? view.divineTargets
-              : canAct && mode === "attack"
-                ? targets
-                : [],
+      targets: allocation
+        ? (missilePlan?.eligible.map((u) => u.tile) ?? [])
+        : preview?.target
+          ? [preview.target.tile]
+          : canAct && isHealing(mode)
+            ? (view.healingTargets.get(mode) ?? [])
+            : canAct && mode === "fireBolt"
+              ? view.fireTargets
+              : canAct && mode === "divine"
+                ? view.divineTargets
+                : canAct && mode === "attack"
+                  ? targets
+                  : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
@@ -299,8 +316,24 @@ export function CombatUI({ close }: { close: () => void }) {
     setView(snapshot(fresh));
     void resolve();
   }
+  function beginMissiles(from = game.active.tile) {
+    cancel();
+    setAllocation(game.missileCast([], from));
+  }
+  function confirmMissiles() {
+    if (!allocation || !canAct) return;
+    const plan = game.missilePlan(allocation);
+    if (plan?.commands.length) void resolve(...plan.commands);
+    else cancel();
+  }
   function confirm(tile?: HexTile, preferred = mode) {
     if (!canAct) return;
+    if (allocation) {
+      const unit = missilePlan?.eligible.find((u) => u.tile === tile);
+      if (unit && tile && allocation.targets.length < missile.projectiles)
+        setAllocation({ ...allocation, targets: [...allocation.targets, { unit, tile }] });
+      return;
+    }
     const actions = tile ? game.tileActions(tile) : [];
     const index =
       preferred === "fireBolt" || preferred === "divine" || isHealing(preferred)
@@ -396,7 +429,11 @@ export function CombatUI({ close }: { close: () => void }) {
           openWeapons();
           return;
         }
-        if (event.key === "Escape" && menu) {
+        if (event.key === "Escape" && allocation) {
+          event.preventDefault();
+          cancel();
+          canvas.current?.focus({ preventScroll: true });
+        } else if (event.key === "Escape" && menu) {
           event.preventDefault();
           setMenu(undefined);
           canvas.current?.focus({ preventScroll: true });
@@ -406,7 +443,7 @@ export function CombatUI({ close }: { close: () => void }) {
       }}
       onCancel={(event) => {
         if (dialogProps["data-fullscreen"]) dialogProps.onCancel(event);
-        else if (mode || busy) {
+        else if (allocation || mode || busy) {
           event.preventDefault();
           cancel();
         } else dialogProps.onCancel(event);
@@ -436,7 +473,7 @@ export function CombatUI({ close }: { close: () => void }) {
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground max-[400px]:sr-only min-[701px]:max-[800px]:sr-only">
                 Up next
               </span>
-              <ol aria-label="Upcoming turns" className="flex gap-1 sm:gap-2">
+              <ol aria-label="Upcoming turns" className="flex gap-1 max-[360px]:gap-0.5 sm:gap-2">
                 {upcoming.map((unit) => (
                   <li key={unit.id} title={unit.name} className="flex items-center gap-1 text-xs">
                     {portrait(unit, "size-7 max-[400px]:size-5.5 lg:size-9")}
@@ -625,14 +662,17 @@ export function CombatUI({ close }: { close: () => void }) {
               {status === "ready" &&
                 order.map((u) => {
                   if (moving === u.id) return null;
+                  const eligible = missilePlan?.eligible.some((target) => target.id === u.id);
+                  const assigned =
+                    allocation?.targets.filter((t) => t.unit.id === u.id).length ?? 0;
                   const pos = layout.project(u.tile);
                   return (
                     <button
                       type="button"
                       key={u.id}
                       data-testid={`hex-unit-${u.id}`}
-                      disabled={busy || !!result}
-                      aria-label={`${u.name}, ${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.defenseBonus ? ", defending" : ""}${protection(u) ? ", taking cover" : ""}`}
+                      disabled={busy || !!result || (!!allocation && !eligible)}
+                      aria-label={`${u.name}, ${eligible ? `${assigned} missiles assigned, ` : ""}${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.defenseBonus ? ", defending" : ""}${protection(u) ? ", taking cover" : ""}`}
                       onPointerEnter={() => setHover(u.tile)}
                       onPointerLeave={() => setHover(undefined)}
                       onClick={() => confirm(u.tile)}
@@ -643,6 +683,15 @@ export function CombatUI({ close }: { close: () => void }) {
                       className="absolute min-w-[min(6.5cqw,1.5rem)] -translate-x-1/2 rounded bg-background/95 px-[clamp(1px,3cqw_-_8px,4px)] text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
                       style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
                     >
+                      {eligible && (
+                        <span
+                          aria-hidden="true"
+                          data-testid={`hex-missile-count-${u.id}`}
+                          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 rounded-full border bg-primary px-1 text-xs font-bold text-primary-foreground shadow"
+                        >
+                          ×{assigned}
+                        </span>
+                      )}
                       {protection(u) && (
                         <ShieldCheck className="pointer-events-none absolute -top-2 -left-1 size-4 fill-background text-emerald-400" />
                       )}
@@ -709,27 +758,29 @@ export function CombatUI({ close }: { close: () => void }) {
                       const highlight = () => setMenu({ ...menu, index });
                       return (
                         <Button
-                          key={`${choice.type}-${choice.target?.id ?? choice.source?.id}-${choice.split?.id}`}
+                          key={`${choice.type}-${choice.target?.id ?? choice.source?.id}`}
                           size="sm"
                           variant={index === menu.index ? "default" : "secondary"}
                           className="h-auto min-h-7 shrink-0 justify-between whitespace-normal py-1 text-left"
-                          data-testid={`hex-action-${choice.type}${choice.split ? "-split" : ""}`}
+                          data-testid={`hex-action-${choice.type}`}
                           data-preview={index === menu.index || undefined}
                           onPointerMove={index === menu.index ? undefined : highlight}
                           onFocus={highlight}
-                          onClick={() => void resolve(...choice.commands)}
+                          onClick={() =>
+                            choice.ability === "missile"
+                              ? beginMissiles(choice.path.at(-1))
+                              : void resolve(...choice.commands)
+                          }
                         >
-                          {choice.split
-                            ? `${choice.label} · 2× ${choice.target?.name}, 1× ${choice.split.name}`
-                            : choice.source
-                              ? `Take Cover · Crate ${choice.source.id}`
-                              : choice.type === "move"
-                                ? "Move"
-                                : choice.type === "potion"
-                                  ? `Drink Potion · ${potionDice} HP`
-                                  : choice.type === "defend"
-                                    ? `Defend · +${game.config.defendBonus} AC`
-                                    : `${choice.label} · ${choice.target?.name}`}
+                          {choice.source
+                            ? `Take Cover · Crate ${choice.source.id}`
+                            : choice.type === "move"
+                              ? "Move"
+                              : choice.type === "potion"
+                                ? `Drink Potion · ${potionDice} HP`
+                                : choice.type === "defend"
+                                  ? `Defend · +${game.config.defendBonus} AC`
+                                  : `${choice.label} · ${choice.target?.name}`}
                           <span className="shrink-0">
                             {choice.cost} AP
                             {!!choice.mp && (
@@ -775,10 +826,9 @@ export function CombatUI({ close }: { close: () => void }) {
                     >
                       <strong>
                         {foe.name} · {foe.hp} HP{" "}
-                        {preview.split && `/ ${preview.split.name} · ${preview.split.hp} HP`}
                       </strong>
                       <div>
-                        3 × (1d{missile.die} + {missile.bonus}) force
+                        {missile.projectiles} × (1d{missile.die} + {missile.bonus}) force
                       </div>
                       <div>Automatic hit · No critical</div>
                       <div>
@@ -937,147 +987,178 @@ export function CombatUI({ close }: { close: () => void }) {
             inert={view.canAdvance}
             className="hex-actions flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3"
           >
-            <span
-              className="w-full text-center text-xs text-muted-foreground xl:mr-auto xl:grid xl:min-h-[2lh] xl:w-56 xl:place-items-center"
-              aria-live="polite"
-            >
-              {status === "error" ? "Scene unavailable" : status === "ready" ? hint : "Loading…"}
-            </span>
-            {shelters.length > 0 && (
-              <Button
-                size="sm"
-                variant="secondary"
-                data-testid="hex-cover"
-                className="max-[500px]:hidden"
-                onClick={() => confirm(shelters.length === 1 ? shelters[0] : active.tile, null)}
-              >
-                <ShieldHalf />
-                Take Cover
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant={mode === "move" ? "default" : "secondary"}
-              aria-pressed={mode === "move"}
-              disabled={!canAct || !moves.size}
-              onClick={() => {
-                setMenu(undefined);
-                select("move");
-              }}
-            >
-              <Footprints />
-              Move
-            </Button>
-            <Button
-              size="sm"
-              variant={mode === "attack" ? "default" : "secondary"}
-              aria-pressed={mode === "attack"}
-              disabled={!canAct || !targets.length}
-              onClick={() => {
-                setMenu(undefined);
-                select("attack");
-              }}
-            >
-              <Swords />
-              {active.attackName}
-            </Button>
-            {active.spellIds.includes("fireBolt") && (
-              <Button
-                size="sm"
-                variant={mode === "fireBolt" ? "default" : "secondary"}
-                aria-pressed={mode === "fireBolt"}
-                disabled={!canAct || !view.fireTargets.length}
-                onClick={() => {
-                  setMenu(undefined);
-                  select("fireBolt");
-                }}
-              >
-                {fireBolt.name}
-              </Button>
-            )}
-            {active.spellIds.includes("divine") && (
-              <Button
-                size="sm"
-                variant={mode === "divine" ? "default" : "secondary"}
-                aria-pressed={mode === "divine"}
-                disabled={!canAct || !view.divineTargets.length}
-                onClick={() => {
-                  setMenu(undefined);
-                  select("divine");
-                }}
-              >
-                {divine.name}
-              </Button>
-            )}
-            {Array.from(view.healingTargets, ([id, tiles]) => {
-              const spell = game.config.spells[id];
-              return (
+            {allocation ? (
+              <MissileControls
+                cast={allocation}
+                plan={missilePlan}
+                spell={missile}
+                assign={confirm}
+                undo={() =>
+                  setAllocation({ ...allocation, targets: allocation.targets.slice(0, -1) })
+                }
+                cancel={cancel}
+                confirm={confirmMissiles}
+              />
+            ) : (
+              <>
+                <span
+                  className="w-full text-center text-xs text-muted-foreground xl:mr-auto xl:grid xl:min-h-[2lh] xl:w-56 xl:place-items-center"
+                  aria-live="polite"
+                >
+                  {status === "error"
+                    ? "Scene unavailable"
+                    : status === "ready"
+                      ? hint
+                      : "Loading…"}
+                </span>
+                {shelters.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-testid="hex-cover"
+                    className="max-[500px]:hidden"
+                    onClick={() => confirm(shelters.length === 1 ? shelters[0] : active.tile, null)}
+                  >
+                    <ShieldHalf />
+                    Take Cover
+                  </Button>
+                )}
                 <Button
-                  key={id}
                   size="sm"
-                  data-testid={`hex-${spell.buttonId}`}
-                  variant={mode === id ? "default" : "secondary"}
-                  aria-pressed={mode === id}
-                  title={`${spell.name} · ${spell.ap} AP · ${spell.mp} MP · Range ${spell.range}`}
-                  disabled={!canAct || !tiles.length}
+                  variant={mode === "move" ? "default" : "secondary"}
+                  aria-pressed={mode === "move"}
+                  disabled={!canAct || !moves.size}
                   onClick={() => {
                     setMenu(undefined);
-                    select(mode === id ? null : id);
+                    select("move");
                   }}
                 >
-                  {spell.name}
+                  <Footprints />
+                  Move
                 </Button>
-              );
-            })}
-            {hasAlternate && !result && (
-              <Button
-                size="sm"
-                variant="outline"
-                aria-keyshortcuts="X"
-                title={`Switch weapons (X) · ${game.config.switchCost} AP`}
-                data-testid="hex-switch"
-                disabled={!canAct}
-                onClick={openWeapons}
-              >
-                <ArrowLeftRight />
-                Switch · {game.config.switchCost} AP
-              </Button>
+                <Button
+                  size="sm"
+                  variant={mode === "attack" ? "default" : "secondary"}
+                  aria-pressed={mode === "attack"}
+                  disabled={!canAct || !targets.length}
+                  onClick={() => {
+                    setMenu(undefined);
+                    select("attack");
+                  }}
+                >
+                  <Swords />
+                  {active.attackName}
+                </Button>
+                {active.spellIds.includes("missile") && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-testid="hex-missile"
+                    disabled={!canAct || !game.targets("missile").length}
+                    onClick={() => beginMissiles()}
+                  >
+                    {missile.name}
+                  </Button>
+                )}
+                {active.spellIds.includes("fireBolt") && (
+                  <Button
+                    size="sm"
+                    variant={mode === "fireBolt" ? "default" : "secondary"}
+                    aria-pressed={mode === "fireBolt"}
+                    disabled={!canAct || !view.fireTargets.length}
+                    onClick={() => {
+                      setMenu(undefined);
+                      select("fireBolt");
+                    }}
+                  >
+                    {fireBolt.name}
+                  </Button>
+                )}
+                {active.spellIds.includes("divine") && (
+                  <Button
+                    size="sm"
+                    variant={mode === "divine" ? "default" : "secondary"}
+                    aria-pressed={mode === "divine"}
+                    disabled={!canAct || !view.divineTargets.length}
+                    onClick={() => {
+                      setMenu(undefined);
+                      select("divine");
+                    }}
+                  >
+                    {divine.name}
+                  </Button>
+                )}
+                {Array.from(view.healingTargets, ([id, tiles]) => {
+                  const spell = game.config.spells[id];
+                  return (
+                    <Button
+                      key={id}
+                      size="sm"
+                      data-testid={`hex-${spell.buttonId}`}
+                      variant={mode === id ? "default" : "secondary"}
+                      aria-pressed={mode === id}
+                      title={`${spell.name} · ${spell.ap} AP · ${spell.mp} MP · Range ${spell.range}`}
+                      disabled={!canAct || !tiles.length}
+                      onClick={() => {
+                        setMenu(undefined);
+                        select(mode === id ? null : id);
+                      }}
+                    >
+                      {spell.name}
+                    </Button>
+                  );
+                })}
+                {hasAlternate && !result && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-keyshortcuts="X"
+                    title={`Switch weapons (X) · ${game.config.switchCost} AP`}
+                    data-testid="hex-switch"
+                    disabled={!canAct}
+                    onClick={openWeapons}
+                  >
+                    <ArrowLeftRight />
+                    Switch · {game.config.switchCost} AP
+                  </Button>
+                )}
+                {active.equipment?.shield && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-testid="hex-defend"
+                    title={defenseHint}
+                    disabled={!canAct || !game.canDefend}
+                    onClick={() => confirm(active.tile, null)}
+                  >
+                    <Shield />
+                    {active.defenseBonus ? "Defending" : "Defend"}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-testid="hex-potion"
+                  aria-label={`Drink Potion, ${active.potionCharges} remaining this wave`}
+                  title={potionHint}
+                  disabled={!canAct || !game.potionHealingLimit}
+                  className="gap-0.5"
+                  onClick={() => setMenu({ tile: active.tile, index: 0, potionOnly: true })}
+                >
+                  <FlaskRound className="block! size-3.5!" />
+                  {active.potionCharges}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canAct}
+                  onClick={() => void resolve({ type: "end" })}
+                >
+                  End Turn
+                  <ChevronRight />
+                </Button>
+              </>
             )}
-            {active.equipment?.shield && (
-              <Button
-                size="sm"
-                variant="secondary"
-                data-testid="hex-defend"
-                title={defenseHint}
-                disabled={!canAct || !game.canDefend}
-                onClick={() => confirm(active.tile, null)}
-              >
-                <Shield />
-                {active.defenseBonus ? "Defending" : "Defend"}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              data-testid="hex-potion"
-              aria-label={`Drink Potion, ${active.potionCharges} remaining this wave`}
-              title={potionHint}
-              disabled={!canAct || !game.potionHealingLimit}
-              className="gap-0.5"
-              onClick={() => setMenu({ tile: active.tile, index: 0, potionOnly: true })}
-            >
-              <FlaskRound className="block! size-3.5!" />
-              {active.potionCharges}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!canAct}
-              onClick={() => void resolve({ type: "end" })}
-            >
-              End Turn
-              <ChevronRight />
-            </Button>
           </div>
         </section>
         <aside

@@ -326,6 +326,7 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 
 - Consult [REST_RULES.md](REST_RULES.md) before changing health or mana recovery, class resource recharge, encounter or wave recovery, campsites, inns or exploration rests. Update it with any explicitly requested rest changes.
 - Carry the resolved party HP and MP into the next wave. Apply [rest recovery](REST_RULES.md#4-health-recovery) once after victory progression, including for fallen allies.
+- Follow the [Magic Missile allocation rules](classes/WIZARD.md#magic-missile-special-rules). Preserve free targeting and explicit confirmation before moving or casting.
 - Keep [intermission healing](COMBAT_RULES.md#encounter-completion-and-resting) separate from rest resolution. Reuse combat spell rolls and mana costs without advancing turns or spending AP.
 - Keep the temporary wave scheduler separate from permanent recovery rules. Preserve configurable settings and centralize formulas outside class files.
 - Never refill all resources automatically after every encounter or silently add passive HP or MP regeneration.

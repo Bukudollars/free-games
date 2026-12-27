@@ -136,7 +136,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   glow.emissiveColor = Color3.FromHexString("#83eaff");
   bolt.material = glow;
   bolt.setEnabled(false);
-  const missiles = Array.from({ length: 3 }, (_, index) => {
+  const missiles: (typeof bolt)[] = [];
+  function missileMesh(index: number) {
+    if (missiles[index]) return missiles[index];
     const mesh = CreateSphere(
       `Force missile ${index}`,
       { diameter: 0.24 * radius, segments: 8 },
@@ -144,8 +146,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     );
     mesh.material = glow;
     mesh.setEnabled(false);
+    missiles[index] = mesh;
     return mesh;
-  });
+  }
   const arrow = CreateBox(
     "Longbow arrow",
     { width: 0.035 * radius, height: 0.035 * radius, depth: 0.85 * radius },
@@ -261,12 +264,16 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
       attack === "radiant" ? (event.type === "attack" && event.alternate ? 1500 : 1100) : 600;
     const release = attack === "shot" ? 220 : castTime * 0.8;
     const impact = attack === "melee" ? 250 : release + (attack === "shot" ? 280 : 260);
+    const hits =
+      event.type === "attack"
+        ? [event, ...(event.additionalHits ?? []).map((hit) => ({ ...event, ...hit }))]
+        : [];
     const duration =
       event.type === "move"
         ? event.path.length * 220
         : event.type === "heal"
           ? 1500
-          : impact + (event.dead || event.secondary?.dead ? 1020 : 600);
+          : impact + (hits.some((hit) => hit.dead) ? 1020 : 600);
     const start = performance.now();
     if (event.type === "move") animation.walk();
     return new Promise((resolve) => {
@@ -301,7 +308,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             onImpact(event);
           }
         } else if (event.type === "attack") {
-          const { target, damage, dead } = event;
+          const { target } = event;
           const yaw = Math.atan2(origin.x - route[1].x, origin.z - route[1].z);
           body.rotation.y = turn(startAngle, yaw, elapsed / 120);
           bodies[target].rotation.y = turn(targetAngle, yaw + Math.PI, elapsed / 120);
@@ -319,13 +326,14 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             );
             const t = Math.max(0, Math.min(1, (elapsed - release) / (impact - release)));
             if (event.missiles) {
-              event.missiles.forEach((tile, i) => {
-                const mesh = missiles[i];
+              event.missiles.forEach((tile, i, all) => {
+                const mesh = missileMesh(i);
                 mesh.setEnabled(t > 0 && t < 1);
                 Vector3.LerpToRef(origin, position(tile), t, mesh.position);
                 const arc = radius * Math.sin(Math.PI * t);
-                mesh.position.y += radius + arc * (i + 1) * 0.65;
-                mesh.position.x += (i - 1) * arc;
+                const spread = all.length === 1 ? 0 : (2 * i) / (all.length - 1) - 1;
+                mesh.position.y += radius + arc * (1.3 + spread * 0.65);
+                mesh.position.x += spread * arc;
               });
             }
             projectile.setEnabled(!event.missiles && t > 0 && t < 1);
@@ -337,25 +345,18 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           } else animation.strike(event.alternate, Math.min(1, elapsed / 800));
           if (!impacted && elapsed >= impact) {
             impacted = true;
-            onImpact(event);
-            if (event.secondary) onImpact({ ...event, ...event.secondary });
+            hits.forEach(onImpact);
           }
-          const other = event.secondary;
-          if (other && elapsed >= impact) {
-            controllers[other.target].react(
-              other.dead,
-              Math.min(1, (elapsed - impact) / (other.dead ? 1000 : 550)),
-            );
+          for (const hit of hits) {
+            if (hit.damage && elapsed >= impact)
+              controllers[hit.target].react(
+                hit.dead,
+                Math.min(1, (elapsed - impact) / (hit.dead ? 1000 : 550)),
+              );
             if (progress === 1) {
-              if (other.dead) bodies[other.target].setEnabled(false);
-              else controllers[other.target].idle();
+              if (hit.dead) bodies[hit.target].setEnabled(false);
+              else controllers[hit.target].idle();
             }
-          }
-          if (damage && elapsed >= impact)
-            controllers[target].react(dead, Math.min(1, (elapsed - impact) / (dead ? 1000 : 550)));
-          if (progress === 1) {
-            if (dead) bodies[target].setEnabled(false);
-            else controllers[target].idle();
           }
         }
         if (progress < 1) {

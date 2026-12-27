@@ -97,7 +97,7 @@ it("penalizes Fire Bolt but preserves auto hits, damage, costs and save DC", () 
   expect(game.preview(brute, "fireBolt").stats).toMatchObject({ modifier: 4, min: 2, max: 12 });
   expect(game.preview(brute, "missile").stats).toMatchObject({ hit: 100, adjacentPenalty: 0 });
   expect(game.preview(brute).stats).toMatchObject({ modifier: 1, adjacentPenalty: 0 });
-  game.execute({ type: "missile", tile: brute.tile });
+  game.execute(game.focusedMissiles(brute));
   expect(actor).toMatchObject({ mp: 15, ap: 1, attacks: 0, spellSaveDC: 14 });
 });
 

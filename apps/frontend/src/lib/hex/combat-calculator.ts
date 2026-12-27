@@ -89,8 +89,14 @@ export function previewAttack(
 ) {
   const stats = attackStats(attacker, target, config, ability, bonus, threatPenalty);
   if (ability === "missile") {
-    const { die, bonus } = config.spells.missile;
-    return { ...stats, hit: 100, critical: 0, min: 3 * (1 + bonus), max: 3 * (die + bonus) };
+    const { die, bonus, projectiles } = config.spells.missile;
+    return {
+      ...stats,
+      hit: 100,
+      critical: 0,
+      min: projectiles * (1 + bonus),
+      max: projectiles * (die + bonus),
+    };
   }
   let hit = 0,
     critical = 0;

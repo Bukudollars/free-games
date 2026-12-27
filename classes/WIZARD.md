@@ -265,6 +265,8 @@ Use [automatic tier scaling](../MAGIC_RULES.md#hybrid-cantrip-system) and [share
 
 #### Magic Missile special rules
 
+Assign one projectile per selection, including repeat selections of the same enemy. Use the projectile count in the spell definition. Undo removes the last assignment. Only Confirm commits the complete allocation, including any planned approach. Recheck resources, target identity, occupancy, range and sight before payment. Spend the spell cost once and apply the separately rolled damage together per enemy.
+
 - Automatically hits valid targets.
 - Cannot bypass full cover.
 - Cannot critically hit.

@@ -9,7 +9,7 @@ type Spell = {
 } & (
   | { kind: "healing"; buttonId: string }
   | { kind: "bolt"; damage: "fire" | "radiant" }
-  | { kind: "missiles"; bonus: number; damage: "force" }
+  | { kind: "missiles"; projectiles: number; bonus: number; damage: "force" }
 );
 
 export const spells = {
@@ -35,6 +35,7 @@ export const spells = {
   },
   missile: {
     kind: "missiles",
+    projectiles: 3,
     name: "Magic Missile",
     level: 1,
     ap: 2,

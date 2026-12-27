@@ -15,7 +15,7 @@ it("casts Fire Bolt at zero mana, doubling both fire dice", () => {
   const { game, wizard, imp, random } = setup();
   wizard.mp = 0;
   random.mockReturnValueOnce(0.99);
-  expect(game.execute({ type: "missile", tile: imp.tile })).toBeNull();
+  expect(game.execute(game.focusedMissiles(imp))).toBeNull();
   expect(game.execute({ type: "fireBolt", tile: imp.tile })).toMatchObject({
     critical: true,
     damage: 4,
@@ -26,20 +26,20 @@ it("casts Fire Bolt at zero mana, doubling both fire dice", () => {
 });
 it("validates every missile target and pays once for three independent hits", () => {
   const { game, wizard, imp, brute, fighter, random } = setup();
-  const cast = { type: "missile", tile: imp.tile } as const;
-  expect(game.execute({ ...cast, split: fighter.tile })).toBeNull();
-  expect(game.execute({ ...cast, split: brute.tile })).toBeNull();
+  const cast = game.focusedMissiles(imp);
+  expect(game.execute(game.missileCast([imp, imp, fighter]))).toBeNull();
+  expect(game.execute(game.missileCast([imp, imp, brute]))).toBeNull();
   brute.tile.occupant = null;
   brute.tile = game.grid.tiles[91];
   brute.tile.occupant = brute.id;
   wizard.attacks = 1;
-  expect(game.tileActions(imp.tile).some((a) => a.split === brute)).toBe(true);
+  expect(game.targets("missile").includes(brute)).toBe(true);
   expect(random).not.toHaveBeenCalled();
   random.mockReturnValueOnce(0.99).mockReturnValueOnce(0.5);
-  expect(game.execute({ ...cast, split: brute.tile })).toMatchObject({
+  expect(game.execute(game.missileCast([imp, imp, brute]))).toMatchObject({
     critical: false,
     damage: 9,
-    secondary: { damage: 2 },
+    additionalHits: [{ damage: 2 }],
   });
   expect(random).toHaveBeenCalledTimes(3);
   expect(wizard).toMatchObject({ mp: 15, ap: 1, attacks: 1 });
@@ -52,7 +52,7 @@ it("applies capped short-rest mana recovery at victory and never from an individ
   expect(fighter.maxMP).toBe(0);
   expect(cleric.maxMP).toBe(16);
   imp.hp = 1;
-  game.execute({ type: "missile", tile: imp.tile });
+  game.execute(game.focusedMissiles(imp));
   expect(wizard.mp).toBe(15);
   brute.tile.occupant = null;
   brute.tile = imp.tile;
@@ -61,7 +61,7 @@ it("applies capped short-rest mana recovery at victory and never from an individ
   cleric.mp = 0;
   cleric.channelDivinityCharges = 0;
   for (let i = 0; i < game.turns.order.length; i++) game.execute({ type: "end" });
-  game.execute({ type: "missile", tile: brute.tile });
+  game.execute(game.focusedMissiles(brute));
   expect(game.result).toBe("Victory");
   expect(wizard).toMatchObject({ mp: 18, maxMP: 18 });
   expect(cleric).toMatchObject({ mp: 8, maxMP: 16, channelDivinityCharges: 1 });
@@ -75,7 +75,7 @@ it("rejects full cover and plans a legal move before casting", () => {
   wall.terrain = game.config.terrain["2,8"];
   wall.blocked = true;
   expect(game.preview(imp, "missile").stats).toBeNull();
-  expect(game.execute({ type: "missile", tile: imp.tile })).toBeNull();
+  expect(game.execute(game.focusedMissiles(imp))).toBeNull();
   const plan = game.tileActions(imp.tile).find((a) => a.type === "approach-missile");
   expect(plan?.cost).toBe(3);
   expect(random).not.toHaveBeenCalled();

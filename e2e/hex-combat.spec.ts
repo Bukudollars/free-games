@@ -579,6 +579,12 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
   await expect(mana).toHaveAttribute("value", "18");
   await id("unit-1").click();
   await id("action-missile").click();
+  const controls = id("missiles");
+  await expect(controls).toContainText("3 remaining");
+  for (let i = 0; i < 3; i++) await id("unit-1").click();
+  await expect(id("missile-count-1")).toHaveText("×3");
+  await expect(mana).toHaveAttribute("value", "18");
+  await controls.getByRole("button", { name: "Confirm" }).press("Enter");
   await expect(mana).toHaveAttribute("value", "15");
   await expect(id("unit-3")).toHaveAccessibleName(/1 of 3 AP/);
   await expect(id("log")).toContainText("Magic Missile → Imp");

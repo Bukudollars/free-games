@@ -33,8 +33,16 @@ interface TargetedAbility {
   accepts: (target: Character) => boolean;
 }
 
+export interface MissileCast {
+  type: "missile";
+  actor: Character;
+  round: number;
+  from: HexTile;
+  targets: readonly { unit: Character; tile: HexTile }[];
+}
 export type Command =
-  | { type: "move" | Ability; tile: HexTile; split?: HexTile }
+  | MissileCast
+  | { type: "move" | Exclude<Ability, "missile">; tile: HexTile }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
@@ -49,7 +57,6 @@ export interface TileAction {
   cost: number;
   path: HexTile[];
   target?: Character;
-  split?: Character;
   commands: Command[];
 }
 export type Resolution =
@@ -72,7 +79,7 @@ export type Resolution =
       alternate: boolean;
       spellId?: SpellId;
       missiles?: HexTile[];
-      secondary?: { target: number; to: HexTile; damage: number; dead: boolean };
+      additionalHits?: { target: number; to: HexTile; damage: number; dead: boolean }[];
       damage: number;
       critical: boolean;
       dead: boolean;
@@ -320,16 +327,65 @@ export class CombatManager {
       (from) => sight(this.grid, this.active, target, this.config, "attack", from).cover !== "full",
     );
   }
-  targets(type: Ability = "attack") {
+  targets(type: Ability = "attack", from = this.active.tile) {
     const unit = this.active;
     const ability = this.abilities().find((a) => a.type === type);
     if (this.result || !ability || unit.ap < ability.cost) return [];
     return this.turns.order.filter(
       (target) =>
         ability.accepts(target) &&
-        distance(unit.tile, target.tile) <= ability.range &&
-        sight(this.grid, unit, target, this.config, type).cover !== "full",
+        distance(from, target.tile) <= ability.range &&
+        sight(this.grid, unit, target, this.config, type, from).cover !== "full",
     );
+  }
+  missileCast(targets: readonly Character[], from = this.active.tile): MissileCast {
+    return {
+      type: "missile",
+      actor: this.active,
+      round: this.turns.round,
+      from,
+      targets: targets.map((unit) => ({ unit, tile: unit.tile })),
+    };
+  }
+  focusedMissiles(target: Character, from = this.active.tile) {
+    return this.missileCast(Array(this.config.spells.missile.projectiles).fill(target), from);
+  }
+  private movementCommands(path: HexTile[]): Command[] {
+    const commands: Command[] = [];
+    for (let i = 0; i < path.length; i += this.active.speed) {
+      commands.push({ type: "move", tile: path[Math.min(i + this.active.speed, path.length) - 1] });
+    }
+    return commands;
+  }
+  // Rebuild the approach before spending even the first movement AP.
+  missilePlan(cast: MissileCast) {
+    const { actor, round, from, targets } = cast;
+    const { missile } = this.config.spells;
+    if (
+      this.result ||
+      actor !== this.active ||
+      actor.hp <= 0 ||
+      round !== this.turns.round ||
+      this.grid.tiles[from.id] !== from ||
+      !Number.isSafeInteger(missile.projectiles) ||
+      missile.projectiles < 1
+    )
+      return null;
+    const path = actor.tile === from ? [] : this.paths.path(actor.tile, from);
+    if (!path || (path.length && actor.speed <= 0)) return null;
+    const moves = path.length ? Math.ceil(path.length / actor.speed) : 0;
+    const cost = missile.ap + moves * this.config.moveCost;
+    if (cost > actor.ap) return null;
+    const eligible = this.targets("missile", from).filter(
+      (u) => u.hp > 0 && u.tile.occupant === u.id && this.grid.tiles[u.tile.id] === u.tile,
+    );
+    if (!eligible.length) return null;
+    const complete =
+      Array.isArray(targets) &&
+      targets.length === missile.projectiles &&
+      Array.from(targets).every((t) => t && eligible.includes(t.unit) && t.tile === t.unit.tile);
+    const commands = complete ? [...this.movementCommands(path), cast] : [];
+    return { path, cost, eligible, commands };
   }
   get potionHealingLimit() {
     const unit = this.active;
@@ -454,14 +510,12 @@ export class CombatManager {
           sight(this.grid, actor, target, this.config, ability.type, destination).cover === "full"
         )
           continue;
-        const commands: Command[] = [];
-        for (let step = 1; step <= moves; step++) {
-          commands.push({
-            type: "move",
-            tile: path[Math.min(step * actor.speed, path.length) - 1],
-          });
-        }
-        commands.push({ type: ability.type, tile: target.tile });
+        const commands = this.movementCommands(path);
+        commands.push(
+          ability.type === "missile"
+            ? this.focusedMissiles(target, destination)
+            : { type: ability.type, tile: target.tile },
+        );
         choices.push({
           ability: ability.type,
           mp: ability.spellId ? this.config.spells[ability.spellId].mp : undefined,
@@ -478,26 +532,6 @@ export class CombatManager {
           target,
           commands,
         });
-        if (ability.type === "missile") {
-          const base = choices[choices.length - 1];
-          for (const split of this.turns.order) {
-            if (
-              split === target ||
-              !ability.accepts(split) ||
-              distance(destination, split.tile) > ability.range ||
-              sight(this.grid, actor, split, this.config, "missile", destination).cover === "full"
-            )
-              continue;
-            choices.push({
-              ...base,
-              split,
-              commands: [
-                ...commands.slice(0, -1),
-                { type: "missile", tile: target.tile, split: split.tile },
-              ],
-            });
-          }
-        }
       }
     }
     return choices;
@@ -565,10 +599,17 @@ export class CombatManager {
     } else {
       const ability = this.abilities().find((a) => a.type === command.type);
       if (!ability) return null;
-      const target = this.targets(command.type).find((u) => u.tile === command.tile);
+      const destinations =
+        command.type === "missile" &&
+        command.from === from &&
+        this.missilePlan(command)?.commands.length
+          ? command.targets.map((t) => t.unit)
+          : [];
+      const target =
+        command.type === "missile"
+          ? destinations[0]
+          : this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
-      const split = command.split && this.targets("missile").find((u) => u.tile === command.split);
-      if (command.split && (command.type !== "missile" || !split || split === target)) return null;
       unit.ap -= ability.cost;
       if (!isHealing(command.type)) unit.shelter = undefined;
       const cast = ability.spellId ? this.config.spells[ability.spellId] : undefined;
@@ -587,17 +628,21 @@ export class CombatManager {
       } else if (command.type === "missile") {
         const spell = this.config.spells.missile;
 
-        const destinations = [target, target, split ?? target];
-        const rolls = destinations.map(() => die(this.random, spell.die) + spell.bonus);
-        const impact = (victim: Character) => {
-          const hits = rolls.filter((_, i) => destinations[i] === victim);
+        // Roll in assignment order, then apply one simultaneous hit per enemy.
+        const rolls = new Map<Character, number[]>();
+        for (const victim of destinations) {
+          const hits = rolls.get(victim) ?? [];
+          hits.push(die(this.random, spell.die) + spell.bonus);
+          rolls.set(victim, hits);
+        }
+        const [primary, ...additionalHits] = Array.from(rolls, ([victim, hits]) => {
           const damage = hits.reduce((sum, n) => sum + n, 0);
           this.log.push(
             `${unit.name} · ${spell.name} → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
           );
           this.applyDamage(victim, damage);
           return { target: victim.id, to: victim.tile, damage, dead: !victim.hp };
-        };
+        });
         event = {
           type: "attack",
           actor: unit.id,
@@ -606,8 +651,8 @@ export class CombatManager {
           critical: false,
           spellId: ability.spellId,
           missiles: destinations.map((u) => u.tile),
-          ...impact(target),
-          secondary: split ? impact(split) : undefined,
+          ...primary,
+          additionalHits,
         };
         this.log.push(`${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
       } else {

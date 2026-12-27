@@ -17,7 +17,7 @@ export function enemyAction(game: CombatManager): Command {
   for (const type of [...actor.featIds, ...actor.spellIds]) {
     if (isHealing(type)) continue;
     const foe = game.targets(type)[0];
-    if (foe) return { type, tile: foe.tile };
+    if (foe) return type === "missile" ? game.focusedMissiles(foe) : { type, tile: foe.tile };
   }
   // Spend the last action on directional shelter when a heavily penalized
   // attack is unlikely to hit and a ranged opponent threatens this position.
