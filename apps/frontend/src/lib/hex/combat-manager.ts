@@ -30,7 +30,7 @@ interface TargetedAbility {
 }
 
 export type Command =
-  | { type: "move" | Ability; tile: HexTile }
+  | { type: "move" | Ability; tile: HexTile; split?: HexTile }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "defend" }
@@ -43,6 +43,7 @@ export interface TileAction {
   cost: number;
   path: HexTile[];
   target?: Character;
+  split?: Character;
   commands: Command[];
 }
 export type Resolution =
@@ -54,6 +55,8 @@ export type Resolution =
       from: HexTile;
       to: HexTile;
       alternate: boolean;
+      missiles?: HexTile[];
+      secondary?: { target: number; to: HexTile; damage: number; dead: boolean };
       damage: number;
       critical: boolean;
       dead: boolean;
@@ -122,6 +125,10 @@ export class CombatManager {
     for (const hero of this.units) {
       if (!hero.player) continue;
       Object.assign(hero, statsAtLevel(hero.id, hero.level + 1, this.config));
+      if (hero.maxMP) {
+        hero.mp = hero.maxMP;
+        this.log.push(`${hero.name} mana restored · ${hero.mp}/${hero.maxMP} MP`);
+      }
       const { gain } = hero;
       const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
       this.log.push(
@@ -146,12 +153,21 @@ export class CombatManager {
     const abilities: TargetedAbility[] = [
       {
         type: "attack",
-        label: "Attack",
+        label: actor.attack === "bolt" ? actor.attackName : "Attack",
         cost: this.config.attackCost,
         range: actor.range,
         accepts: hostile,
       },
     ];
+    const missile = this.config.missile;
+    if (actor.attack === "bolt" && actor.mp >= missile.mp)
+      abilities.push({
+        type: "missile",
+        label: "Magic Missile",
+        cost: missile.ap,
+        range: missile.range,
+        accepts: hostile,
+      });
     if (actor.attack === "melee")
       abilities.push({
         type: "power",
@@ -301,15 +317,44 @@ export class CombatManager {
               : `approach-${ability.type}`,
           label: !moves
             ? ability.label
-            : `Move to ${ability.type === "attack" ? "attack" : ability.label}`,
+            : `Move to ${ability.label === "Attack" ? "attack" : ability.label}`,
           cost,
           path,
           target,
           commands,
         });
+        if (ability.type === "missile") {
+          const base = choices[choices.length - 1];
+          for (const split of this.turns.order) {
+            if (
+              split === target ||
+              !ability.accepts(split) ||
+              distance(destination, split.tile) > ability.range ||
+              sight(this.grid, actor, split, this.config, "missile", destination).cover === "full"
+            )
+              continue;
+            choices.push({
+              ...base,
+              split,
+              commands: [
+                ...commands.slice(0, -1),
+                { type: "missile", tile: target.tile, split: split.tile },
+              ],
+            });
+          }
+        }
       }
     }
     return choices;
+  }
+  private applyDamage(target: Character, damage: number) {
+    target.hp = Math.max(0, target.hp - damage);
+    if (target.hp) return;
+    target.tile.occupant = null;
+    target.shelter = undefined;
+    target.ap = 0;
+    this.turns.remove(target);
+    this.log.push(`${target.name} defeated.`);
   }
   execute(command: Command): Resolution | null {
     if (this.result) return null;
@@ -359,45 +404,68 @@ export class CombatManager {
       if (!ability) return null;
       const target = this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
-      const line = sight(this.grid, unit, target, this.config, ability.type);
-      const stats = attackStats(unit, target, this.config, ability.type, line.bonus);
+      const split = command.split && this.targets("missile").find((u) => u.tile === command.split);
+      if (command.split && (command.type !== "missile" || !split || split === target)) return null;
       unit.ap -= ability.cost;
       unit.shelter = undefined;
-      const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
-      target.hp = Math.max(0, target.hp - roll.damage);
-      unit.attacks += power ? 2 : 1;
-      event = {
-        type: "attack",
-        actor: unit.id,
-        target: target.id,
-        alternate: unit.swings++ % 2 === 1,
-        from,
-        to: target.tile,
-        damage: roll.damage,
-        critical: roll.degree === "Critical success",
-        dead: !target.hp,
-      };
-      const damage = roll.damage
-        ? ` · ${power ? "2" : ""}d${unit.weaponDie} (${roll.dice.join(" + ")}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
-        : " · miss";
-      this.log.push(
-        `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
-      );
-      if (!target.hp) {
-        target.tile.occupant = null;
-        target.shelter = undefined;
-        target.ap = 0;
-        this.turns.remove(target);
-        this.log.push(`${target.name} defeated.`);
-        if (this.turns.order.every((u) => u.player === unit.player)) {
-          this.result = unit.player ? "Victory" : "Defeat";
-          this.log.push(this.result);
-          for (const member of this.units) {
-            member.defenseBonus = 0;
-            member.shelter = undefined;
-          }
-          if (this.result === "Victory") this.levelUpParty();
+      if (command.type === "missile") {
+        const spell = this.config.missile;
+        unit.mp -= spell.mp;
+        const destinations = [target, target, split ?? target];
+        const rolls = destinations.map(() => die(this.random, spell.die) + spell.bonus);
+        const impact = (victim: Character) => {
+          const hits = rolls.filter((_, i) => destinations[i] === victim);
+          const damage = hits.reduce((sum, n) => sum + n, 0);
+          this.log.push(
+            `${unit.name} · Magic Missile → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
+          );
+          this.applyDamage(victim, damage);
+          return { target: victim.id, to: victim.tile, damage, dead: !victim.hp };
+        };
+        event = {
+          type: "attack",
+          actor: unit.id,
+          from,
+          alternate: unit.swings++ % 2 === 1,
+          critical: false,
+          missiles: destinations.map((u) => u.tile),
+          ...impact(target),
+          secondary: split ? impact(split) : undefined,
+        };
+        this.log.push(`Magic Missile · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
+      } else {
+        const line = sight(this.grid, unit, target, this.config, ability.type);
+        const stats = attackStats(unit, target, this.config, ability.type, line.bonus);
+
+        const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
+        unit.attacks += power ? 2 : 1;
+        event = {
+          type: "attack",
+          actor: unit.id,
+          target: target.id,
+          alternate: unit.swings++ % 2 === 1,
+          from,
+          to: target.tile,
+          damage: roll.damage,
+          critical: roll.degree === "Critical success",
+          dead: target.hp <= roll.damage,
+        };
+        const damage = roll.damage
+          ? ` · ${power ? "2" : ""}d${unit.weaponDie} (${roll.dice.join(" + ")})${unit.attack === "bolt" ? " fire" : ` + ${unit.damageBonus}`}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
+          : " · miss";
+        this.log.push(
+          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
+        );
+        this.applyDamage(target, roll.damage);
+      }
+      if (this.turns.order.every((u) => u.player === unit.player)) {
+        this.result = unit.player ? "Victory" : "Defeat";
+        this.log.push(this.result);
+        for (const member of this.units) {
+          member.defenseBonus = 0;
+          member.shelter = undefined;
         }
+        if (this.result === "Victory") this.levelUpParty();
       }
     }
     if (

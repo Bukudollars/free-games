@@ -1,6 +1,6 @@
 import { armorClass, type Character } from "./character";
 import type { Rules } from "./config";
-export type Ability = "attack" | "power" | "aimed";
+export type Ability = "attack" | "power" | "aimed" | "missile";
 export type Random = () => number;
 export const die = (random: Random, sides: number) => 1 + Math.floor(random() * sides);
 const degrees = ["Critical failure", "Failure", "Success", "Critical success"] as const;
@@ -49,6 +49,10 @@ export function previewAttack(
   bonus: number,
 ) {
   const stats = attackStats(attacker, target, config, ability, bonus);
+  if (ability === "missile") {
+    const { die, bonus } = config.missile;
+    return { ...stats, hit: 100, critical: 0, min: 3 * (1 + bonus), max: 3 * (die + bonus) };
+  }
   let hit = 0,
     critical = 0;
   for (let roll = 1; roll <= 20; roll++) {

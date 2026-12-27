@@ -5,10 +5,12 @@ the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
 **Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Defend, Take Cover, Drink Potion, and End Turn.
-The Ranger's Pistol Shot, Mage's Magic Bolt, and Cleric's Holy Light are ranged
-basic attacks costing 1 AP. They use DEX, INT, and WIS respectively. Holy Light
+The Ranger's Pistol Shot and Cleric's Holy Light cost 1 AP and use DEX and WIS respectively.
+The Mage uses [Fire Bolt and Magic Missile](MAGIC_RULES.md#mage-spell-library).
+Fire Bolt costs 1 AP and 0 MP, uses INT for accuracy and deals 1d10 fire damage.
+Magic Missile costs 2 AP and 3 MP for three automatic force hits. Both have range 8. Holy Light
 uses the six-hex bolt range and alternates Suzie's embedded `SpellCast` and
-`Blessing` animations without adding a status effect. The spell actions below are planned.
+`Blessing` animations without adding a status effect. Other spells remain planned.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
 
@@ -212,7 +214,7 @@ validation, targeting and turn management rules to every action.
   Stamina uses Constitution. Adapt the [Healing Potion](https://2e.aonprd.com/Equipment.aspx?ID=2943)
   with fixed healing of 5 + CON modifier (minimum 1), capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
-- Standard and powerful spells are planned.
+- Magic Missile is the first standard spell. Powerful spells are planned.
 
 ## Movement
 
@@ -481,7 +483,7 @@ Support the animation mappings `Idle`, `Walk`, `Attack1`, `Attack2`, `Hit`, and 
 
 - White — Hovered hex.
 - Yellow — Selected character.
-- Blue — Reachable movement tiles.
+- Blue — Keep all tiles reachable with 1 AP highlighted whenever the player can move, including during targeting, action previews and after cancellation. Path highlights take priority.
 - Red — Valid attack targets.
 - Display a movement path preview before confirmation.
 - Right-click or Escape cancels the current selection.

@@ -43,6 +43,8 @@ export const rules = {
   defendBonus: 2,
   range: 1,
   boltRange: 6,
+  fireBolt: { range: 8, die: 10 },
+  missile: { range: 8, ap: 2, mp: 3, die: 4, bonus: 1 },
   shotRange: 8,
   penalties: [0, 5, 10],
   proficiency: 2,

@@ -110,6 +110,7 @@ export function CombatUI({ close }: { close: () => void }) {
     ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
     : [];
   const preview = menu && choices[menu.index];
+  const missile = game.config.missile;
   const shelters = canAct ? game.coverSources() : [];
   const foe =
     preview?.target ??
@@ -205,8 +206,12 @@ export function CombatUI({ close }: { close: () => void }) {
     if (status !== "ready") return;
     scene.current?.highlight({
       selected: result || busy ? undefined : active.tile,
-      moves: canAct && mode === "move" ? moves : new Map(),
-      targets: preview?.target ? [preview.target.tile] : canAct && mode === "attack" ? targets : [],
+      moves: canAct ? moves : new Map(),
+      targets: preview?.target
+        ? [preview.target.tile, ...(preview.split ? [preview.split.tile] : [])]
+        : canAct && mode === "attack"
+          ? targets
+          : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
@@ -243,37 +248,39 @@ export function CombatUI({ close }: { close: () => void }) {
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const hint =
     result ??
-    (preview?.source
-      ? `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`
-      : !menu && aim
-        ? aim.cover === "full"
-          ? "Full cover · Firing line blocked"
-          : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`
-        : !menu && hover?.terrain
-          ? `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`
-          : preview?.type === "aimed" || preview?.type === "approach-aimed"
-            ? `${preview.label} · +${game.config.aimedShotBonus} to hit · ${preview.cost} AP`
-            : preview?.type === "power" || preview?.type === "approach-power"
-              ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
-              : preview?.type === "potion"
-                ? potionHint
-                : preview?.type === "defend"
-                  ? defenseHint
-                  : preview
-                    ? `Confirm action · ${preview.cost} AP`
-                    : busy
-                      ? `${active.name} is acting…`
-                      : mode === "move"
-                        ? path.length
-                          ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                          : "Choose a blue hex to move"
-                        : mode === "attack"
-                          ? targets.length
-                            ? active.attack !== "melee"
-                              ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                              : "Choose a red target"
-                            : "No targets in range"
-                          : `Select the ${active.name} or choose an action`);
+    (preview?.ability === "missile"
+      ? `Magic Missile · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`
+      : preview?.source
+        ? `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`
+        : !menu && aim
+          ? aim.cover === "full"
+            ? "Full cover · Firing line blocked"
+            : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`
+          : !menu && hover?.terrain
+            ? `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`
+            : preview?.type === "aimed" || preview?.type === "approach-aimed"
+              ? `${preview.label} · +${game.config.aimedShotBonus} to hit · ${preview.cost} AP`
+              : preview?.type === "power" || preview?.type === "approach-power"
+                ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
+                : preview?.type === "potion"
+                  ? potionHint
+                  : preview?.type === "defend"
+                    ? defenseHint
+                    : preview
+                      ? `Confirm action · ${preview.cost} AP`
+                      : busy
+                        ? `${active.name} is acting…`
+                        : mode === "move"
+                          ? path.length
+                            ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                            : "Choose a blue hex to move"
+                          : mode === "attack"
+                            ? targets.length
+                              ? active.attack !== "melee"
+                                ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                                : "Choose a red target"
+                              : "No targets in range"
+                            : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
@@ -491,6 +498,14 @@ export function CombatUI({ close }: { close: () => void }) {
                           width: `${(100 * u.hp) / u.maxHP}%`,
                         }}
                       />
+                      {u.maxMP > 0 && (
+                        <span className="mt-0.5 block h-0.5 bg-sky-950" aria-hidden="true">
+                          <span
+                            className="block h-full bg-sky-400"
+                            style={{ width: `${(100 * u.mp) / u.maxMP}%` }}
+                          />
+                        </span>
+                      )}
                       <span aria-hidden="true" className="flex gap-0.5 py-0.5">
                         {Array.from({ length: game.config.actions }, (_, i) => (
                           <span
@@ -529,25 +544,35 @@ export function CombatUI({ close }: { close: () => void }) {
                       const highlight = () => setMenu({ ...menu, index });
                       return (
                         <Button
-                          key={`${choice.type}-${choice.target?.id ?? choice.source?.id}`}
+                          key={`${choice.type}-${choice.target?.id ?? choice.source?.id}-${choice.split?.id}`}
                           size="sm"
                           variant={index === menu.index ? "default" : "secondary"}
                           className="h-auto min-h-7 shrink-0 justify-between whitespace-normal py-1 text-left"
-                          data-testid={`hex-action-${choice.type}`}
+                          data-testid={`hex-action-${choice.type}${choice.split ? "-split" : ""}`}
                           onPointerEnter={highlight}
                           onFocus={highlight}
                           onClick={() => void resolve(...choice.commands)}
                         >
-                          {choice.source
-                            ? `Take Cover · Crate ${choice.source.id}`
-                            : choice.type === "move"
-                              ? "Move"
-                              : choice.type === "potion"
-                                ? `Drink Potion +${game.potionHealing} HP`
-                                : choice.type === "defend"
-                                  ? `Defend · +${game.config.defendBonus} AC`
-                                  : `${choice.label} · ${choice.target?.name}`}
-                          <span className="shrink-0">{choice.cost} AP</span>
+                          {choice.split
+                            ? `${choice.label} · 2× ${choice.target?.name}, 1× ${choice.split.name}`
+                            : choice.source
+                              ? `Take Cover · Crate ${choice.source.id}`
+                              : choice.type === "move"
+                                ? "Move"
+                                : choice.type === "potion"
+                                  ? `Drink Potion +${game.potionHealing} HP`
+                                  : choice.type === "defend"
+                                    ? `Defend · +${game.config.defendBonus} AC`
+                                    : `${choice.label} · ${choice.target?.name}`}
+                          <span className="shrink-0">
+                            {choice.cost} AP
+                            {choice.ability === "missile" && (
+                              <>
+                                <br />
+                                {missile.mp} MP
+                              </>
+                            )}
+                          </span>
                         </Button>
                       );
                     })}
@@ -559,31 +584,52 @@ export function CombatUI({ close }: { close: () => void }) {
                       Select an attack to preview odds
                     </div>
                   )}
-                  {foe && stats && aim && (
+                  {preview.ability === "missile" && foe && stats ? (
                     <div
                       data-testid="hex-odds"
-                      className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs leading-tight"
+                      className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs"
                     >
                       <strong>
-                        {foe.name} · {foe.hp} HP · AC {foe.ac}
-                        {foe.defenseBonus > 0 && ` +${foe.defenseBonus} shield`}
+                        {foe.name} · {foe.hp} HP{" "}
+                        {preview.split && `/ ${preview.split.name} · ${preview.split.hp} HP`}
                       </strong>
                       <div>
-                        {aim.cover === "none" ? "No" : aim.cover} cover{" "}
-                        {aim.ignored ? "ignored (+0)" : `+${aim.bonus}`} · AC {stats.ac}
+                        3 × (1d{missile.die} + {missile.bonus}) force
                       </div>
+                      <div>Automatic hit · No critical</div>
                       <div>
-                        Atk {active.attackBonus} + {stats.aimBonus} − {stats.penalty} ={" "}
-                        {stats.modifier >= 0 ? "+" : ""}
-                        {stats.modifier}
-                      </div>
-                      <div>
-                        Hit {stats.hit}% · Crit {stats.critical}%
-                      </div>
-                      <div>
-                        Damage {stats.min}–{stats.max} · Crit {2 * stats.min}–{2 * stats.max}
+                        {stats.min}–{stats.max} total · {active.mp - missile.mp} MP left
                       </div>
                     </div>
+                  ) : (
+                    foe &&
+                    stats &&
+                    aim && (
+                      <div
+                        data-testid="hex-odds"
+                        className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs leading-tight"
+                      >
+                        <strong>
+                          {foe.name} · {foe.hp} HP · AC {foe.ac}
+                          {foe.defenseBonus > 0 && ` +${foe.defenseBonus} shield`}
+                        </strong>
+                        <div>
+                          {aim.cover === "none" ? "No" : aim.cover} cover{" "}
+                          {aim.ignored ? "ignored (+0)" : `+${aim.bonus}`} · AC {stats.ac}
+                        </div>
+                        <div>
+                          Atk {active.attackBonus} + {stats.aimBonus} − {stats.penalty} ={" "}
+                          {stats.modifier >= 0 ? "+" : ""}
+                          {stats.modifier}
+                        </div>
+                        <div>
+                          Hit {stats.hit}% · Crit {stats.critical}%
+                        </div>
+                        <div>
+                          Damage {stats.min}–{stats.max} · Crit {2 * stats.min}–{2 * stats.max}
+                        </div>
+                      </div>
+                    )
                   )}
                 </fieldset>
               )}
@@ -805,10 +851,29 @@ export function CombatUI({ close }: { close: () => void }) {
                 {active.attackBonus - penalty}
               </span>
             </div>
+            {active.maxMP > 0 && (
+              <div className="mt-1 flex items-center gap-2 text-xs">
+                <meter
+                  aria-label={`${active.name} mana`}
+                  min={0}
+                  max={active.maxMP}
+                  value={active.mp}
+                  className="sr-only"
+                />
+                <div aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded bg-muted">
+                  <div
+                    className="h-full bg-sky-400"
+                    style={{ width: `${(100 * active.mp) / active.maxMP}%` }}
+                  />
+                </div>
+                {active.mp}/{active.maxMP} MP
+              </div>
+            )}
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
-            {active.attack === "melee" ? "Weapon" : active.attackName} 1d{active.weaponDie} +{" "}
-            {active.damageBonus} · Penalty −{penalty}
+            {active.attack === "melee" ? "Weapon" : active.attackName} 1d{active.weaponDie}
+            {active.attack === "bolt" ? " fire · 0 MP" : ` + ${active.damageBonus}`} · Penalty −
+            {penalty}
           </div>
           <div className="border-t pt-2">
             <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">

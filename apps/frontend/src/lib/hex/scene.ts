@@ -127,11 +127,21 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     base.parent = body;
     return body;
   });
-  const bolt = CreateSphere("Magic Bolt", { diameter: 0.38 * radius, segments: 8 }, scene);
+  const bolt = CreateSphere("Fire Bolt", { diameter: 0.38 * radius, segments: 8 }, scene);
   const glow = paint("#83eaff");
   glow.emissiveColor = Color3.FromHexString("#83eaff");
   bolt.material = glow;
   bolt.setEnabled(false);
+  const missiles = Array.from({ length: 3 }, (_, index) => {
+    const mesh = CreateSphere(
+      `Force missile ${index}`,
+      { diameter: 0.24 * radius, segments: 8 },
+      scene,
+    );
+    mesh.material = glow;
+    mesh.setEnabled(false);
+    return mesh;
+  });
   const tracer = CreateBox(
     "Pistol tracer",
     { width: 0.06 * radius, height: 0.06 * radius, depth: 0.85 * radius },
@@ -202,7 +212,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const release = attack === "shot" ? 220 : castTime * 0.8;
     const impact = attack === "melee" ? 250 : release + (attack === "shot" ? 140 : 260);
     const duration =
-      event.type === "move" ? event.path.length * 220 : impact + (event.dead ? 1020 : 600);
+      event.type === "move"
+        ? event.path.length * 220
+        : impact + (event.dead || event.secondary?.dead ? 1020 : 600);
     const start = performance.now();
     if (event.type === "move") animation.walk();
     return new Promise((resolve) => {
@@ -230,7 +242,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             const projectile = shot ? tracer : bolt;
             if (!shot)
               glow.emissiveColor = Color3.FromHexString(
-                attack === "radiant" ? "#ffe379" : "#83eaff",
+                attack === "radiant" ? "#ffe379" : event.missiles ? "#a58cff" : "#ff5419",
               );
             animation.ranged(
               attack,
@@ -238,7 +250,17 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
               event.alternate,
             );
             const t = Math.max(0, Math.min(1, (elapsed - release) / (impact - release)));
-            projectile.setEnabled(t > 0 && t < 1);
+            if (event.missiles) {
+              event.missiles.forEach((tile, i) => {
+                const mesh = missiles[i];
+                mesh.setEnabled(t > 0 && t < 1);
+                Vector3.LerpToRef(origin, position(tile), t, mesh.position);
+                const arc = radius * Math.sin(Math.PI * t);
+                mesh.position.y += radius + arc * (i + 1) * 0.65;
+                mesh.position.x += (i - 1) * arc;
+              });
+            }
+            projectile.setEnabled(!event.missiles && t > 0 && t < 1);
             projectile.rotation.y = yaw;
             Vector3.LerpToRef(origin, route[1], t, projectile.position);
             projectile.position.y += radius * (1 + (shot ? 0.4 * (1 - t) : Math.sin(Math.PI * t)));
@@ -246,6 +268,18 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
           if (!impacted && elapsed >= impact) {
             impacted = true;
             onImpact(event);
+            if (event.secondary) onImpact({ ...event, ...event.secondary });
+          }
+          const other = event.secondary;
+          if (other && elapsed >= impact) {
+            controllers[other.target].react(
+              other.dead,
+              Math.min(1, (elapsed - impact) / (other.dead ? 1000 : 550)),
+            );
+            if (progress === 1) {
+              if (other.dead) bodies[other.target].setEnabled(false);
+              else controllers[other.target].idle();
+            }
           }
           if (damage && elapsed >= impact)
             controllers[target].react(dead, Math.min(1, (elapsed - impact) / (dead ? 1000 : 550)));

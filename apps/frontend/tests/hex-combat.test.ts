@@ -127,7 +127,7 @@ it.each([
       expect(unit).toMatchObject({
         speed: base.speed,
         attackBonus: base.attackBonus + bonus,
-        damageBonus: base.damageBonus + bonus,
+        damageBonus: unit.attack === "bolt" ? 0 : base.damageBonus + bonus,
         ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
       });
       if (unit.player) expect(unit.attributes[unit.primary]).toBe(20);
@@ -174,7 +174,7 @@ it("lets the Mage attack at range without targeting allies or distant enemies", 
   game.execute({ type: "end" });
   game.execute({ type: "end" });
   expect(game.active).toBe(mage);
-  expect(mage).toMatchObject({ attackBonus: 6, damageBonus: 4, range: 6, ap: 3 });
+  expect(mage).toMatchObject({ attackBonus: 6, damageBonus: 0, weaponDie: 10, range: 8, ap: 3 });
   expect(game.targets()).toEqual([imp]);
   for (const unit of [brute, knight])
     expect(game.execute({ type: "attack", tile: unit.tile })).toBeNull();

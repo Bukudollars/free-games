@@ -131,7 +131,7 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
   const { primary, range, label } = (
     {
       melee: { primary: "strength", range: config.range, label: "Attack" },
-      bolt: { primary: "intelligence", range: config.boltRange, label: "Magic Bolt" },
+      bolt: { primary: "intelligence", range: config.fireBolt.range, label: "Fire Bolt" },
       radiant: { primary: "wisdom", range: config.boltRange, label: "Holy Light" },
       shot: { primary: "dexterity", range: config.shotRange, label: "Pistol Shot" },
     } as const
@@ -164,7 +164,9 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
     attackName: label,
     range,
     attackBonus: power + config.proficiency,
-    damageBonus: power,
+    damageBonus: attack === "bolt" ? 0 : power,
+    maxMP:
+      attack === "bolt" || attack === "radiant" ? 10 + 2 * power + (level - 1) * (3 + power) : 0,
   };
 }
 
@@ -178,9 +180,10 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     tile,
     ...stats,
     hp: stats.maxHP,
+    mp: stats.maxMP,
     speed: config.speed,
     initiative: roll + modifier(stats.attributes.dexterity),
-    weaponDie: config.weaponDie,
+    weaponDie: stats.attack === "bolt" ? config.fireBolt.die : config.weaponDie,
     ap: 0,
     potionCharges: 1,
     shelter: undefined as
