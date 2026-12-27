@@ -9,7 +9,7 @@ The Ranger's Pistol Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses
 The Mage uses [Fire Bolt and Magic Missile](MAGIC_RULES.md#mage-spell-library).
 Fire Bolt costs 1 AP and 0 MP, uses INT for accuracy and deals 1d10 fire damage.
 Magic Missile costs 2 AP and 3 MP for three automatic force hits. Both have range 8. The Cleric's [Divine Bolt](classes/CLERIC.md#cantrips-level-0) cantrip costs 1 AP and 0 MP, uses WIS for accuracy and deals 1d8 radiant damage at range 8. It alternates Suzie's embedded `SpellCast` and
-`Blessing` animations without adding a status effect. [Healing Word](classes/CLERIC.md#level-1-healing-spells) costs 1 AP and 3 MP. Other spells remain planned.
+`Blessing` animations without adding a status effect. [Healing Word](classes/CLERIC.md#level-1-healing-spells) costs 1 AP and 3 MP. Cure Wounds costs 2 AP and 3 MP at touch range. Other spells remain planned.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
 
@@ -147,7 +147,7 @@ Starting proficiency bonus is +2.
 
 - Heroes start each run at level 1. Award one level to every party member on each wave victory, including the final victory and fallen allies. Defeat and individual kills grant no levels.
 - Starting HP equals the maximum class hit die plus the Constitution modifier. [Fighter](classes/FIGHTER.md) starts at 10 + 3 = 13, Mage (Wizard) at 6 + 1 = 7, Ranger at 10 + 2 = 12, and Cleric at 8 + 2 = 10.
-- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Fighter uses 6, Mage uses Wizard (4), [Ranger](classes/RANGER.md) uses 6, and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/config.ts`.
+- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Fighter uses 6, Mage uses Wizard (4), [Ranger](classes/RANGER.md) uses 6, and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/classes.ts`.
 - Each victory automatically adds 2 to the hero's primary attack score up to 20 (Fighter STR, Mage INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent victories raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
 - Recalculate attack, damage, and AC from the new modifiers. Use updated DEX for the next initiative roll. Apply the new CON modifier to the current level's HP gain and future gains only. Preserve current HP and defeated status until the next wave restores the party to its new maximum. Keep enemy scaling independent.
 - Show automatic gains on victory and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
@@ -191,6 +191,8 @@ validation, targeting and turn management rules to every action.
 | Basic Melee Attack  | 1       |
 | Basic Ranged Attack | 1       |
 | Power Attack        | 2       |
+| Healing Word        | 1       |
+| Cure Wounds         | 2       |
 | Aimed Shot          | 2       |
 | Take Cover          | 1       |
 | Raise Shield        | 1       |
@@ -244,6 +246,10 @@ Resolve a default melee attack with `1d20 + STR modifier + proficiency bonus - m
 - Default melee attack range is 1 hex.
 - Validate range, target, occupancy, and available AP before attacking.
 - Attack attributes must be configurable to support future ranged, finesse, and magical weapons.
+
+### Weapon Feats
+
+[Feat definitions](apps/frontend/src/lib/hex/feats.ts) specify compatible weapons, AP costs, accuracy, extra weapon dice, cover exceptions and attack counter increments. [Class assignments](apps/frontend/src/lib/hex/classes.ts) grant feat IDs independently of weapon choice. Direct attacks and movement combinations require both the grant and a compatible weapon. The Fighter starts with Power Attack and the Ranger starts with Aimed Shot. These grants persist through leveling.
 
 ### Power Attack
 

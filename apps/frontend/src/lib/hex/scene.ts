@@ -206,7 +206,13 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const origin = position(event.from);
     const route =
       event.type === "move" ? [origin, ...event.path.map(position)] : [origin, position(event.to)];
-    const attack = event.type === "attack" && event.divine ? "radiant" : game.units[actor].attack;
+    const spell =
+      event.type === "attack" && event.spellId ? config.spells[event.spellId] : undefined;
+    const attack = spell
+      ? spell.kind === "bolt" && spell.damage === "radiant"
+        ? "radiant"
+        : "bolt"
+      : game.units[actor].attack;
     const castTime =
       attack === "radiant" ? (event.type === "attack" && event.alternate ? 1500 : 1100) : 600;
     const release = attack === "shot" ? 220 : castTime * 0.8;

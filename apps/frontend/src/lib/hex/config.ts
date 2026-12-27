@@ -1,4 +1,7 @@
+import { classes } from "./classes";
 import type { Terrain } from "./cover";
+import { feats } from "./feats";
+import { spells } from "./spells";
 
 const low: Terrain = {
   cover: "partial",
@@ -18,17 +21,10 @@ export const rules = {
   actions: 3,
   moveCost: 1,
   attackCost: 1,
-  powerAttackCost: 2,
-  aimedShotCost: 2,
-  aimedShotBonus: 2,
+  feats,
+  classes,
   potionCost: 1,
   healingPotion: { name: "Healing Potion", sides: 4, bonus: 2 },
-  clericEquipment: {
-    weapon: { name: "Mace", die: 6, damageType: "bludgeoning" },
-    armor: { name: "Scale Mail", ac: 14, dexCap: 2 },
-    shield: { name: "Shield", ac: 2 },
-    focus: "Holy Symbol",
-  },
   enemyPotionThreshold: 0.25,
   coverCost: 1,
   coverBonus: { partial: 2, heavy: 4 },
@@ -48,16 +44,12 @@ export const rules = {
   defendCost: 1,
   defendBonus: 2,
   range: 1,
-  healingWord: { ap: 1, mp: 3, range: 6, die: 4 },
-  divineBolt: { range: 8, die: 8 },
-  fireBolt: { range: 8, die: 10 },
-  missile: { range: 8, ap: 2, mp: 3, die: 4, bonus: 1 },
+  spells,
   shotRange: 8,
   penalties: [0, 5, 10],
   proficiency: 2,
   attributeGain: 2,
   attributeCap: 20,
-  hpPerLevel: { fighter: 6, wizard: 4, ranger: 6, cleric: 5 },
   weaponDie: 8,
   criticalMargin: 10,
   baseAC: 10,

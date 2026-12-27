@@ -22,8 +22,10 @@ import { attackPenalty } from "@/lib/hex/combat-calculator";
 import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
 import { protection } from "@/lib/hex/cover";
 import { enemyAction } from "@/lib/hex/enemy-ai";
+import { isFeat } from "@/lib/hex/feats";
 import { directions, type HexTile } from "@/lib/hex/hex-grid";
 import type { HexScene } from "@/lib/hex/scene";
+import { type HealingId, isHealing } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
 import { Button } from "./ui/button";
 
@@ -42,6 +44,15 @@ function start() {
 
 // Keep the previous HUD visible while Babylon plays a resolved command.
 function snapshot(game: CombatManager) {
+  const healingTargets = new Map<HealingId, HexTile[]>();
+  for (const id of game.active.spellIds) if (isHealing(id)) healingTargets.set(id, []);
+  if (healingTargets.size)
+    for (const unit of game.turns.order) {
+      if (!unit.player || unit.hp >= unit.maxHP) continue;
+      for (const action of game.tileActions(unit.tile)) {
+        if (isHealing(action.ability)) healingTargets.get(action.ability)?.push(unit.tile);
+      }
+    }
   return {
     active: { ...game.active },
     order: game.turns.order.map((unit) => ({ ...unit })),
@@ -59,12 +70,7 @@ function snapshot(game: CombatManager) {
       .reverse()
       .map((text, index) => ({ text, id: game.log.length - index })),
     moves: game.reachable(),
-    healingTargets:
-      game.active.progression === "cleric"
-        ? game.turns.order
-            .filter((u) => u.player && game.tileActions(u.tile).some((a) => a.ability === "heal"))
-            .map((u) => u.tile)
-        : [],
+    healingTargets,
     divineTargets: game.targets("divine").map((u) => u.tile),
     targets: game.targets().map((u) => u.tile),
   };
@@ -122,16 +128,19 @@ export function CombatUI({ close }: { close: () => void }) {
     ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
     : [];
   const preview = menu && choices[menu.index];
-  const heal = game.config.healingWord;
+  const { missile, divine } = game.config.spells;
+  const healingMode = isHealing(mode) ? game.config.spells[mode] : undefined;
   const healing =
-    preview?.ability === "heal" && preview.target
-      ? game.healingWordPreview(preview.target)
+    preview?.target && isHealing(preview.ability)
+      ? {
+          ...game.healingPreview(preview.ability, preview.target),
+          spell: game.config.spells[preview.ability],
+        }
       : undefined;
-  const missile = game.config.missile;
   const shelters = canAct ? game.coverSources() : [];
   const foe =
     preview?.target ??
-    (canAct && !menu && mode !== "heal"
+    (canAct && !menu && !healingMode
       ? order.find((u) => !u.player && u.tile === hover)
       : undefined);
   const origin = preview?.path.at(-1) ?? active.tile;
@@ -227,11 +236,11 @@ export function CombatUI({ close }: { close: () => void }) {
     scene.current?.highlight({
       selected: result || busy ? undefined : active.tile,
       moves: canAct ? moves : new Map(),
-      healing: preview ? preview.ability === "heal" : mode === "heal",
+      healing: preview ? isHealing(preview.ability) : isHealing(mode),
       targets: preview?.target
         ? [preview.target.tile, ...(preview.split ? [preview.split.tile] : [])]
-        : canAct && mode === "heal"
-          ? view.healingTargets
+        : canAct && isHealing(mode)
+          ? (view.healingTargets.get(mode) ?? [])
           : canAct && mode === "divine"
             ? view.divineTargets
             : canAct && mode === "attack"
@@ -255,15 +264,15 @@ export function CombatUI({ close }: { close: () => void }) {
     if (!canAct) return;
     const actions = tile ? game.tileActions(tile) : [];
     const index =
-      preferred === "divine" || preferred === "heal"
+      preferred === "divine" || isHealing(preferred)
         ? actions.findIndex((a) => a.ability === preferred)
         : 0;
-    if (preferred === "heal" && index < 0) {
+    if (isHealing(preferred) && index < 0) {
       setMenu(undefined);
       return;
     }
     setMenu(tile && actions.length ? { tile, index: Math.max(0, index) } : undefined);
-    if (tile === active.tile && mode !== "heal") select(targets.length ? "attack" : "move");
+    if (tile === active.tile && !healingMode) select(targets.length ? "attack" : "move");
   }
   function pick(event: { clientX: number; clientY: number }) {
     const rect = canvas.current?.getBoundingClientRect();
@@ -282,12 +291,13 @@ export function CombatUI({ close }: { close: () => void }) {
       ? "Drink Potion · Already at full HP"
       : `Drink Potion · ${potionDice} HP (up to ${game.potionHealingLimit}) · ${game.config.potionCost} AP`;
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
+  const feat = preview && isFeat(preview.ability) ? game.config.feats[preview.ability] : undefined;
   const hint =
     result ??
-    (mode === "heal" && !preview
-      ? `Healing Word · ${heal.ap} AP · ${heal.mp} MP · Range ${heal.range} · Choose an injured ally or yourself`
+    (healingMode && !preview
+      ? `${healingMode.name} · ${healingMode.ap} AP · ${healingMode.mp} MP · Range ${healingMode.range} · Choose an injured ally or yourself`
       : preview?.ability === "missile"
-        ? `Magic Missile · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`
+        ? `${missile.name} · ${preview.cost} AP · ${missile.mp} MP · ${active.mp - missile.mp} MP left`
         : preview?.source
           ? `Take Cover · +${game.config.coverBonus.heavy} AC across this crate`
           : !menu && aim
@@ -296,10 +306,10 @@ export function CombatUI({ close }: { close: () => void }) {
               : `${foe?.name} · ${aim.cover} cover · AC ${stats?.ac}`
             : !menu && hover?.terrain
               ? `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`
-              : preview?.type === "aimed" || preview?.type === "approach-aimed"
-                ? `${preview.label} · +${game.config.aimedShotBonus} to hit · ${preview.cost} AP`
-                : preview?.type === "power" || preview?.type === "approach-power"
-                  ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
+              : preview && feat?.accuracyBonus
+                ? `${preview.label} · +${feat.accuracyBonus} to hit · ${preview.cost} AP`
+                : preview && feat?.extraWeaponDice
+                  ? `${preview.label} · ${1 + feat.extraWeaponDice}d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
                   : preview?.type === "potion"
                     ? potionHint
                     : preview?.type === "defend"
@@ -309,7 +319,7 @@ export function CombatUI({ close }: { close: () => void }) {
                         : busy
                           ? `${active.name} is acting…`
                           : mode === "divine"
-                            ? `Divine Bolt · Cantrip · Range ${active.divineBolt?.range} · 0 MP`
+                            ? `${divine.name} · Cantrip · Range ${divine.range} · 0 MP`
                             : mode === "move"
                               ? path.length
                                 ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
@@ -607,10 +617,10 @@ export function CombatUI({ close }: { close: () => void }) {
                                     : `${choice.label} · ${choice.target?.name}`}
                           <span className="shrink-0">
                             {choice.cost} AP
-                            {(choice.ability === "missile" || choice.ability === "heal") && (
+                            {!!choice.mp && (
                               <>
                                 <br />
-                                {choice.ability === "heal" ? heal.mp : missile.mp} MP
+                                {choice.mp} MP
                               </>
                             )}
                           </span>
@@ -634,13 +644,14 @@ export function CombatUI({ close }: { close: () => void }) {
                         {foe.name} · {foe.hp}/{foe.maxHP} HP
                       </strong>
                       <div>
-                        1d{heal.die} + {healing.bonus} WIS · Heal{" "}
+                        1d{healing.spell.die} + {healing.bonus}{" "}
+                        {attributeNames[active.castingAttribute ?? active.primary]} · Heal{" "}
                         {healing.min === healing.max
                           ? healing.min
                           : `${healing.min}–${healing.max}`}{" "}
                         HP
                       </div>
-                      <div>{active.mp - heal.mp} MP left</div>
+                      <div>{active.mp - healing.spell.mp} MP left</div>
                     </div>
                   ) : preview.ability === "missile" && foe && stats ? (
                     <div
@@ -821,7 +832,7 @@ export function CombatUI({ close }: { close: () => void }) {
               <Swords />
               {active.attackName}
             </Button>
-            {active.divineBolt && (
+            {active.spellIds.includes("divine") && (
               <Button
                 size="sm"
                 variant={mode === "divine" ? "default" : "secondary"}
@@ -832,25 +843,29 @@ export function CombatUI({ close }: { close: () => void }) {
                   select("divine");
                 }}
               >
-                Divine Bolt
+                {divine.name}
               </Button>
             )}
-            {active.progression === "cleric" && (
-              <Button
-                size="sm"
-                data-testid="hex-healing-word"
-                variant={mode === "heal" ? "default" : "secondary"}
-                aria-pressed={mode === "heal"}
-                title={`Healing Word · ${heal.ap} AP · ${heal.mp} MP · Range ${heal.range}`}
-                disabled={!canAct || !view.healingTargets.length}
-                onClick={() => {
-                  setMenu(undefined);
-                  select(mode === "heal" ? null : "heal");
-                }}
-              >
-                Healing Word
-              </Button>
-            )}
+            {Array.from(view.healingTargets, ([id, tiles]) => {
+              const spell = game.config.spells[id];
+              return (
+                <Button
+                  key={id}
+                  size="sm"
+                  data-testid={`hex-${spell.buttonId}`}
+                  variant={mode === id ? "default" : "secondary"}
+                  aria-pressed={mode === id}
+                  title={`${spell.name} · ${spell.ap} AP · ${spell.mp} MP · Range ${spell.range}`}
+                  disabled={!canAct || !tiles.length}
+                  onClick={() => {
+                    setMenu(undefined);
+                    select(mode === id ? null : id);
+                  }}
+                >
+                  {spell.name}
+                </Button>
+              );
+            })}
             <Button
               size="sm"
               variant="secondary"
@@ -969,11 +984,11 @@ export function CombatUI({ close }: { close: () => void }) {
             {active.attack === "bolt" ? " fire · 0 MP" : ` + ${active.damageBonus}`} · Penalty −
             {penalty}
           </div>
-          {active.divineBolt && (
+          {active.spellIds.includes("divine") && (
             <div className="text-xs">
-              Divine Bolt · Cantrip · 0 MP · {signed((active.spellAttackBonus ?? 0) - penalty)} to
+              {divine.name} · Cantrip · 0 MP · {signed((active.spellAttackBonus ?? 0) - penalty)} to
               hit · 1d
-              {active.divineBolt.die} radiant · Range {active.divineBolt.range}
+              {divine.die} radiant · Range {divine.range}
             </div>
           )}
           {active.player && (
@@ -1000,6 +1015,11 @@ export function CombatUI({ close }: { close: () => void }) {
                 {active.equipment?.weapon.name ?? active.attackName} · {signed(active.attackBonus)}{" "}
                 base · Range {active.range}
               </p>
+              {active.featIds.map((id) => (
+                <p key={id}>
+                  Feat · {game.config.feats[id].name} · {game.config.feats[id].ap} AP
+                </p>
+              ))}
               {active.spellAttackBonus !== undefined && (
                 <p>
                   Spell attack {signed(active.spellAttackBonus)} · Save DC {active.spellSaveDC}

@@ -119,7 +119,7 @@ it("casts Healing Word on living allies and self with one roll, capped HP and un
   cleric.hp--;
   cleric.attacks = 1;
   expect(game.tileActions(fighter.tile)[0]).toMatchObject({ type: "heal", cost: 1 });
-  expect(game.healingWordPreview(fighter)).toEqual({ min: 4, max: 7, bonus: 3 });
+  expect(game.healingPreview("heal", fighter)).toEqual({ min: 4, max: 7, bonus: 3 });
   expect(random).not.toHaveBeenCalled();
   expect(game.execute({ type: "heal", tile: fighter.tile })).toMatchObject({
     type: "heal",
@@ -175,4 +175,71 @@ it("reserves AP for a legal approach and heals at range", () => {
   expect(fighter.hp).toBe(7);
   expect(cleric).toMatchObject({ ap: 0, mp: 0 });
   expect(game.active).not.toBe(cleric);
+});
+
+it("previews touch healing, validates resources and caps a single d8 at missing HP", () => {
+  const { game, cleric, imp, random } = clericTurn();
+  const self = { type: "cure", tile: cleric.tile } as const;
+  expect(game.execute(self)).toBeNull();
+  cleric.hp = 2;
+  cleric.attacks = 1;
+  expect(game.healingPreview("cure", cleric)).toEqual({ min: 4, max: 8, bonus: 3 });
+  expect(game.tileActions(cleric.tile)).toContainEqual(
+    expect.objectContaining({ type: "cure", cost: 2, mp: 3 }),
+  );
+  imp.hp = 1;
+  expect(game.execute({ ...self, tile: imp.tile })).toBeNull();
+  cleric.ap = 1;
+  expect(game.execute(self)).toBeNull();
+  cleric.ap = 3;
+  cleric.mp = 2;
+  expect(game.execute(self)).toBeNull();
+  expect(random).not.toHaveBeenCalled();
+  cleric.mp = 3;
+  random.mockReturnValue(0.99);
+  expect(game.execute(self)).toMatchObject({ type: "heal", healing: 8 });
+  expect(cleric).toMatchObject({ hp: 10, mp: 0, ap: 1, attacks: 1 });
+  expect(random).toHaveBeenCalledTimes(1);
+  expect(game.log.at(-1)).toContain("Cure Wounds → Cleric · d8 (8) + 3 WIS");
+});
+
+it("requires touch or an affordable approach for Cure Wounds", () => {
+  const { game, cleric, fighter, random } = clericTurn();
+  fighter.hp = 1;
+  const cast = { type: "cure", tile: fighter.tile } as const;
+  expect(game.execute(cast)).toBeNull();
+  cleric.ap = 2;
+  expect(game.tileActions(fighter.tile).map((a) => a.type)).toEqual(["heal"]);
+  cleric.ap = 3;
+  const plan = game.tileActions(fighter.tile).find((a) => a.type === "approach-cure");
+  if (!plan) throw Error("Missing move to Cure Wounds");
+  expect(plan.cost).toBe(3);
+  expect(game.execute(plan.commands[0])).toBeTruthy();
+  fighter.tile.solidEdges = [cleric.tile.id];
+  expect(game.execute(cast)).toBeNull();
+  fighter.tile.solidEdges = [];
+  fighter.hp = 0;
+  expect(game.execute(cast)).toBeNull();
+  fighter.hp = 1;
+  expect(random).not.toHaveBeenCalled();
+  expect(game.execute(plan.commands[1])).toMatchObject({ type: "heal", healing: 8 });
+  expect(fighter.hp).toBe(9);
+  expect(cleric).toMatchObject({ ap: 0, mp: 13 });
+  expect(game.active).not.toBe(cleric);
+});
+
+it("reuses a spell with the casting attribute of the class that knows it", () => {
+  const { game, mage } = setup();
+  mage.hp = 1;
+  expect(game.execute({ type: "cure", tile: mage.tile })).toBeNull();
+  const config = structuredClone(game.config);
+  config.classes.wizard.spellIds.push("cure");
+  const other = new CombatManager(seededRandom(1), config);
+  const caster = other.active;
+  caster.hp = 1;
+  expect(other.healingPreview("cure", caster)).toEqual({ bonus: 4, min: 5, max: 6 });
+  expect(other.execute({ type: "cure", tile: caster.tile })).toMatchObject({ type: "heal" });
+  expect(caster).toMatchObject({ ap: 1, mp: 15 });
+  expect(other.log.at(-1)).toContain("+ 4 INT");
+  expect(mage.spellIds).not.toContain("cure");
 });

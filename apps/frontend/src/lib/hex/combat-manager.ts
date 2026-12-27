@@ -3,7 +3,6 @@ import {
   attributeNames,
   type Character,
   character,
-  modifier,
   party,
   statsAtLevel,
 } from "./character";
@@ -19,6 +18,7 @@ import { type Rules, rules } from "./config";
 import { eligible, protection, sight } from "./cover";
 import { distance, HexGrid, type HexTile } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
+import { type HealingId, isHealing, type SpellId } from "./spells";
 import { TurnManager } from "./turn-manager";
 
 interface TargetedAbility {
@@ -26,6 +26,7 @@ interface TargetedAbility {
   label: string;
   cost: number;
   range: number;
+  spellId?: SpellId;
   accepts: (target: Character) => boolean;
 }
 
@@ -39,6 +40,7 @@ export interface TileAction {
   type: "move" | "approach" | `approach-${Ability}` | Ability | "defend" | "potion" | "cover";
   source?: HexTile;
   ability?: Ability;
+  mp?: number;
   label?: string;
   cost: number;
   path: HexTile[];
@@ -47,7 +49,15 @@ export interface TileAction {
   commands: Command[];
 }
 export type Resolution =
-  | { type: "heal"; actor: number; target: number; from: HexTile; to: HexTile; healing: number }
+  | {
+      type: "heal";
+      spellId: HealingId;
+      actor: number;
+      target: number;
+      from: HexTile;
+      to: HexTile;
+      healing: number;
+    }
   | { type: "move"; actor: number; from: HexTile; path: HexTile[] }
   | {
       type: "attack";
@@ -56,7 +66,7 @@ export type Resolution =
       from: HexTile;
       to: HexTile;
       alternate: boolean;
-      divine?: boolean;
+      spellId?: SpellId;
       missiles?: HexTile[];
       secondary?: { target: number; to: HexTile; damage: number; dead: boolean };
       damage: number;
@@ -152,58 +162,42 @@ export class CombatManager {
   private abilities(): TargetedAbility[] {
     const actor = this.active;
     const hostile = (target: Character) => target.player !== actor.player;
-    const abilities: TargetedAbility[] = [
-      {
+    const abilities: TargetedAbility[] = [];
+    if (actor.attack !== "bolt")
+      abilities.push({
         type: "attack",
-        label: actor.attack === "bolt" ? actor.attackName : "Attack",
+        label: "Attack",
         cost: this.config.attackCost,
         range: actor.range,
         accepts: hostile,
-      },
-    ];
-    if (actor.divineBolt)
-      abilities.push({
-        type: "divine",
-        label: "Divine Bolt",
-        cost: this.config.attackCost,
-        range: actor.divineBolt.range,
-        accepts: hostile,
       });
-    const heal = this.config.healingWord;
-    if (actor.progression === "cleric" && actor.mp >= heal.mp)
+    for (const id of actor.spellIds) {
+      const spell = this.config.spells[id];
+      if (actor.mp < spell.mp) continue;
       abilities.push({
-        type: "heal",
-        label: "Healing Word",
-        cost: heal.ap,
-        range: heal.range,
-        accepts: (target) =>
-          target.player === actor.player && target.hp > 0 && target.hp < target.maxHP,
+        spellId: id,
+        type: id === "fireBolt" && actor.attack === "bolt" ? "attack" : id,
+        label: spell.name,
+        cost: spell.ap,
+        range: spell.range,
+        accepts:
+          spell.kind === "healing"
+            ? (target) =>
+                target.player === actor.player && target.hp > 0 && target.hp < target.maxHP
+            : hostile,
       });
-    const missile = this.config.missile;
-    if (actor.attack === "bolt" && actor.mp >= missile.mp)
+    }
+    for (const id of actor.featIds) {
+      const feat = this.config.feats[id];
+      if (actor.attack !== feat.weapon) continue;
       abilities.push({
-        type: "missile",
-        label: "Magic Missile",
-        cost: missile.ap,
-        range: missile.range,
-        accepts: hostile,
-      });
-    if (actor.progression === "fighter")
-      abilities.push({
-        type: "power",
-        label: "Power Attack",
-        cost: this.config.powerAttackCost,
+        type: id,
+        label: feat.name,
+        cost: feat.ap,
         range: actor.range,
         accepts: hostile,
       });
-    if (actor.attack === "shot")
-      abilities.push({
-        type: "aimed",
-        label: "Aimed Shot",
-        cost: this.config.aimedShotCost,
-        range: actor.range,
-        accepts: hostile,
-      });
+    }
     return abilities;
   }
   coverSources() {
@@ -211,15 +205,15 @@ export class CombatManager {
     if (this.result || actor.ap < this.config.coverCost || protection(actor)) return [];
     return this.grid.neighbors(actor.tile).filter(eligible);
   }
-  healingWordPreview(target: Character) {
-    const spell = this.config.healingWord;
-    const bonus = modifier(this.active.attributes.wisdom);
+  healingPreview(id: HealingId, target: Character) {
+    const spell = this.config.spells[id];
+    const bonus = this.active.castingModifier ?? 0;
     const missing = target.maxHP - target.hp;
     return { bonus, min: Math.min(missing, 1 + bonus), max: Math.min(missing, spell.die + bonus) };
   }
   preview(target: Character, ability: Ability = "attack", from = this.active.tile) {
     const line = sight(this.grid, this.active, target, this.config, ability, from);
-    if (ability === "heal" || line.cover === "full") return { ...line, stats: null };
+    if (isHealing(ability) || line.cover === "full") return { ...line, stats: null };
     return { ...line, stats: previewAttack(this.active, target, this.config, ability, line.bonus) };
   }
   approach(target: Character, range: number) {
@@ -336,6 +330,7 @@ export class CombatManager {
         commands.push({ type: ability.type, tile: target.tile });
         choices.push({
           ability: ability.type,
+          mp: ability.spellId ? this.config.spells[ability.spellId].mp : undefined,
           type: !moves
             ? ability.type
             : ability.type === "attack"
@@ -431,7 +426,6 @@ export class CombatManager {
       this.log.push(`${unit.name} moved ${path.length} hex${path.length === 1 ? "" : "es"}.`);
       event = { type: "move", actor: unit.id, from, path };
     } else {
-      const power = command.type === "power";
       const ability = this.abilities().find((a) => a.type === command.type);
       if (!ability) return null;
       const target = this.targets(command.type).find((u) => u.tile === command.tile);
@@ -439,28 +433,38 @@ export class CombatManager {
       const split = command.split && this.targets("missile").find((u) => u.tile === command.split);
       if (command.split && (command.type !== "missile" || !split || split === target)) return null;
       unit.ap -= ability.cost;
-      if (command.type !== "heal") unit.shelter = undefined;
-      if (command.type === "heal") {
-        const spell = this.config.healingWord;
-        const { bonus, max } = this.healingWordPreview(target);
+      if (!isHealing(command.type)) unit.shelter = undefined;
+      const cast = ability.spellId ? this.config.spells[ability.spellId] : undefined;
+      if (cast) unit.mp -= cast.mp;
+      if (isHealing(command.type)) {
+        const spell = this.config.spells[command.type];
+        const { bonus, max } = this.healingPreview(command.type, target);
         const roll = die(this.random, spell.die);
         const healing = Math.min(max, roll + bonus);
-        unit.mp -= spell.mp;
+
         target.hp += healing;
-        event = { type: "heal", actor: unit.id, target: target.id, from, to: target.tile, healing };
+        event = {
+          type: "heal",
+          spellId: command.type,
+          actor: unit.id,
+          target: target.id,
+          from,
+          to: target.tile,
+          healing,
+        };
         this.log.push(
-          `${unit.name} · Healing Word → ${target.name} · d${spell.die} (${roll}) + ${bonus} WIS · +${healing} HP (${target.hp}/${target.maxHP}) · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
+          `${unit.name} · ${spell.name} → ${target.name} · d${spell.die} (${roll}) + ${bonus} ${attributeNames[unit.castingAttribute ?? unit.primary]} · +${healing} HP (${target.hp}/${target.maxHP}) · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
         );
       } else if (command.type === "missile") {
-        const spell = this.config.missile;
-        unit.mp -= spell.mp;
+        const spell = this.config.spells.missile;
+
         const destinations = [target, target, split ?? target];
         const rolls = destinations.map(() => die(this.random, spell.die) + spell.bonus);
         const impact = (victim: Character) => {
           const hits = rolls.filter((_, i) => destinations[i] === victim);
           const damage = hits.reduce((sum, n) => sum + n, 0);
           this.log.push(
-            `${unit.name} · Magic Missile → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
+            `${unit.name} · ${spell.name} → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
           );
           this.applyDamage(victim, damage);
           return { target: victim.id, to: victim.tile, damage, dead: !victim.hp };
@@ -471,17 +475,18 @@ export class CombatManager {
           from,
           alternate: unit.swings++ % 2 === 1,
           critical: false,
+          spellId: ability.spellId,
           missiles: destinations.map((u) => u.tile),
           ...impact(target),
           secondary: split ? impact(split) : undefined,
         };
-        this.log.push(`Magic Missile · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
+        this.log.push(`${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
       } else {
         const line = sight(this.grid, unit, target, this.config, ability.type);
         const stats = attackStats(unit, target, this.config, ability.type, line.bonus);
 
         const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
-        unit.attacks += power ? 2 : 1;
+        unit.attacks += stats.attackSteps;
         event = {
           type: "attack",
           actor: unit.id,
@@ -489,19 +494,17 @@ export class CombatManager {
           alternate: unit.swings++ % 2 === 1,
           from,
           to: target.tile,
-          divine: command.type === "divine",
+          spellId: ability.spellId,
           damage: roll.damage,
           critical: roll.degree === "Critical success",
           dead: target.hp <= roll.damage,
         };
         const damageType =
-          command.type === "divine"
-            ? " radiant"
-            : unit.attack === "bolt"
-              ? " fire"
-              : ` + ${stats.damageBonus}${unit.equipment ? ` ${unit.equipment.weapon.damageType}` : ""}`;
+          cast?.kind === "bolt"
+            ? ` ${cast.damage}`
+            : ` + ${stats.damageBonus}${unit.equipment ? ` ${unit.equipment.weapon.damageType}` : ""}`;
         const damage = roll.damage
-          ? ` · ${power ? "2" : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
+          ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
           : " · miss";
         this.log.push(
           `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.equipment.weapon.name}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,

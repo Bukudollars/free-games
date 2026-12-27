@@ -31,6 +31,7 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   const stats = page.getByTestId("hex-stats");
   await stats.locator("summary").click();
   await expect(stats).toContainText("18 (+4)");
+  await expect(stats).toContainText("Feat · Power Attack · 2 AP");
   await expect(stats).toContainText("Proficiency +2 · Initiative +3");
   await expect(stats).not.toContainText("Save DC");
   await stats.locator("summary").click();
@@ -520,4 +521,42 @@ test("Cleric previews, cancels and casts Healing Word without Power Attack", asy
   await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "13");
   await expect(id("log")).toContainText("Healing Word → Cleric");
   await expect(id("potion")).toBeEnabled();
+});
+
+test("Cure Wounds can be cancelled and confirmed on self for two AP", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=27");
+  const id = (name: string) => page.getByTestId(`hex-${name}`);
+  await id("launch").click();
+  await id("cure-wounds").click();
+  await id("unit-5").click();
+  await expect(id("action-cure")).toBeFocused();
+  await expect(id("healing-preview")).toContainText("1d8 + 3 WIS");
+  await expect(id("healing-preview")).toContainText("Heal 4–8 HP");
+  await expect(id("unit-5").locator("[data-cost=true]")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(id("unit-5")).toHaveAccessibleName(/2 HP, 3 of 3 AP/);
+  await expect(id("cure-wounds")).toHaveAttribute("aria-pressed", "true");
+  await expect(id("action-cure")).toHaveCount(0);
+  await id("unit-5").click();
+  await expect(id("action-cure")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(id("log")).toContainText("Cure Wounds → Cleric");
+  await expect(id("unit-5")).toHaveAccessibleName(/1 of 3 AP/);
+  await expect(page.getByRole("meter", { name: "Cleric mana" })).toHaveAttribute("value", "13");
+  await expect(id("cure-wounds")).toBeDisabled();
+  await expect(id("healing-word")).toBeEnabled();
+});
+
+test("Cure Wounds approaches an injured ally before casting", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=3");
+  const id = (name: string) => page.getByTestId(`hex-${name}`);
+  await id("launch").click();
+  await id("cure-wounds").click();
+  await id("unit-4").click();
+  await expect(id("action-approach-cure")).toBeFocused();
+  await expect(id("action-approach-cure")).toContainText("3 AP");
+  await expect(id("action-heal")).toContainText("1 AP");
+  await page.keyboard.press("Enter");
+  await expect(id("log")).toContainText("Cleric moved 6 hexes");
+  await expect(id("log")).toContainText("Cure Wounds → Ranger");
 });

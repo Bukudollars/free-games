@@ -312,6 +312,9 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 
 - Read the relevant class file before implementing or changing class mechanics. Consult all affected references for changes spanning multiple systems.
 - Keep universal rules in the shared files and class abilities and spell libraries in their respective class files. Never grant another class's abilities implicitly. Divine Smite is reserved exclusively for the future Paladin.
+- Keep playable class definitions in `apps/frontend/src/lib/hex/classes.ts`. Store class attributes, progression, attack profile, equipment, resources and loadout IDs together. Keep encounter placement and mutable combat state separate.
+- Define reusable weapon feats in `apps/frontend/src/lib/hex/feats.ts`. Assign IDs through `featIds` in `classes.ts`. Weapon compatibility alone never grants a feat.
+- Define reusable Hex Tactics spells in `apps/frontend/src/lib/hex/spells.ts`. Grant spell IDs through `spellIds` in `classes.ts`. Reuse the same definition and effect logic across classes.
 - When adding a playable class, follow the existing class structure in a dedicated file under `classes/` and update the [class documentation index](MAGIC_RULES.md#class-documentation-index).
 - Preserve established formulas and balancing values. Update affected documentation alongside explicitly requested gameplay changes. Check implementation status before assuming a documented feature exists.
 

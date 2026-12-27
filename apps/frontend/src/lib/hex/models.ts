@@ -9,7 +9,6 @@ import { loadAnimations } from "../animations";
 import { chooseHair } from "../hair";
 import { equipPistol } from "../pistol";
 import { AnimationController, animationMap } from "./animation-controller";
-import { party } from "./character";
 import type { HexGrid } from "./hex-grid";
 
 const assets = import.meta.glob<string>(
@@ -97,7 +96,7 @@ export async function loadModels(
                 ];
       const play = bind(
         root,
-        party[i].name,
+        body.name,
         index,
         [animationMap.Walk, animationMap.Hit, animationMap.Death, ...clips],
         file === "Suzie" ? animationGroups : [],

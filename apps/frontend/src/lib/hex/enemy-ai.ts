@@ -16,19 +16,14 @@ export function enemyAction(game: CombatManager): Command {
     const sources = game.coverSources();
     if (sources.length)
       for (const hero of game.turns.order) {
+        const bolt = hero.spellIds.find((id) => game.config.spells[id].kind === "bolt");
         if (
           hero.player === actor.player ||
-          (hero.attack === "melee" && !hero.divineBolt) ||
-          distance(hero.tile, actor.tile) > (hero.divineBolt?.range ?? hero.range)
+          (hero.attack === "melee" && !bolt) ||
+          distance(hero.tile, actor.tile) > (bolt ? game.config.spells[bolt].range : hero.range)
         )
           continue;
-        const line = sight(
-          game.grid,
-          hero,
-          actor,
-          game.config,
-          hero.divineBolt ? "divine" : "attack",
-        );
+        const line = sight(game.grid, hero, actor, game.config, bolt ?? "attack");
         if (line.cover === "partial" && line.source && sources.includes(line.source))
           return { type: "cover", tile: line.source };
       }

@@ -1,6 +1,8 @@
 import { armorClass, type Character } from "./character";
 import type { Rules } from "./config";
-export type Ability = "attack" | "power" | "aimed" | "missile" | "divine" | "heal";
+import { type FeatId, isFeat } from "./feats";
+import { isSpell, type SpellId } from "./spells";
+export type Ability = "attack" | FeatId | SpellId;
 export type Random = () => number;
 export const die = (random: Random, sides: number) => 1 + Math.floor(random() * sides);
 const degrees = ["Critical failure", "Failure", "Success", "Critical success"] as const;
@@ -28,8 +30,10 @@ export function attackStats(
   bonus: number,
 ) {
   const penalty = attackPenalty(attacker, config);
-  const aimBonus = ability === "aimed" ? config.aimedShotBonus : 0;
-  const bolt = ability === "divine" ? attacker.divineBolt : undefined;
+  const feat = isFeat(ability) ? config.feats[ability] : undefined;
+  const aimBonus = feat?.accuracyBonus ?? 0;
+  const spell = isSpell(ability) ? config.spells[ability] : undefined;
+  const bolt = spell?.kind === "bolt" ? spell : undefined;
   const attackBonus =
     bolt && attacker.spellAttackBonus !== undefined
       ? attacker.spellAttackBonus
@@ -38,7 +42,7 @@ export function attackStats(
   const weaponDie = bolt?.die ?? attacker.weaponDie;
   const modifier = attackBonus + aimBonus - penalty;
   const ac = armorClass(target) + bonus;
-  const count = ability === "power" ? 2 : 1;
+  const count = 1 + (feat?.extraWeaponDice ?? 0);
   return {
     penalty,
     attackBonus,
@@ -48,6 +52,7 @@ export function attackStats(
     modifier,
     ac,
     count,
+    attackSteps: feat?.attackSteps ?? 1,
     degree: (roll: number) => outcome(roll, roll + modifier - ac, config),
   };
 }
@@ -60,7 +65,7 @@ export function previewAttack(
 ) {
   const stats = attackStats(attacker, target, config, ability, bonus);
   if (ability === "missile") {
-    const { die, bonus } = config.missile;
+    const { die, bonus } = config.spells.missile;
     return { ...stats, hit: 100, critical: 0, min: 3 * (1 + bonus), max: 3 * (die + bonus) };
   }
   let hit = 0,

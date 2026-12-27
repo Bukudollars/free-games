@@ -31,6 +31,8 @@ The [2014 Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFight
 
 ## Combat Actions
 
+Starting [weapon feat](../COMBAT_RULES.md#weapon-feats) — **Power Attack**.
+
 | Action                                          | AP  | Range | Level 1 effect                     |
 | ----------------------------------------------- | --- | ----- | ---------------------------------- |
 | Attack                                          | 1   | 1     | Roll at +6 for 1d8 + 4 damage      |

@@ -591,6 +591,8 @@ Use existing project equivalents wherever available. These responsibilities do n
 
 ### Spell Data
 
+Playable spells have one definition per stable action ID in [spells.ts](apps/frontend/src/lib/hex/spells.ts). The [class loadouts](apps/frontend/src/lib/hex/classes.ts) list known spell IDs separately. Keep costs, range, dice and effect type in the registry. Use the current caster’s spellcasting modifier when a spell calls for it. For example, Healing Word and Cure Wounds share healing logic while their definitions determine reach, cost and die size. Assigning an existing spell to another caster requires a loadout entry and class documentation, with no copy of the spell.
+
 Support equivalent fields in the project's data model.
 
 | Group               | Fields                                                                                  |

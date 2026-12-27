@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { seededRandom } from "../src/lib/arena-mode";
 import { AnimationController } from "../src/lib/hex/animation-controller";
 import { boardLayout } from "../src/lib/hex/board";
-import { modifier, party, statsAtLevel } from "../src/lib/hex/character";
+import { modifier, statsAtLevel } from "../src/lib/hex/character";
 import { calculateAttack } from "../src/lib/hex/combat-calculator";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
@@ -165,7 +165,8 @@ it.each([
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
   const game = new CombatManager(seededRandom(seed));
   expect(game.units.map((u) => u.maxHP)).toEqual([13, 11, 20, 7, 12, 10]);
-  const initial = game.units.map(({ attackBonus, ac, speed, damageBonus }) => ({
+  const initial = game.units.map(({ attackBonus, ac, speed, damageBonus, attributes }) => ({
+    attributes,
     attackBonus,
     ac,
     speed,
@@ -203,7 +204,7 @@ it.each([
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
     for (const unit of next.units) {
       const base = initial[unit.id];
-      const bonus = unit.player && !unit.divineBolt ? 1 : 0;
+      const bonus = unit.player && unit.classId !== "cleric" ? 1 : 0;
       expect(unit).toMatchObject({
         speed: base.speed,
         attackBonus: base.attackBonus + bonus,
@@ -211,7 +212,7 @@ it.each([
         ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
       });
       if (unit.player)
-        expect(unit.attributes[unit.primary]).toBe(party[unit.id].attributes[unit.primary] + 2);
+        expect(unit.attributes[unit.primary]).toBe(base.attributes[unit.primary] + 2);
       expect(unit.attributes).not.toBe(game.units[unit.id].attributes);
       expect(unit.level).toBe(unit.player ? 2 : 1);
       if (unit.player) expect(unit.maxHP).toBe(game.units[unit.id].maxHP);
@@ -236,12 +237,12 @@ it.each([
     expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([32, 18, 29, 24]);
     for (const hero of next.units.filter((u) => u.player)) {
       expect(hero.attributes.constitution).toBe(
-        party[hero.id].attributes.constitution +
-          (party[hero.id].attributes[hero.primary] === 18 ? 2 : 0),
+        initial[hero.id].attributes.constitution +
+          (initial[hero.id].attributes[hero.primary] === 18 ? 2 : 0),
       );
       expect(hero.attributes[hero.primary]).toBe(20);
-      expect(hero.attackBonus).toBe(hero.divineBolt ? 4 : 7);
-      if (hero.divineBolt) expect(hero.spellAttackBonus).toBe(7);
+      expect(hero.attackBonus).toBe(hero.classId === "cleric" ? 4 : 7);
+      if (hero.classId === "cleric") expect(hero.spellAttackBonus).toBe(7);
     }
     expect(next.nextWave()).toBeNull();
   }
@@ -298,7 +299,7 @@ it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
     damageBonus: 2,
     weaponDie: 6,
     spellAttackBonus: 5,
-    divineBolt: { range: 8, die: 8 },
+    spellIds: ["divine", "heal", "cure"],
   });
   cleric.mp = 0;
   expect(game.targets()).toEqual([]);
@@ -307,7 +308,7 @@ it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
   expect(game.execute({ type: "divine", tile: brute.tile })).toBeNull();
   expect(game.execute({ type: "divine", tile: imp.tile })).toMatchObject({
     alternate: false,
-    divine: true,
+    spellId: "divine",
     damage: 8,
   });
   expect(cleric).toMatchObject({ ap: 2, mp: 0, attacks: 1 });
@@ -335,7 +336,7 @@ it("caps attribute growth and keeps a new run independent of upgraded heroes", (
   expect(capped.attributes.constitution).toBe(20);
   expect(capped.gain).toBeNull();
   expect(ranger.attributes.dexterity).toBe(18);
-  expect(ranger.attributes).not.toBe(party[4].attributes);
+  expect(ranger.attributes).not.toBe(game.config.classes.ranger.attributes);
   const next = new CombatManager(
     seededRandom(4480),
     game.config,
@@ -450,7 +451,7 @@ it("equips the Cleric and uses Strength for mace strikes", () => {
   random.mockReturnValue(0.5);
   expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
     damage: 6,
-    divine: false,
+    spellId: undefined,
   });
   expect(cleric).toMatchObject({ ap: 2, attacks: 1, mp: 16 });
 });
@@ -579,4 +580,29 @@ it("reserves movement before Aimed Shot and rejects non-Rangers", () => {
   expect(game.tileActions(target.tile).some((a) => a.type === "approach-aimed")).toBe(false);
   const other = new CombatManager(seededRandom(4480));
   expect(other.tileActions(other.units[1].tile).some((a) => a.type.includes("aimed"))).toBe(false);
+});
+
+it("uses configured class templates and keeps runtime attributes and grants independent", () => {
+  const config = structuredClone(new CombatManager(seededRandom(15)).config);
+  const template = config.classes.cleric;
+  template.baseHP = 12;
+  template.hpPerLevel = 7;
+  template.channelDivinityCharges = 2;
+  template.castingAttribute = "charisma";
+  const game = new CombatManager(seededRandom(15), config);
+  const cleric = game.active;
+  expect(cleric).toMatchObject({
+    classId: "cleric",
+    hp: 14,
+    channelDivinityCharges: 2,
+    spellAttackBonus: 3,
+    mp: 12,
+  });
+  expect(statsAtLevel(cleric.id, 2, config).maxHP).toBe(23);
+  cleric.attributes.wisdom = 8;
+  cleric.spellIds.pop();
+  cleric.featIds.push("power");
+  expect(template.attributes.wisdom).toBe(16);
+  expect(template.spellIds).toContain("cure");
+  expect(template.featIds).toEqual([]);
 });

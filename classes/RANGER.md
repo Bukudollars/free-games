@@ -31,6 +31,8 @@ The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-referen
 
 ## Combat Actions
 
+Starting [weapon feat](../COMBAT_RULES.md#weapon-feats) — **Aimed Shot**.
+
 | Action                                      | AP  | Range | Level 1 effect                                        |
 | ------------------------------------------- | --- | ----- | ----------------------------------------------------- |
 | Pistol Shot                                 | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |

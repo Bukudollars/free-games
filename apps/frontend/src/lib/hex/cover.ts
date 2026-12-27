@@ -1,6 +1,7 @@
 import type { Character } from "./character";
 import type { Ability } from "./combat-calculator";
 import type { Rules } from "./config";
+import { isFeat } from "./feats";
 import { type Axial, distance, type HexGrid, type HexTile } from "./hex-grid";
 
 export type Cover = "none" | "partial" | "heavy" | "full";
@@ -95,10 +96,9 @@ export function sight(
       source = tile;
     }
   }
-  const ignored = cover === "partial" && ability === "aimed";
-  const bonus =
-    ignored || (attacker.attack === "melee" && ability !== "divine") || cover === "none"
-      ? 0
-      : config.coverBonus[cover];
+  const feat = isFeat(ability) ? config.feats[ability] : undefined;
+  const ignored = cover === "partial" && !!feat?.ignoresPartialCover;
+  const melee = ability === "attack" ? attacker.attack === "melee" : feat?.weapon === "melee";
+  const bonus = ignored || melee || cover === "none" ? 0 : config.coverBonus[cover];
   return { cover, source, bonus, ignored };
 }

@@ -2,7 +2,7 @@
 
 This is the authoritative Cleric specification for Hex Tactics. Follow the [shared magic rules](../MAGIC_RULES.md) and [combat rules](../COMBAT_RULES.md).
 
-**Implementation status.** The Cleric starts with the statistics and equipment below. The basic melee Attack uses the equipped mace. Divine Bolt is the playable ranged cantrip. Healing Word is the playable level 1 spell. Power Attack is exclusive to the Fighter. The spell library, spell selection, Divine Grace and Channel Divinity actions remain planned.
+**Implementation status.** The Cleric starts with the statistics and equipment below. The basic melee Attack uses the equipped mace. Divine Bolt is the playable ranged cantrip. Healing Word and Cure Wounds are the playable level 1 spells. Power Attack is exclusive to the Fighter. The spell library, spell selection, Divine Grace and Channel Divinity actions remain planned.
 
 ## Table of Contents
 
@@ -287,6 +287,8 @@ Spare the Dying requires a dying or stabilization system. Combat currently remov
 | Healing Burst | 3   | 5   | Self  | Restore 1d6 + WIS modifier HP to allies within 2 hexes      |
 | Regeneration  | 2   | 3   | 4     | Restore 1d4 HP at the beginning of each of the next 3 turns |
 | Purify        | 2   | 2   | Touch | Remove one poison or disease effect                         |
+
+Cure Wounds costs 2 AP and 3 MP. It restores 1d8 + WIS modifier HP to the caster or an adjacent injured living ally. A Move followed by Cure Wounds costs 3 AP. A blocked line of sight prevents a direct cast. Both healing spells use the Blessing animation and preserve the attack counter.
 
 Healing Word targets the Cleric or one injured living ally within six hexes and line of sight. The caster may move into range when the combined AP cost is affordable. Roll once on confirmation and spend 1 AP and 3 MP. Healing preserves Take Cover and the attack counter. The caster uses the Blessing animation.
 

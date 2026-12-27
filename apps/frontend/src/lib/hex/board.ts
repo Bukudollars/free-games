@@ -1,5 +1,6 @@
 import type { HexGrid, HexTile } from "./hex-grid";
-export type Mode = "move" | "attack" | "divine" | "heal" | null;
+import type { SpellId } from "./spells";
+export type Mode = "move" | "attack" | SpellId | null;
 export interface Highlights {
   selected?: HexTile;
   moves: Map<HexTile, number>;
