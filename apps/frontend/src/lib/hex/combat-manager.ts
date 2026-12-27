@@ -1,4 +1,4 @@
-import { type Character, character, party } from "./character";
+import { attributeNames, type Character, character, party, statsAtLevel } from "./character";
 import { calculateAttack, die, type Random } from "./combat-calculator";
 import { type Rules, rules } from "./config";
 import { distance, HexGrid, type HexTile } from "./hex-grid";
@@ -32,6 +32,7 @@ export class CombatManager {
     private random: Random = Math.random,
     readonly config: Rules = rules,
     readonly wave: 1 | 2 = 1,
+    previous: readonly Character[] = [],
   ) {
     const { columns, rows, radius, blocked, actions } = config;
     this.grid = new HexGrid(columns, rows, radius);
@@ -45,7 +46,7 @@ export class CombatManager {
       if (!tile) throw Error("Each combatant needs a unique spawn tile.");
       tile.occupant = id;
       const roll = die(random, 20);
-      const unit = character(id, tile, roll, config);
+      const unit = character(id, tile, roll, config, previous[id]?.level);
       if (wave === 2 && !unit.player) {
         unit.maxHP = Math.ceil(unit.maxHP * config.reinforcementHpMultiplier);
         unit.hp = unit.maxHP;
@@ -67,12 +68,7 @@ export class CombatManager {
   }
   nextWave() {
     if (!this.canAdvance) return null;
-    const next = new CombatManager(this.random, this.config, 2);
-    for (const hero of next.units.filter((unit) => unit.player)) {
-      const previous = this.units[hero.id];
-      hero.level = previous.level;
-      hero.hp = hero.maxHP = previous.maxHP;
-    }
+    const next = new CombatManager(this.random, this.config, 2, this.units);
     next.log.unshift(...this.log);
     return next;
   }
@@ -80,10 +76,11 @@ export class CombatManager {
     // Include fallen allies without returning them to the finished encounter.
     for (const hero of this.units) {
       if (!hero.player) continue;
-      hero.level++;
-      hero.maxHP += hero.hpPerLevel;
+      Object.assign(hero, statsAtLevel(hero.id, hero.level + 1, this.config));
+      const { gain } = hero;
+      const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
       this.log.push(
-        `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})`,
+        `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})${change}`,
       );
     }
   }

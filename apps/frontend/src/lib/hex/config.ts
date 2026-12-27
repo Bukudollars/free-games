@@ -11,6 +11,8 @@ export const rules = {
   shotRange: 8,
   penalties: [0, 5, 10],
   proficiency: 2,
+  attributeGain: 2,
+  attributeCap: 20,
   hpPerLevel: { fighter: 6, wizard: 4, ranger: 6, cleric: 5 },
   weaponDie: 8,
   criticalMargin: 10,

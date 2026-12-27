@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { seededRandom } from "../src/lib/arena-mode";
 import { AnimationController } from "../src/lib/hex/animation-controller";
 import { boardLayout } from "../src/lib/hex/board";
-import { modifier } from "../src/lib/hex/character";
+import { modifier, party, statsAtLevel } from "../src/lib/hex/character";
 import { calculateAttack } from "../src/lib/hex/combat-calculator";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
@@ -122,7 +122,16 @@ it.each([
     expect(next.turns.round).toBe(1);
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
     for (const unit of next.units) {
-      expect(unit).toMatchObject(initial[unit.id]);
+      const base = initial[unit.id];
+      const bonus = unit.player ? 1 : 0;
+      expect(unit).toMatchObject({
+        speed: base.speed,
+        attackBonus: base.attackBonus + bonus,
+        damageBonus: base.damageBonus + bonus,
+        ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
+      });
+      if (unit.player) expect(unit.attributes[unit.primary]).toBe(20);
+      expect(unit.attributes).not.toBe(game.units[unit.id].attributes);
       expect(unit.level).toBe(unit.player ? 2 : 1);
       if (unit.player) expect(unit.maxHP).toBe(game.units[unit.id].maxHP);
       expect(unit.tile.occupant).toBe(unit.id);
@@ -143,7 +152,12 @@ it.each([
     }
     expect(next.result).toBe("Victory");
     expect(next.units.map((u) => u.level)).toEqual([3, 1, 1, 3, 3, 3]);
-    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([57, 31, 42, 38]);
+    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([58, 32, 43, 39]);
+    for (const hero of next.units.filter((u) => u.player)) {
+      expect(hero.attributes.constitution).toBe(party[hero.id].attributes.constitution + 2);
+      expect(hero.attributes[hero.primary]).toBe(20);
+      expect(hero.attackBonus).toBe(7);
+    }
     expect(next.nextWave()).toBeNull();
   }
   expect(game.turns.order).toEqual(expect.arrayContaining(game.units.filter((u) => u.hp)));
@@ -214,4 +228,24 @@ it("samples Suzie's embedded animation groups for consecutive Holy Light attacks
     ["SpellCast", 0.25],
     ["Blessing", 0.75],
   ]);
+});
+
+it("caps attribute growth and keeps a new run independent of upgraded heroes", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const ranger = game.units[4];
+  const capped = statsAtLevel(ranger.id, 10, game.config);
+  expect(capped.attributes.dexterity).toBe(20);
+  expect(capped.attributes.constitution).toBe(20);
+  expect(capped.gain).toBeNull();
+  expect(ranger.attributes.dexterity).toBe(18);
+  expect(ranger.attributes).not.toBe(party[4].attributes);
+  const next = new CombatManager(
+    seededRandom(4480),
+    game.config,
+    2,
+    game.units.map((u) => ({ ...u, level: 2 })),
+  );
+  expect(next.units[4].initiative).toBe(ranger.initiative + 1);
+  expect(next.units[4].ac).toBe(ranger.ac + 1);
+  expect(next.units[1].level).toBe(1);
 });

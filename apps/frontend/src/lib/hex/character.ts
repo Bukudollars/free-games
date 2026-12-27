@@ -112,49 +112,75 @@ export const party = [
     },
   },
 ];
-export function character(id: number, tile: HexTile, roll: number, config: Rules) {
-  const {
-    name,
-    player,
-    baseHP,
-    armor,
-    attributes,
-    progression,
-    attack = "melee" as const,
-  } = party[id];
-  const dexterity = modifier(attributes.dexterity);
-  const profile = {
-    melee: { power: modifier(attributes.strength), range: config.range, label: "Attack" },
-    bolt: {
-      power: modifier(attributes.intelligence),
-      range: config.boltRange,
-      label: "Magic Bolt",
-    },
-    radiant: { power: modifier(attributes.wisdom), range: config.boltRange, label: "Holy Light" },
-    shot: { power: dexterity, range: config.shotRange, label: "Pistol Shot" },
-  }[attack];
-  const { power, range, label } = profile;
-  const constitution = modifier(attributes.constitution);
-  const maxHP = baseHP + constitution;
+export const attributeNames = {
+  strength: "STR",
+  dexterity: "DEX",
+  constitution: "CON",
+  intelligence: "INT",
+  wisdom: "WIS",
+  charisma: "CHA",
+} as const;
+
+type AttributeGain = { stat: keyof Attributes; before: number; after: number };
+
+// Build a fresh stat block before initiative is sorted. Replaying the deterministic
+// gains keeps party templates and previous combat snapshots untouched.
+export function statsAtLevel(id: number, level: number, config: Rules) {
+  const { baseHP, armor, progression, attack = "melee" as const } = party[id];
+  const attributes = { ...party[id].attributes };
+  const { primary, range, label } = (
+    {
+      melee: { primary: "strength", range: config.range, label: "Attack" },
+      bolt: { primary: "intelligence", range: config.boltRange, label: "Magic Bolt" },
+      radiant: { primary: "wisdom", range: config.boltRange, label: "Holy Light" },
+      shot: { primary: "dexterity", range: config.shotRange, label: "Pistol Shot" },
+    } as const
+  )[attack];
+  let maxHP = baseHP + modifier(attributes.constitution);
+  const hpGain = () =>
+    progression
+      ? Math.max(1, config.hpPerLevel[progression] + modifier(attributes.constitution))
+      : 0;
+  let gain: AttributeGain | null = null;
+  for (let n = 2; progression && n <= level; n++) {
+    const stat = attributes[primary] < config.attributeCap ? primary : "constitution";
+    const before = attributes[stat];
+    const after =
+      before + Math.max(0, Math.min(config.attributeGain, config.attributeCap - before));
+    attributes[stat] = after;
+    gain = after > before ? { stat, before, after } : null;
+    maxHP += hpGain();
+  }
+  const power = modifier(attributes[primary]);
   return {
-    id,
-    name,
-    player,
     attributes,
-    tile,
-    level: 1,
-    hpPerLevel: progression ? Math.max(1, config.hpPerLevel[progression] + constitution) : 0,
-    hp: maxHP,
+    level,
+    primary,
+    gain,
+    hpPerLevel: hpGain(),
     maxHP,
-    ac: config.baseAC + dexterity + armor,
-    speed: config.speed,
-    initiative: roll + dexterity,
+    ac: config.baseAC + modifier(attributes.dexterity) + armor,
     attack,
     attackName: label,
     range,
     attackBonus: power + config.proficiency,
-    weaponDie: config.weaponDie,
     damageBonus: power,
+  };
+}
+
+export function character(id: number, tile: HexTile, roll: number, config: Rules, level = 1) {
+  const { name, player } = party[id];
+  const stats = statsAtLevel(id, player ? level : 1, config);
+  return {
+    id,
+    name,
+    player,
+    tile,
+    ...stats,
+    hp: stats.maxHP,
+    speed: config.speed,
+    initiative: roll + modifier(stats.attributes.dexterity),
+    weaponDie: config.weaponDie,
     ap: 0,
     attacks: 0,
     swings: 0,

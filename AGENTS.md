@@ -404,7 +404,8 @@ Starting proficiency bonus is +2.
 
 - Heroes start each run at level 1. Award one level to every party member on each wave victory, including the final victory and fallen allies. Defeat and individual kills grant no levels.
 - Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Knight uses Fighter (6), Mage uses Wizard (4), Ranger uses Ranger (6), and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/config.ts`.
-- Leveling changes maximum HP only. Preserve current HP and defeated status until the next wave restores the party to its new maximum. Keep enemy scaling independent.
+- Each victory automatically adds 2 to the hero's primary attack score up to 20 (Knight STR, Mage INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent victories raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
+- Recalculate attack, damage, and AC from the new modifiers. Use updated DEX for the next initiative roll. Apply the new CON modifier to the current level's HP gain and future gains only. Preserve current HP and defeated status until the next wave restores the party to its new maximum. Keep enemy scaling independent.
 - Show automatic gains on victory and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
 - Keep leveling deterministic. No XP tracking, manual choices, or extra combat rolls are required.
 

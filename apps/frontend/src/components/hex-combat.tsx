@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
+import { attributeNames } from "@/lib/hex/character";
 import { attackPenalty } from "@/lib/hex/combat-calculator";
 import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
 import { enemyAction } from "@/lib/hex/enemy-ai";
@@ -42,7 +43,7 @@ function snapshot(game: CombatManager) {
       game.result === "Victory"
         ? game.units
             .filter((u) => u.player)
-            .map(({ name, level, hpPerLevel }) => ({ name, level, hpPerLevel }))
+            .map(({ name, level, hpPerLevel, gain }) => ({ name, level, hpPerLevel, gain }))
         : [],
     log: game.log
       .slice()
@@ -447,6 +448,12 @@ export function CombatUI({ close }: { close: () => void }) {
                           <li key={hero.name}>
                             {hero.name}
                             <strong className="block">+{hero.hpPerLevel} max HP</strong>
+                            {hero.gain && (
+                              <span className="block whitespace-nowrap">
+                                {attributeNames[hero.gain.stat]} {hero.gain.before} →{" "}
+                                {hero.gain.after}
+                              </span>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -514,7 +521,10 @@ export function CombatUI({ close }: { close: () => void }) {
             <div className="flex items-center justify-between">
               <h3 className="font-bold">{active.name}</h3>
               {active.player && (
-                <span className="ml-2 text-xs text-muted-foreground">Level {active.level}</span>
+                <span className="ml-2 text-xs text-muted-foreground">
+                  Level {active.level} · {attributeNames[active.primary]}{" "}
+                  {active.attributes[active.primary]}
+                </span>
               )}
               <span className="ml-auto mr-2 text-xs text-muted-foreground">{active.ap} AP</span>
               <div role="img" aria-label={`${active.ap} action points`} className="flex gap-1">

@@ -77,10 +77,10 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   const reward = page.getByTestId("hex-level-up");
   await expect(reward).toContainText("Level 2");
   await expect(reward.getByRole("listitem")).toHaveText([
-    "Knight+9 max HP",
-    "Mage+5 max HP",
-    "Ranger+8 max HP",
-    "Cleric+7 max HP",
+    "Knight+9 max HPSTR 18 → 20",
+    "Mage+5 max HPINT 18 → 20",
+    "Ranger+8 max HPDEX 18 → 20",
+    "Cleric+7 max HPWIS 18 → 20",
   ]);
   const advance = dialog.getByRole("button", { name: "Next round" });
   await advance.click();
@@ -93,22 +93,24 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(page.getByTestId("hex-log")).toContainText("Mage · Magic Bolt → Imp");
   // The Cleric survives 24 damage thanks to her first level-up.
   await expect(turn).toContainText("Cleric");
+  await expect(dialog.getByText("Level 2 · WIS 20")).toBeVisible();
   await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/Cleric, 7 HP/);
   await expect(dialog.getByRole("button", { name: "Holy Light" })).toBeEnabled();
   await page.getByTestId("hex-unit-2").click();
   await expect(page.getByTestId("hex-log")).toContainText("Cleric · Holy Light → Brute");
   await expect(page.getByTestId("hex-unit-5")).toHaveAccessibleName(/2 of 3 AP/);
-  for (const target of [2, 2, 2, 2, 2, null, 2, 2, 1, 1, 1, 1, 1]) {
+  for (const target of [2, 2, 2, 1, 1, null, 1]) {
     if (target === null) await end.click();
     else await page.getByTestId(`hex-unit-${target}`).click();
   }
   await expect(dialog).toContainText("Both waves cleared!");
   await expect(reward).toContainText("Level 3");
+  await expect(reward).toContainText("CON 16 → 18");
   await expect(advance).toHaveCount(0);
   await dialog.getByRole("button", { name: "Play again" }).click();
   await expect(dialog).toContainText("Wave 1/2");
   await expect(knight).toHaveAccessibleName(/Knight, 39 HP/);
-  await expect(dialog.getByText("Level 1", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Level 1 · STR 18", { exact: true })).toBeVisible();
   await expect(page.getByTestId("hex-log")).not.toContainText("Victory");
   await expect(impacts).toHaveCount(0);
   await expect(queue).toHaveText(["Imp", "Mage", "Ranger", "Cleric", "Brute"]);
