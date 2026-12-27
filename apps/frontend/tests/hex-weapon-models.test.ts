@@ -73,7 +73,7 @@ it("attaches reusable KayKit meshes at rig scale for both sets without modifying
     );
     for (const [seed, primary, secondary] of [
       [4480, ["longsword", "left-shield"], ["greatsword"]],
-      [1, ["focus"], ["quarterstaff"]],
+      [1, ["quarterstaff"], []],
       [2, ["longbow"], ["shortsword", "left-shortsword"]],
       [15, ["mace", "left-shield"], ["crossbow"]],
     ] as const) {
@@ -91,7 +91,7 @@ it("attaches reusable KayKit meshes at rig scale for both sets without modifying
           new TransformNode(`mixamorig:${bone}`, scene).parent = body;
       const dress = bindWeapons(body, templates);
       const parts = () => body.getChildMeshes().filter((m) => m.name.startsWith("KayKit "));
-      for (const set of [1, 2, 1, 2] as const) {
+      for (const set of secondary.length ? ([1, 2, 1, 2] as const) : ([1, 1] as const)) {
         if (set !== actor.activeSet) game.execute({ type: "switch", set });
         dress(actor);
         const visible = parts().filter((m) => m.isEnabled());

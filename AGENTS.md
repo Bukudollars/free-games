@@ -300,15 +300,16 @@ creation required by the Codex shell sandbox.
 
 Before working on Hex Tactics, consult every document relevant to the change. Rune Arena uses separate rules.
 
-| File                               | Consult before working on                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [AGENTS.md](AGENTS.md)             | Project instructions, development conventions and documentation references                              |
-| [COMBAT_RULES.md](COMBAT_RULES.md) | Combat simulation, movement, initiative, attacks, cover, targeting, action economy, combat UI and tests |
-| [MAGIC_RULES.md](MAGIC_RULES.md)   | Shared spellcasting, MP, magical targeting, saving throws and spell resolution                          |
-| [Fighter](classes/FIGHTER.md)      | Fighter attributes, exclusive Power Attack, starting equipment and progression                          |
-| [Ranger](classes/RANGER.md)        | Ranger attributes, longbow attacks, starting equipment and progression                                  |
-| [Mage](classes/MAGE.md)            | Mage attributes, abilities, proficiencies, progression and spells                                       |
-| [Cleric](classes/CLERIC.md)        | Cleric attributes, Healing Word, proficiencies, progression and spells                                  |
+| File                               | Consult before working on                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| [AGENTS.md](AGENTS.md)             | Project instructions, development conventions and documentation references                   |
+| [COMBAT_RULES.md](COMBAT_RULES.md) | Combat, action economy, movement, weapons, targeting, encounters, cover, combat UI and tests |
+| [MAGIC_RULES.md](MAGIC_RULES.md)   | Spellcasting, spell progression, mana calculations, magical targeting, saves and resolution  |
+| [REST_RULES.md](REST_RULES.md)     | Resting, HP and mana recovery, resource restoration and temporary wave scheduling            |
+| [Fighter](classes/FIGHTER.md)      | Fighter attributes, exclusive Power Attack, starting equipment and progression               |
+| [Ranger](classes/RANGER.md)        | Ranger attributes, longbow attacks, starting equipment and progression                       |
+| [Wizard](classes/WIZARD.md)        | Wizard attributes, abilities, proficiencies, progression and spells                          |
+| [Cleric](classes/CLERIC.md)        | Cleric attributes, abilities, proficiencies, progression and spells                          |
 
 - Read the relevant class file before implementing or changing class mechanics. Consult all affected references for changes spanning multiple systems.
 - Keep universal rules in the shared files and class abilities and spell libraries in their respective class files. Never grant another class's abilities implicitly. Divine Smite is reserved exclusively for the future Paladin.
@@ -319,13 +320,21 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 - When adding a playable class, follow the existing class structure in a dedicated file under `classes/` and update the [class documentation index](MAGIC_RULES.md#class-documentation-index).
 - Preserve established formulas and balancing values. Update affected documentation alongside explicitly requested gameplay changes. Check implementation status before assuming a documented feature exists.
 
+### Resting changes
+
+- Consult [REST_RULES.md](REST_RULES.md) before changing health or mana recovery, class resource recharge, encounter or wave recovery, campsites, inns or exploration rests. Update it with any explicitly requested rest changes.
+- Keep the temporary wave scheduler separate from permanent recovery rules. Preserve configurable settings and centralize formulas outside class files.
+- Never refill all resources automatically after every encounter or silently add passive HP or MP regeneration.
+
 ### Rules Precedence
+
+Each document governs its own area. Resolve conflicts in this order.
 
 1. Explicit user instructions.
 2. Relevant class specification for class-specific exceptions.
-3. [Shared magic rules](MAGIC_RULES.md) for magical mechanics.
-4. [General combat rules](COMBAT_RULES.md) for combat mechanics.
-5. Established project-specific design decisions.
-6. External tabletop references.
+3. [Rest rules](REST_RULES.md) for shared recovery and resting mechanics.
+4. [Shared magic rules](MAGIC_RULES.md) for spellcasting and mana mechanics.
+5. [General combat rules](COMBAT_RULES.md) for combat mechanics.
+6. External tabletop references for design guidance.
 
 Follow the [research requirements](COMBAT_RULES.md#research-requirements) and [reference assignments](COMBAT_RULES.md#external-rules-references). Use [Archives of Nethys](https://2e.aonprd.com/) for tactical inspiration and verification and the [5e SRD](https://www.5esrd.com/) for numerical guidance. Preserve custom rules over tabletop equivalents.

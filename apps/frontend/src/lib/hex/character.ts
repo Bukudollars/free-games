@@ -83,8 +83,16 @@ export function statsAtLevel(id: number, level: number, config: Rules, set: SetI
   const castingModifier = definition?.castingAttribute
     ? modifier(attributes[definition.castingAttribute])
     : undefined;
+  const profile = combatProfile(
+    attributes,
+    definition,
+    config,
+    set,
+    level,
+    "armor" in template ? template.armor : 0,
+  );
   const spellAttackBonus =
-    castingModifier === undefined ? undefined : castingModifier + config.proficiency;
+    castingModifier === undefined ? undefined : castingModifier + profile.proficiencyBonus;
   const dex = modifier(attributes.dexterity);
 
   return {
@@ -96,12 +104,11 @@ export function statsAtLevel(id: number, level: number, config: Rules, set: SetI
     gain,
     hpPerLevel: hpGain(),
     maxHP,
-    ...combatProfile(attributes, definition, config, set, "armor" in template ? template.armor : 0),
+    ...profile,
     featIds: definition?.featIds.slice() ?? [],
     spellIds: definition?.spellIds.slice() ?? [],
     castingAttribute: definition?.castingAttribute,
     castingModifier,
-    proficiencyBonus: config.proficiency,
     maxAP: config.actions,
     initiativeBonus: dex,
     speed: config.speed,
@@ -120,19 +127,19 @@ export function combatProfile(
   definition: Rules["classes"][ClassId] | undefined,
   config: Rules,
   set: SetId,
+  level: number,
   naturalArmor = 0,
 ) {
+  const proficiencyBonus =
+    config.proficiency + config.proficiencyIncreases.filter((start) => level >= start).length;
+  const powerTier = config.powerTierStarts.filter((start) => level >= start).length;
+  const cantripDice = powerTier + 1;
   const equipment = definition && resolveEquipment(definition.equipment, config.equipment, set);
   const weapon = equipment?.weapon;
-  const cantrip =
-    set === 1 && definition?.basicCantrip ? config.spells[definition.basicCantrip] : undefined;
-  const primary = definition?.primary ?? "strength";
-  const attack = cantrip ? ("bolt" as const) : (weapon?.kind ?? "melee");
-  const attackAttribute = cantrip
-    ? (definition?.castingAttribute ?? primary)
-    : (equipment?.attribute ?? "strength");
-  const range = cantrip?.range ?? (weapon?.kind === "shot" ? weapon.range : config.range);
-  const label = cantrip?.name ?? (weapon?.kind === "shot" ? `${weapon.name} Shot` : "Attack");
+  const attack = weapon?.kind ?? "melee";
+  const attackAttribute = equipment?.attribute ?? "strength";
+  const range = weapon?.kind === "shot" ? weapon.range : config.range;
+  const label = weapon?.kind === "shot" ? `${weapon.name} Shot` : "Attack";
   const attackLabel = attack === "melee" && weapon ? weapon.name : label;
 
   const dex = modifier(attributes.dexterity);
@@ -140,16 +147,19 @@ export function combatProfile(
   return {
     equipment,
     activeSet: set,
-    weaponDie: cantrip?.die ?? weapon?.die ?? config.weaponDie,
-    weaponDice: cantrip ? 1 : (weapon?.dice ?? 1),
+    proficiencyBonus,
+    powerTier,
+    cantripDice,
+    weaponDie: weapon?.die ?? config.weaponDie,
+    weaponDice: weapon?.dice ?? 1,
     ac: equipment ? equipmentAC(equipment, dex, config.baseAC) : config.baseAC + dex + naturalArmor,
-    mainHand: cantrip ? config.equipment.gear.arcaneFocus : weapon?.name,
+    mainHand: weapon?.name,
     attackLabel,
     attack,
     attackName: label,
     range,
-    attackBonus: attackPower + config.proficiency,
-    damageBonus: attack === "bolt" ? 0 : attackPower,
+    attackBonus: attackPower + proficiencyBonus,
+    damageBonus: attackPower,
   };
 }
 export function character(

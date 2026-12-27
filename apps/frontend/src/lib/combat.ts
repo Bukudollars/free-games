@@ -1,6 +1,6 @@
 export const fighters = [
   { name: "Knight", hp: 42, power: 12, color: "#429fff", x: -3.9, z: 2.55 },
-  { name: "Mage", hp: 28, power: 16, color: "#b077ff", x: -1.55, z: 0 },
+  { name: "Wizard", hp: 28, power: 16, color: "#b077ff", x: -1.55, z: 0 },
   { name: "Scout", hp: 32, power: 10, color: "#24d9ad", x: -3.9, z: -2.55 },
   { name: "Imp", hp: 46, power: 12, color: "#ff536a", x: 1.95, z: 1.8 },
   { name: "Brute", hp: 65, power: 16, color: "#ff893c", x: 4.15, z: -1.8 },

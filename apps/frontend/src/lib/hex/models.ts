@@ -13,7 +13,7 @@ import { loadWeaponModels } from "./kaykit";
 import { bindWeapons } from "./weapon-models";
 
 const assets = import.meta.glob<string>(
-  ["../../models/{Paladin,Imp,Puglin,Downtown,Mage,Scout}.glb", "../../../assets/Suzie.glb"],
+  ["../../models/{Paladin,Imp,Puglin,Downtown,Wizard,Scout}.glb", "../../../assets/Suzie.glb"],
   {
     query: "?url",
     import: "default",
@@ -24,7 +24,7 @@ const rigs = [
   { file: "Paladin", index: 0 },
   { file: "Imp", index: 3 },
   { file: "Puglin", index: 4 },
-  { file: "Mage", index: 1 },
+  { file: "Wizard", index: 1 },
   { file: "Scout", index: 2 },
   { file: "Suzie", index: 5 },
 ];
@@ -76,8 +76,8 @@ export async function loadModels(
       root.setEnabled(false);
       const [bind, templates] = await Promise.all([library, weapons]);
       if (!bind || scene.isDisposed) return;
-      const mage = file === "Mage";
-      if (mage) {
+      const wizard = file === "Wizard";
+      if (wizard) {
         const hair = chooseHair("female");
         for (const mesh of meshes)
           if (mesh.name.startsWith("Hair_")) mesh.isVisible = hair.includes(mesh.name);
@@ -85,7 +85,7 @@ export async function loadModels(
       const clips =
         file === "Suzie"
           ? [animationMap.Idle]
-          : mage
+          : wizard
             ? ["Spell_Simple_Idle_Loop", animationMap.Cast]
             : file === "Scout"
               ? ["Pistol_Idle_Loop", animationMap.Shoot]
@@ -96,7 +96,7 @@ export async function loadModels(
                   `${animationMap.Attack1}_Rec`,
                   `${animationMap.Attack2}_Rec`,
                 ];
-      if (file === "Scout" || mage)
+      if (file === "Scout" || wizard)
         clips.push(
           "Sword_Idle",
           animationMap.Attack1,

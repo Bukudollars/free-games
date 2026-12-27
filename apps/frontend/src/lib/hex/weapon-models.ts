@@ -3,7 +3,6 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
-import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { equipBow } from "./bow";
 import type { Character } from "./character";
@@ -109,7 +108,6 @@ export function bindWeapons(body: TransformNode, templates: WeaponModels = new M
           longsword: 0.66,
           greatsword: 0.53,
           shortsword: 0.42,
-          focus: 0.62,
           quarterstaff: 0.79,
           mace: 0.59,
         };
@@ -143,22 +141,19 @@ export function bindWeapons(body: TransformNode, templates: WeaponModels = new M
     else if (key === "mace") {
       part(0.055, 0.055, 0.55, 0.16);
       part(0.17, 0.17, 0.18, 0.44, true);
-    } else if (key === "focus") {
-      const orb = CreateSphere("Focus", { diameter: 0.17, segments: 8 }, scene);
-      orb.parent = parent;
-      orb.position.y = 0.13;
-      orb.material = steel;
-      items.push(orb);
     }
   }
-  return (unit: Character) => {
+  type Equipment = NonNullable<Character["equipment"]>;
+  return (unit: {
+    equipment?: Pick<Equipment, "weaponId"> & Partial<Pick<Equipment, "shield" | "offHandId">>;
+  }) => {
     const gear = unit.equipment;
     if (!gear) return;
     for (const group of props.values()) for (const mesh of group) mesh.setEnabled(false);
     for (const mesh of shield) mesh.setEnabled(!!gear.shield && !templates.has(shieldModel));
     for (const mesh of sword)
       mesh.setEnabled(gear.weaponId === "longsword" && !templates.has("longsword"));
-    show(unit.attack === "bolt" ? "focus" : gear.weaponId);
+    show(gear.weaponId);
     if (gear.shield && (!shield.length || templates.has(shieldModel))) show("shield", true);
     if (gear.offHandId) show(gear.offHandId, true);
   };

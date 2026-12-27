@@ -19,7 +19,6 @@ export function Equipment({ unit, config }: { unit: Character; config: Rules }) 
           <p>
             {equipment.weapon.name} · {equipment.weapon.dice ?? 1}d{equipment.weapon.die}{" "}
             {signed(modifier(unit.attributes[equipment.attribute]))} {equipment.weapon.damageType}
-            {unit.attack === "bolt" && " (carried)"}
           </p>
           {equipment.offHand && <p>Off hand · {equipment.offHand.name}</p>}
           {equipment.armor ? (
@@ -167,15 +166,13 @@ function Profile({
               <Swords className="size-4 text-primary" />
               Combat
             </h4>
-            {unit.attack !== "bolt" && (
-              <Entry
-                name={unit.equipment?.weapon.name ?? unit.attackName}
-                cost={`${config.attackCost} AP`}
-              >
-                {signed(unit.attackBonus - basicPenalty)} to hit · {unit.weaponDice}d
-                {unit.weaponDie} {signed(unit.damageBonus)} · Range {unit.range}
-              </Entry>
-            )}
+            <Entry
+              name={unit.equipment?.weapon.name ?? unit.attackName}
+              cost={`${config.attackCost} AP`}
+            >
+              {signed(unit.attackBonus - basicPenalty)} to hit · {unit.weaponDice}d{unit.weaponDie}{" "}
+              {signed(unit.damageBonus)} · Range {unit.range}
+            </Entry>
             <p className="text-xs text-muted-foreground">
               {threat > 0 &&
                 (unit.attack !== "melee" ||
@@ -237,7 +234,7 @@ function Profile({
               return (
                 <Entry key={id} name={spell.name} cost={`${spell.ap} AP · ${spell.mp} MP`}>
                   {spell.level === 0 ? "Cantrip" : `Level ${spell.level}`} · Range {spell.range} ·
-                  1d{spell.die}
+                  {spell.kind === "bolt" ? unit.cantripDice : 1}d{spell.die}
                   {spell.kind === "healing"
                     ? ` + ${unit.castingModifier} HP`
                     : spell.kind === "missiles"

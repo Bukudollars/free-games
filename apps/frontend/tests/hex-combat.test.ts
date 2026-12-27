@@ -24,14 +24,15 @@ it("derives the four level-one profiles from their class sheets", () => {
       maxMP: 0,
     },
     {
-      name: "Mage",
+      name: "Wizard",
       maxHP: 7,
       ac: 11,
       initiativeBonus: 1,
-      attackBonus: 6,
-      damageBonus: 0,
-      weaponDie: 10,
-      range: 8,
+      attackBonus: 1,
+      damageBonus: -1,
+      weaponDie: 6,
+      weaponDice: 1,
+      range: 1,
       maxMP: 18,
       spellAttackBonus: 6,
       spellSaveDC: 14,
@@ -176,13 +177,14 @@ it.each([
   for (const id of [79, 92])
     expect(game.execute({ type: "move", tile: game.grid.tiles[id] })).toBeTruthy();
   for (let n = 0; n < game.units.length * game.config.actions * 8 && !game.result; n++) {
-    const target = game.targets()[0];
+    const type = game.active.classId === "wizard" ? "fireBolt" : "attack";
+    const target = game.targets(type)[0];
     expect(
       game.execute(
         !game.active.player
           ? enemyAction(game)
           : target && result === "Victory"
-            ? { type: "attack", tile: target.tile }
+            ? { type, tile: target.tile }
             : { type: "end" },
       ),
     ).toBeTruthy();
@@ -204,11 +206,11 @@ it.each([
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
     for (const unit of next.units) {
       const base = initial[unit.id];
-      const bonus = unit.player && unit.classId !== "cleric" ? 1 : 0;
+      const bonus = unit.player && !unit.castingAttribute ? 1 : 0;
       expect(unit).toMatchObject({
         speed: base.speed,
         attackBonus: base.attackBonus + bonus,
-        damageBonus: unit.attack === "bolt" ? 0 : base.damageBonus + bonus,
+        damageBonus: base.damageBonus + bonus,
         ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
       });
       if (unit.player)
@@ -223,12 +225,13 @@ it.each([
       expect(unit.attacks).toBe(0);
     }
     for (let n = 0; n < 100 && !next.result; n++) {
-      const target = next.targets()[0];
+      const type = next.active.classId === "wizard" ? "fireBolt" : "attack";
+      const target = next.targets(type)[0];
       next.execute(
         !next.active.player
           ? enemyAction(next)
           : target
-            ? { type: "attack", tile: target.tile }
+            ? { type, tile: target.tile }
             : { type: "end" },
       );
     }
@@ -241,8 +244,8 @@ it.each([
           (initial[hero.id].attributes[hero.primary] === 18 ? 2 : 0),
       );
       expect(hero.attributes[hero.primary]).toBe(20);
-      expect(hero.attackBonus).toBe(hero.classId === "cleric" ? 4 : 7);
-      if (hero.classId === "cleric") expect(hero.spellAttackBonus).toBe(7);
+      expect(hero.attackBonus).toBe(hero.castingAttribute ? initial[hero.id].attackBonus : 7);
+      if (hero.castingAttribute) expect(hero.spellAttackBonus).toBe(7);
     }
     expect(next.nextWave()).toBeNull();
   }
@@ -254,21 +257,24 @@ it.each([
   expect(game.execute({ type: "end" })).toBeNull();
 });
 
-it("lets the Mage attack at range without targeting allies or distant enemies", () => {
+it("lets the Wizard attack at range without targeting allies or distant enemies", () => {
   const game = new CombatManager(seededRandom(4480));
-  const [fighter, imp, brute, mage] = game.units;
+  const [fighter, imp, brute, wizard] = game.units;
   game.execute({ type: "end" });
   game.execute({ type: "end" });
-  expect(game.active).toBe(mage);
-  expect(mage).toMatchObject({ attackBonus: 6, damageBonus: 0, weaponDie: 10, range: 8, ap: 3 });
-  expect(game.targets()).toEqual([imp]);
+  expect(game.active).toBe(wizard);
+  expect(wizard).toMatchObject({ mainHand: "Quarterstaff", spellAttackBonus: 6, ap: 3 });
+  expect(game.switchPreview(wizard.id, 2)).toBeNull();
+  expect(game.targets()).toEqual([]);
+  expect(game.targets("fireBolt")).toEqual([imp]);
   for (const unit of [brute, fighter])
-    expect(game.execute({ type: "attack", tile: unit.tile })).toBeNull();
-  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
-    actor: mage.id,
+    expect(game.execute({ type: "fireBolt", tile: unit.tile })).toBeNull();
+  expect(game.execute({ type: "fireBolt", tile: imp.tile })).toMatchObject({
+    actor: wizard.id,
     target: imp.id,
+    spellId: "fireBolt",
   });
-  expect(mage.ap).toBe(2);
+  expect(wizard.ap).toBe(1);
 });
 
 it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
@@ -304,17 +310,20 @@ it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
   cleric.mp = 0;
   expect(game.targets()).toEqual([]);
   expect(game.targets("divine")).toEqual([imp]);
-  expect(game.preview(imp, "divine").stats).toMatchObject({ attackBonus: 5, min: 1, max: 8 });
+  expect(game.preview(imp, "divine").stats).toMatchObject({ attackBonus: 5, min: 2, max: 12 });
   expect(game.execute({ type: "divine", tile: brute.tile })).toBeNull();
   expect(game.execute({ type: "divine", tile: imp.tile })).toMatchObject({
     alternate: false,
     spellId: "divine",
     damage: 8,
   });
-  expect(cleric).toMatchObject({ ap: 2, mp: 0, attacks: 1 });
+  expect(cleric).toMatchObject({ ap: 1, mp: 0, attacks: 1 });
   expect(game.execute({ type: "move", tile: game.grid.tiles[78] })).toBeTruthy();
-  expect(game.execute({ type: "divine", tile: brute.tile })).toMatchObject({ alternate: true });
   expect(cleric.ap).toBe(0);
+  for (let i = 0; i < game.units.length && game.active !== cleric; i++)
+    game.execute({ type: "end" });
+  expect(game.execute({ type: "divine", tile: brute.tile })).toMatchObject({ alternate: true });
+  expect(cleric.ap).toBe(1);
 });
 
 it("samples Suzie's embedded animation groups for consecutive Divine Bolt attacks", () => {
@@ -605,4 +614,32 @@ it("uses configured class templates and keeps runtime attributes and grants inde
   expect(template.attributes.wisdom).toBe(16);
   expect(template.spellIds).toContain("cure");
   expect(template.featIds).toEqual([]);
+});
+
+it("advances proficiency independently of bolt dice for staff attacks and both casters", () => {
+  const game = new CombatManager(seededRandom(1));
+  const [fighter, imp, , wizard, ranger, cleric] = game.units;
+  for (let level = 1; level <= 20; level++) {
+    const proficiencyBonus = 2 + Math.floor((level - 1) / 4);
+    const dice = level >= 17 ? 5 : level >= 11 ? 4 : level >= 5 ? 3 : 2;
+    for (const hero of [fighter, ranger, wizard, cleric]) {
+      const profile = statsAtLevel(hero.id, level, game.config);
+      expect(profile.proficiencyBonus).toBe(proficiencyBonus);
+      if (hero === fighter || hero === ranger) {
+        expect(profile.attackBonus).toBe(
+          proficiencyBonus + modifier(profile.attributes[profile.primary]),
+        );
+        continue;
+      }
+      Object.assign(hero, profile);
+      const spellBonus = proficiencyBonus + modifier(profile.attributes[profile.primary]);
+      expect(hero).toMatchObject({ spellAttackBonus: spellBonus, spellSaveDC: 8 + spellBonus });
+      const ability = hero === wizard ? "fireBolt" : "divine";
+      const cast = calculateAttack(hero, imp, game.config, () => 0.999, ability);
+      expect(cast.dice).toHaveLength(dice);
+      expect(cast.damage).toBe(12 * dice);
+    }
+    expect(wizard).toMatchObject({ attackBonus: proficiencyBonus - 1, weaponDice: 1 });
+    expect(game.preview(imp, "fireBolt").stats).toMatchObject({ min: dice, max: 6 * dice });
+  }
 });

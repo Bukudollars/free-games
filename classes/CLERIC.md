@@ -13,13 +13,17 @@ This is the authoritative Cleric specification for Hex Tactics. Follow the [shar
 1. [Starting Equipment](#starting-equipment)
 1. [Divine Spellcasting](#divine-spellcasting)
    - [Spell Knowledge and Progression](#spell-knowledge-and-progression)
+1. [Cleric Resource Recovery](#cleric-resource-recovery)
 1. [Cleric Class Abilities](#cleric-class-abilities)
    - [Divine Grace](#divine-grace)
    - [Channel Divinity](#channel-divinity)
    - [Channel Divinity — Turn Undead](#channel-divinity--turn-undead)
    - [Channel Divinity — Divine Restoration](#channel-divinity--divine-restoration)
+1. [Cleric Weapon Mastery](#cleric-weapon-mastery)
+1. [Cleric Healing Progression](#cleric-healing-progression)
 1. [Cleric Spell Library](#cleric-spell-library)
    - [Cantrips (Level 0)](#cantrips-level-0)
+     - [Cleric Cantrip Progression](#cleric-cantrip-progression)
    - [Level 1 Healing Spells](#level-1-healing-spells)
    - [Level 1 Offensive Spells](#level-1-offensive-spells)
    - [Level 1 Defensive and Support Spells](#level-1-defensive-and-support-spells)
@@ -57,7 +61,7 @@ The Cleric is capable of fighting near the front lines using medium armor, shiel
 | Signature Spell Modifier   | Divine Grace              |
 | Special Class Resource     | Channel Divinity          |
 
-The Cleric should remain distinct from the Mage and future Paladin.
+The Cleric should remain distinct from the Wizard and future Paladin.
 
 The Cleric specializes in healing, protection, divine magic, and supporting allies.
 
@@ -96,9 +100,9 @@ These are default starting attributes and must remain configurable.
 
 `Starting Mana = 10 + (Wisdom Modifier × 2)`
 
-`Spell Attack Bonus = Wisdom Modifier + Proficiency Bonus`
+`Spell Attack Bonus = Wisdom Modifier + Proficiency Bonus + applicable spell accuracy bonuses`
 
-`Spell Save DC = 8 + Wisdom Modifier + Proficiency Bonus`
+`Spell Save DC = 8 + Wisdom Modifier + Proficiency Bonus + applicable spell DC bonuses`
 
 ## Starting Equipment
 
@@ -107,7 +111,7 @@ These are default starting attributes and must remain configurable.
 | Mace           | 1d6 + STR modifier bludgeoning damage |
 | Scale Mail     | 14 AC + DEX modifier, maximum +2      |
 | Shield         | +2 AC                                 |
-| Holy Symbol    | Divine spellcasting focus             |
+| Holy Symbol    | Carried symbol, optional for casting  |
 | Healing Potion | Restore 2d4+2 HP                      |
 
 The secondary set uses a light crossbow (1d8 + DEX piercing, range 8) without the shield, for AC 14. Switching preserves divine spells.
@@ -116,7 +120,7 @@ Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`. The equipped shield ena
 
 ## Divine Spellcasting
 
-Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [standard mana progression](../MAGIC_RULES.md#mana-progression), [wave recovery](../MAGIC_RULES.md#wave-based-mana-recovery) and the [full-caster table](../MAGIC_RULES.md#spell-progression-table).
+Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [standard mana progression](../MAGIC_RULES.md#mana-progression), [rest recovery](../REST_RULES.md#5-mana-recovery) and the [full-caster table](../MAGIC_RULES.md#spell-progression-table).
 
 ### Spell Knowledge and Progression
 
@@ -130,9 +134,22 @@ Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [stand
 - No spell preparation.
 - No spell slots.
 - All known Cleric spells are immediately available.
-- Mana fully restores at the end of each completed combat wave.
-- Clerics do not automatically gain access to Mage-exclusive spells.
+- Clerics do not automatically gain access to Wizard-exclusive spells.
 - Clerics do not receive Empowered Spell.
+
+## Cleric Resource Recovery
+
+Follow the [standard rest rules](../REST_RULES.md). Mana persists across encounters. See the [level 1 Cleric example](../REST_RULES.md#level-1-cleric).
+
+| Resource         | Short Rest     | Long Rest |
+| ---------------- | -------------- | --------- |
+| Health           | 25% maximum HP | Full      |
+| Mana             | 50% maximum MP | Full      |
+| Channel Divinity | Full           | Full      |
+
+Turn Undead and Divine Restoration share one short-rest pool. Both rest types refill it, so the temporary schedule makes it available after every successful wave. Encounter completion alone grants no charges.
+
+Divine Grace costs 1 additional AP and zero additional MP and needs no recharge. Healing spells retain their normal costs. Resting spends no spells or MP and preserves known spells.
 
 ## Cleric Class Abilities
 
@@ -181,19 +198,19 @@ At WIS 16 the modifier is +3.
 
 Channel Divinity is a Cleric-specific resource independent of mana.
 
-| Property                | Value                                  |
-| ----------------------- | -------------------------------------- |
-| Starting Charges        | 1                                      |
-| Maximum Level 1 Charges | 1                                      |
-| Mana Cost               | 0                                      |
-| Recovery                | Full at the end of each completed wave |
+| Property                | Value               |
+| ----------------------- | ------------------- |
+| Starting Charges        | 1                   |
+| Maximum Level 1 Charges | 1                   |
+| Mana Cost               | 0                   |
+| Recovery                | Full on either rest |
 
 - Channel Divinity abilities share the same charge pool.
 - Using one Channel Divinity ability consumes one charge.
 - Charges cannot fall below zero.
 - Charges cannot exceed the character's maximum.
 - Charges do not regenerate between turns or rounds.
-- Restore charges exactly once at the end of each completed wave.
+- Restore the shared pool once per eligible rest.
 - Channel Divinity abilities remain available at zero mana if charges and AP are available.
 - Invalid or cancelled actions consume no charges.
 - Channel Divinity abilities do not count toward known spell limits.
@@ -249,6 +266,14 @@ Each eligible undead creature makes an individual Wisdom saving throw against th
 
 Use the existing condition removal rules where available.
 
+## Cleric Weapon Mastery
+
+The Cleric has limited [mastery](../COMBAT_RULES.md#weapon-mastery). Its values remain pending. Do not grant full Fighter progression.
+
+## Cleric Healing Progression
+
+[Cure Wounds](../MAGIC_RULES.md#cure-wounds) heals one d8 per selected rank plus WIS once. [Divine Grace](../MAGIC_RULES.md#divine-grace) adds one d8 for +1 AP and zero additional MP. Rank 2 heals 2d8 + WIS for 2 AP and 5 MP or 3d8 + WIS for 3 AP and 5 MP. Healing scales through explicit upcasts, Wisdom, Grace, equipment or class features. Character tiers grant no automatic healing. Other upcasts remain pending.
+
 ## Cleric Spell Library
 
 The following spells comprise the Cleric's available starting spell library.
@@ -261,18 +286,27 @@ All distances are measured in hexes.
 
 ### Cantrips (Level 0)
 
-All Cleric cantrips cost 0 MP.
+| Cantrip         | AP  | MP  | Range | Base Damage  | Resolution          | MAP | Effect                                     |
+| --------------- | --- | --- | ----- | ------------ | ------------------- | --- | ------------------------------------------ |
+| Sacred Flame    | 2   | 0   | 6     | 2d4 Radiant  | DEX Save            | No  | Radiant damage                             |
+| Divine Bolt     | 2   | 0   | 8     | 2d6 Radiant  | Ranged Spell Attack | Yes | Radiant damage                             |
+| Toll the Dead   | 2   | 0   | 6     | 2d4 Necrotic | WIS Save            | No  | Use d6s if current HP is below maximum     |
+| Guidance        | 1   | 0   | 4     | None         | Support             | No  | Grant +1d4 to an ally's next ability check |
+| Resistance      | 1   | 0   | 4     | None         | Support             | No  | Grant +1d4 to an ally's next saving throw  |
+| Spare the Dying | 1   | 0   | Touch | None         | Support             | No  | Stabilize a dying ally                     |
+| Light           | 1   | 0   | Touch | None         | Utility             | No  | Illuminate a 4-hex radius                  |
+| Thaumaturgy     | 1   | 0   | 5     | None         | Utility             | No  | Minor divine environmental effects         |
 
-| Spell           | AP  | Range | Resolution   | Effect                                                         |
-| --------------- | --- | ----- | ------------ | -------------------------------------------------------------- |
-| Sacred Flame    | 1   | 6     | DEX Save     | 1d8 Radiant damage                                             |
-| Divine Bolt     | 1   | 8     | Spell Attack | 1d8 Radiant damage                                             |
-| Toll the Dead   | 1   | 6     | WIS Save     | 1d8 Necrotic damage, increased to 1d12 against injured targets |
-| Guidance        | 1   | 4     | Beneficial   | Grant +1d4 to an ally's next ability check                     |
-| Resistance      | 1   | 4     | Beneficial   | Grant +1d4 to an ally's next saving throw                      |
-| Spare the Dying | 1   | Touch | Beneficial   | Stabilize a dying ally                                         |
-| Light           | 1   | Touch | Utility      | Illuminate a 4-hex radius                                      |
-| Thaumaturgy     | 1   | 5     | Utility      | Minor divine environmental effects                             |
+#### Cleric Cantrip Progression
+
+Use [automatic tier scaling](../MAGIC_RULES.md#hybrid-cantrip-system) and [shared MAP](../COMBAT_RULES.md#multiple-attack-penalty). Attack rolls advance the counter once even on a miss. Saves and non-attack effects preserve it. No focus or set change is required.
+
+| Cantrip                       | Levels 1–4 | Levels 5–10 | Levels 11–16 | Levels 17–20 |
+| ----------------------------- | ---------- | ----------- | ------------ | ------------ |
+| Sacred Flame                  | 2d4        | 3d4         | 4d4          | 5d4          |
+| Divine Bolt                   | 2d6        | 3d6         | 4d6          | 5d6          |
+| Toll the Dead                 | 2d4        | 3d4         | 4d4          | 5d4          |
+| Toll the Dead, injured target | 2d6        | 3d6         | 4d6          | 5d6          |
 
 An injured target is a character whose current HP is below maximum HP.
 
@@ -371,18 +405,22 @@ Class abilities do not count against known cantrip or spell limits.
 
 ## Example Cleric Combat Turns
 
-| Situation             | Actions                           | AP  | MP  | Channel Divinity |
-| --------------------- | --------------------------------- | --- | --- | ---------------- |
-| Emergency healing     | Divine Grace + Cure Wounds        | 3   | 3   | 0                |
-| Mobile healing        | Move + Cure Wounds                | 3   | 3   | 0                |
-| Ranged support        | Guiding Bolt + Healing Word       | 3   | 6   | 0                |
-| Defensive support     | Bless + Shield of Faith           | 3   | 5   | 0                |
-| Melee offense         | Move + Inflict Wounds             | 3   | 3   | 0                |
-| Resource conservation | Move + Mace Attack + Sacred Flame | 3   | 0   | 0                |
-| Party recovery        | Healing Burst                     | 3   | 5   | 0                |
-| Defensive healing     | Cure Wounds + Take Cover          | 3   | 3   | 0                |
-| Divine emergency      | Divine Restoration + Move         | 3   | 0   | 1                |
-| Undead encounter      | Turn Undead + Sacred Flame        | 3   | 0   | 1                |
+Assume known spells and unlocked ranks. Channel Divinity shows charges spent.
+
+| Situation             | Actions                     | AP  | MP  | Channel Divinity |
+| --------------------- | --------------------------- | --- | --- | ---------------- |
+| Emergency healing     | Divine Grace + Cure Wounds  | 3   | 3   | 0                |
+| Mobile healing        | Move + Cure Wounds          | 3   | 3   | 0                |
+| Ranged support        | Guiding Bolt + Healing Word | 3   | 6   | 0                |
+| Defensive support     | Bless + Shield of Faith     | 3   | 5   | 0                |
+| Melee offense         | Move + Inflict Wounds       | 3   | 3   | 0                |
+| Resource conservation | Mace Attack + Sacred Flame  | 3   | 0   | 0                |
+| Mobile cantrip        | Move + Divine Bolt          | 3   | 0   | 0                |
+| Party recovery        | Healing Burst               | 3   | 5   | 0                |
+| Defensive healing     | Cure Wounds + Take Cover    | 3   | 3   | 0                |
+| Divine emergency      | Divine Restoration + Move   | 3   | 0   | 1                |
+| Undead encounter      | Turn Undead + Guidance      | 3   | 0   | 1                |
+| Upcast healing        | Move + Rank 2 Cure Wounds   | 3   | 5   | 0                |
 
 ## Cleric User Interface
 
@@ -421,9 +459,9 @@ Extend the [shared tests](../MAGIC_RULES.md#testing-requirements) with the follo
 - Wisdom-based spellcasting calculations.
 - Starting HP and AC.
 - Mana progression.
-- Wave-based mana restoration.
+- Mana carryover and recovery on both rest types.
 - Channel Divinity charge consumption.
-- Channel Divinity wave restoration.
+- Channel Divinity recovery on either rest without encounter-based refills.
 - Shared charges between Turn Undead and Divine Restoration.
 - Channel Divinity availability at zero mana.
 - Divine Grace additional healing.
@@ -438,7 +476,7 @@ Extend the [shared tests](../MAGIC_RULES.md#testing-requirements) with the follo
 - Divine Restoration condition removal.
 - Bless and Bane duration handling.
 - Invalid spell targeting.
-- Preventing unauthorized access to Mage-exclusive abilities.
+- Preventing unauthorized access to Wizard-exclusive abilities.
 - Preventing Cleric access to Divine Smite.
 
 ## Open Decisions and Future Expansion

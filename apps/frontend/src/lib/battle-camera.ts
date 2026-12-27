@@ -13,7 +13,7 @@ function ease(time: number) {
 // action. Opposing arcs distinguish a hero's attack from the counterattack.
 const shots = [
   { width: 6.9, lift: 2.4, yaw: -0.2, arc: 0.32 }, // Knight: sweep across the sword arm
-  { width: 7.6, lift: 5.8, yaw: 0.2, arc: -0.14 }, // Mage: leave space above the spell
+  { width: 7.6, lift: 5.8, yaw: 0.2, arc: -0.14 }, // Wizard: leave space above the spell
   { width: 8.4, lift: 3, yaw: -0.55, arc: -0.05 }, // Scout: sight down the tracer
   { width: 6.7, lift: 4.7, yaw: 0.18, arc: -0.34 }, // Imp: look down on the lunge
   { width: 7.7, lift: 1.95, yaw: -0.21, arc: 0.14 }, // Brute: low angle on the heavy swing

@@ -13,11 +13,13 @@ it("resolves starting weapons and supplies independently of spell attacks", () =
     gear: ["Handaxe × 2", "Explorer’s Pack"],
   });
   expect(hero(3)).toMatchObject({
-    attackName: "Fire Bolt",
-    weaponDie: 10,
+    mainHand: "Quarterstaff",
+    attack: "melee",
+    weaponDie: 6,
+    weaponDice: 1,
     equipment: {
       weapon: { name: "Quarterstaff", die: 6 },
-      gear: ["Arcane Focus", "Spellbook", "Scholar’s Pack"],
+      gear: ["Spellbook", "Scholar’s Pack"],
     },
   });
   expect(hero(4)).toMatchObject({

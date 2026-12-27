@@ -25,7 +25,7 @@ The Fighter is a Strength-based front-line combatant. Close to one hex, then cho
 
 ## Starting Equipment and Proficiencies
 
-The Fighter starts with a one-handed [longsword](https://roll20.net/compendium/dnd5e/Longsword) (1d8 + STR slashing), chain mail (AC 16 without DEX), a shield (+2 AC), two handaxes, an explorer’s pack and one Healing Potion per wave.
+The Fighter starts with a one-handed [longsword](https://roll20.net/compendium/dnd5e/Longsword) (1d8 + STR slashing), chain mail (AC 16 without DEX), a shield (+2 AC), two handaxes, an explorer’s pack and one Healing Potion action charge per encounter.
 
 The secondary set uses a greatsword (2d6 + STR slashing, 3d6 + STR for Power Attack). Switching to it removes the shield and ends Defend, leaving AC 16.
 
@@ -41,6 +41,14 @@ Starting [weapon feat](../COMBAT_RULES.md#weapon-feats) — **Power Attack**.
 | [Power Attack](../COMBAT_RULES.md#power-attack) | 2   | 1     | Roll once at +6 for 2d8 + 4 damage |
 
 Both rolls use the current attack penalty. Power Attack counts as two attacks even on a miss. It adapts [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775) with one extra die at every level. Only the Fighter can use Power Attack, including after moving.
+
+## Resource Recovery
+
+The Fighter uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes consumables.
+
+## Weapon Mastery
+
+Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mastery rules](../COMBAT_RULES.md#weapon-mastery). The Fighter has full mastery. Add 0, 1d4, 2d4 or 3d4 once per proficient hit at levels 1, 5, 11 and 17 respectively. Power Attack adds only one base die. Power Attack then Attack costs 3 AP with MAP 0 and −10. Switching sets preserves the shared attack counter. Action table values describe level 1.
 
 ## Progression and Verification
 

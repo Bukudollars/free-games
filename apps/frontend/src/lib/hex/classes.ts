@@ -17,7 +17,6 @@ export interface ClassDefinition {
   name: string;
   attributes: Attributes;
   primary: keyof Attributes;
-  basicCantrip?: "fireBolt";
   baseHP: number;
   hpPerLevel: number;
   equipment: Loadout;
@@ -53,15 +52,13 @@ export const classes: Record<ClassId, ClassDefinition> = {
     featIds: ["power"],
   },
   wizard: {
-    name: "Mage",
+    name: "Wizard",
     primary: "intelligence",
-    basicCantrip: "fireBolt",
     hpPerLevel: 4,
     baseHP: 6,
     equipment: {
       weapon: "quarterstaff",
-      secondary: { weapon: "quarterstaff" },
-      gear: ["arcaneFocus", "spellbook", "scholarPack"],
+      gear: ["spellbook", "scholarPack"],
     },
     attributes: {
       strength: 8,

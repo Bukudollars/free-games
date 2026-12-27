@@ -25,7 +25,7 @@ The Ranger is a Dexterity-based ranged combatant. Use Longbow Shot to conserve A
 
 ## Starting Equipment and Proficiencies
 
-The Ranger starts with a [longbow](https://roll20.net/compendium/dnd5e/Longbow) (1d8 + DEX piercing), a quiver with 20 arrows, leather armor, two shortswords, an explorer’s pack and one Healing Potion per wave. Ammunition is not tracked.
+The Ranger starts with a [longbow](https://roll20.net/compendium/dnd5e/Longbow) (1d8 + DEX piercing), a quiver with 20 arrows, leather armor, two shortswords, an explorer’s pack and one Healing Potion action charge per encounter. Ammunition is not tracked.
 
 The secondary set uses both shortswords (one melee attack for 1d6 + DEX piercing, reach 1). Aimed Shot requires switching back to the longbow.
 
@@ -41,6 +41,14 @@ Starting [weapon feat](../COMBAT_RULES.md#weapon-feats) — **Aimed Shot**.
 | [Aimed Shot](../COMBAT_RULES.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
 
 Both shots use the current attack penalty and count as one attack. Aimed Shot adapts [Hunter's Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) to the hex cover system. It requires no prey designation. Heavy cover still increases AC and full cover blocks the shot.
+
+## Resource Recovery
+
+The Ranger uses [standard HP recovery](../REST_RULES.md#4-health-recovery) and has no mana pool. Resting preserves equipment and never replenishes consumables.
+
+## Weapon Mastery
+
+Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mastery rules](../COMBAT_RULES.md#weapon-mastery). The Ranger has full mastery. Add 0, 1d4, 2d4 or 3d4 once per proficient weapon hit at levels 1, 5, 11 and 17 respectively, including Aimed Shot. Aimed Shot then Longbow Shot costs 3 AP with net adjustments +2 and −5 before other modifiers. Switching sets preserves the shared attack counter. Action table values describe level 1.
 
 ## Progression and Verification
 

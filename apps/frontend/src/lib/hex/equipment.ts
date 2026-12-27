@@ -49,7 +49,6 @@ export const equipment = {
     explorerPack: "Explorer’s Pack",
     scholarPack: "Scholar’s Pack",
     holySymbol: "Holy Symbol",
-    arcaneFocus: "Arcane Focus",
     spellbook: "Spellbook",
     quiver: "Quiver with 20 arrows",
   },

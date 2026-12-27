@@ -12,7 +12,7 @@ test("restarting Rune Arena cancels an attack in progress", async ({ page }) => 
   await expect(attack).toBeDisabled();
   await dialog.getByRole("button", { name: "Restart battle" }).click();
   await dialog.getByRole("button", { name: "Attack Imp" }).click();
-  await expect(dialog).toContainText("Mage’s turn");
+  await expect(dialog).toContainText("Wizard’s turn");
   await expect(dialog).toContainText("65 HP");
   await expect(dialog).toContainText("34 HP");
 });

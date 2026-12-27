@@ -6,7 +6,7 @@ import type { Scene } from "@babylonjs/core/scene";
 // KayKit Fantasy Weapons Bits 1.0 FREE, Kay Lousberg (CC0). Keep glTF
 // dependencies in Vite's asset graph so hashed production URLs resolve too.
 const files = import.meta.glob<string>(
-  "../../../assets/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/{sword_A,sword_B,sword_E,shield_A,shield_B,wand_A,staff_A,hammer_C,bow_A_withString,arrow_A,weapons_bits_texture}.{gltf,bin,png}",
+  "../../../assets/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/{sword_A,sword_B,sword_E,shield_A,shield_B,staff_A,hammer_C,bow_A_withString,arrow_A,weapons_bits_texture}.{gltf,bin,png}",
   { query: "?url&no-inline", import: "default", eager: true },
 );
 const urls = new Map(
@@ -16,7 +16,6 @@ export const models = {
   longsword: "sword_A",
   greatsword: "sword_E",
   shortsword: "sword_B",
-  focus: "wand_A",
   quarterstaff: "staff_A",
   mace: "hammer_C",
   shield: "shield_A",
@@ -26,10 +25,14 @@ export const models = {
 } as const;
 export type WeaponModels = Map<string, AbstractMesh>;
 
-export async function loadWeaponModels(scene: Scene) {
+export async function loadWeaponModels(
+  scene: Scene,
+  keys: (keyof typeof models)[] = Object.keys(models) as (keyof typeof models)[],
+) {
   const templates: WeaponModels = new Map();
   await Promise.all(
-    Object.entries(models).map(async ([key, model]) => {
+    keys.map(async (key) => {
+      const model = models[key];
       const url = urls.get(`${model}.gltf`);
       if (!url) return;
       try {

@@ -46,7 +46,10 @@ it("rejects incompatible, unavailable, out-of-turn, redundant and unaffordable c
 });
 it("preserves resources and learned spells in melee and ranged sets", () => {
   for (const seed of [1, 15]) {
-    const game = new CombatManager(seededRandom(seed));
+    const config = structuredClone(rules);
+    // An optional second weapon must not change known spells.
+    config.classes.wizard.equipment.secondary = { weapon: "mace" };
+    const game = new CombatManager(seededRandom(seed), config);
     const hero = game.active;
     const { hp, mp, spellIds, channelDivinityCharges } = hero;
     game.execute({ type: "switch", set: 2 });

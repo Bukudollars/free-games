@@ -13,7 +13,7 @@ export function attackPenalty(unit: Character, config: Rules) {
 export function isRangedAttack(unit: Character, ability: Ability, config: Rules) {
   if (isSpell(ability)) return config.spells[ability].kind === "bolt";
   if (isFeat(ability)) return config.feats[ability].weapon === "shot";
-  return unit.attack === "shot" || unit.attack === "bolt";
+  return unit.attack === "shot";
 }
 export function totalAttackPenalty(
   unit: Character,
@@ -64,7 +64,7 @@ export function attackStats(
   const weaponDie = bolt?.die ?? attacker.weaponDie;
   const modifier = attackBonus + aimBonus - total;
   const ac = armorClass(target) + bonus;
-  const count = (bolt ? 1 : attacker.weaponDice) + (feat?.extraWeaponDice ?? 0);
+  const count = (bolt ? attacker.cantripDice : attacker.weaponDice) + (feat?.extraWeaponDice ?? 0);
   return {
     penalty,
     adjacentPenalty,

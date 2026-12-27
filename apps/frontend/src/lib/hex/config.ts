@@ -50,6 +50,8 @@ export const rules = {
   adjacentRangedPenalty: 2,
   penalties: [0, 5, 10],
   proficiency: 2,
+  proficiencyIncreases: [5, 9, 13, 17],
+  powerTierStarts: [1, 5, 11, 17],
   attributeGain: 2,
   attributeCap: 20,
   weaponDie: 8,

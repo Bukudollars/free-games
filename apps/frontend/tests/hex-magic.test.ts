@@ -5,32 +5,33 @@ import { CombatManager } from "../src/lib/hex/combat-manager";
 function setup() {
   const random = vi.fn(seededRandom(1));
   const game = new CombatManager(random);
-  const [fighter, imp, brute, mage, , cleric] = game.units;
-  expect(game.active).toBe(mage);
+  const [fighter, imp, brute, wizard, , cleric] = game.units;
+  expect(game.active).toBe(wizard);
   random.mockClear().mockReturnValue(0);
-  return { game, mage, imp, brute, fighter, cleric, random };
+  return { game, wizard, imp, brute, fighter, cleric, random };
 }
-it("casts Fire Bolt at zero mana, doubling only its fire die", () => {
-  const { game, mage, imp, random } = setup();
-  mage.mp = 0;
+it("casts Fire Bolt at zero mana, doubling both fire dice", () => {
+  const { game, wizard, imp, random } = setup();
+  wizard.mp = 0;
   random.mockReturnValueOnce(0.99);
   expect(game.execute({ type: "missile", tile: imp.tile })).toBeNull();
-  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
+  expect(game.execute({ type: "fireBolt", tile: imp.tile })).toMatchObject({
     critical: true,
-    damage: 2,
+    damage: 4,
   });
-  expect(mage).toMatchObject({ mp: 0, ap: 2, attacks: 1, range: 8 });
-  expect(random).toHaveBeenCalledTimes(2);
+  expect(wizard).toMatchObject({ mp: 0, ap: 1, attacks: 1, range: 1 });
+  expect(game.execute({ type: "fireBolt", tile: imp.tile })).toBeNull();
+  expect(random).toHaveBeenCalledTimes(3);
 });
 it("validates every missile target and pays once for three independent hits", () => {
-  const { game, mage, imp, brute, fighter, random } = setup();
+  const { game, wizard, imp, brute, fighter, random } = setup();
   const cast = { type: "missile", tile: imp.tile } as const;
   expect(game.execute({ ...cast, split: fighter.tile })).toBeNull();
   expect(game.execute({ ...cast, split: brute.tile })).toBeNull();
   brute.tile.occupant = null;
   brute.tile = game.grid.tiles[91];
   brute.tile.occupant = brute.id;
-  mage.attacks = 1;
+  wizard.attacks = 1;
   expect(game.tileActions(imp.tile).some((a) => a.split === brute)).toBe(true);
   expect(random).not.toHaveBeenCalled();
   random.mockReturnValueOnce(0.99).mockReturnValueOnce(0.5);
@@ -40,18 +41,18 @@ it("validates every missile target and pays once for three independent hits", ()
     secondary: { damage: 2 },
   });
   expect(random).toHaveBeenCalledTimes(3);
-  expect(mage).toMatchObject({ mp: 15, ap: 1, attacks: 1 });
+  expect(wizard).toMatchObject({ mp: 15, ap: 1, attacks: 1 });
   expect(game.execute(cast)).toBeNull();
   for (let i = 0; i < game.units.length; i++) game.execute({ type: "end" });
-  expect(mage.mp).toBe(15);
+  expect(wizard.mp).toBe(15);
 });
 it("restores the new caster maxima at victory and never from an individual kill", () => {
-  const { game, mage, imp, brute, cleric, fighter } = setup();
+  const { game, wizard, imp, brute, cleric, fighter } = setup();
   expect(fighter.maxMP).toBe(0);
   expect(cleric.maxMP).toBe(16);
   imp.hp = 1;
   game.execute({ type: "missile", tile: imp.tile });
-  expect(mage.mp).toBe(15);
+  expect(wizard.mp).toBe(15);
   brute.tile.occupant = null;
   brute.tile = imp.tile;
   brute.tile.occupant = brute.id;
@@ -60,13 +61,13 @@ it("restores the new caster maxima at victory and never from an individual kill"
   for (let i = 0; i < game.turns.order.length; i++) game.execute({ type: "end" });
   game.execute({ type: "missile", tile: brute.tile });
   expect(game.result).toBe("Victory");
-  expect(mage).toMatchObject({ mp: 28, maxMP: 28 });
+  expect(wizard).toMatchObject({ mp: 28, maxMP: 28 });
   expect(cleric).toMatchObject({ mp: 25, maxMP: 25 });
-  expect(game.nextWave()?.units[mage.id].mp).toBe(28);
+  expect(game.nextWave()?.units[wizard.id].mp).toBe(28);
 });
 
 it("rejects full cover and plans a legal move before casting", () => {
-  const { game, mage, imp, random } = setup();
+  const { game, wizard, imp, random } = setup();
   const wall = game.grid.tiles[88];
   wall.terrain = game.config.terrain["2,8"];
   wall.blocked = true;
@@ -75,10 +76,10 @@ it("rejects full cover and plans a legal move before casting", () => {
   const plan = game.tileActions(imp.tile).find((a) => a.type === "approach-missile");
   expect(plan?.cost).toBe(3);
   expect(random).not.toHaveBeenCalled();
-  expect(mage).toMatchObject({ ap: 3, mp: 18 });
+  expect(wizard).toMatchObject({ ap: 3, mp: 18 });
   if (!plan) throw Error("Missing move to Magic Missile");
   for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
-  expect(mage).toMatchObject({ ap: 0, mp: 15, attacks: 0 });
+  expect(wizard).toMatchObject({ ap: 0, mp: 15, attacks: 0 });
 });
 
 function clericTurn() {
@@ -152,9 +153,9 @@ it("rejects invalid Healing Word targets and insufficient resources without comm
   expect(game.execute(cast)).toBeNull();
   expect(cleric).toMatchObject({ ap: 1, mp: 3 });
   expect(random).not.toHaveBeenCalled();
-  const mage = setup();
-  mage.fighter.hp = 1;
-  expect(mage.game.execute({ type: "heal", tile: mage.fighter.tile })).toBeNull();
+  const wizard = setup();
+  wizard.fighter.hp = 1;
+  expect(wizard.game.execute({ type: "heal", tile: wizard.fighter.tile })).toBeNull();
 });
 
 it("reserves AP for a legal approach and heals at range", () => {
@@ -229,9 +230,9 @@ it("requires touch or an affordable approach for Cure Wounds", () => {
 });
 
 it("reuses a spell with the casting attribute of the class that knows it", () => {
-  const { game, mage } = setup();
-  mage.hp = 1;
-  expect(game.execute({ type: "cure", tile: mage.tile })).toBeNull();
+  const { game, wizard } = setup();
+  wizard.hp = 1;
+  expect(game.execute({ type: "cure", tile: wizard.tile })).toBeNull();
   const config = structuredClone(game.config);
   config.classes.wizard.spellIds.push("cure");
   const other = new CombatManager(seededRandom(1), config);
@@ -241,5 +242,5 @@ it("reuses a spell with the casting attribute of the class that knows it", () =>
   expect(other.execute({ type: "cure", tile: caster.tile })).toMatchObject({ type: "heal" });
   expect(caster).toMatchObject({ ap: 1, mp: 15 });
   expect(other.log.at(-1)).toContain("+ 4 INT");
-  expect(mage.spellIds).not.toContain("cure");
+  expect(wizard.spellIds).not.toContain("cure");
 });

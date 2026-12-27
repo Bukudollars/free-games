@@ -25,7 +25,7 @@ function attack(actor: number, target: number, lethal = false) {
   return planAction(state, takeTurn(state, target));
 }
 
-it("fades the intervening Mage without hiding either melee subject", () => {
+it("fades the intervening Wizard without hiding either melee subject", () => {
   for (const actor of [3, 4]) {
     const action = attack(actor, 0);
     expect(screensAttack(action, 1)).toBe(true);

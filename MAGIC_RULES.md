@@ -2,7 +2,7 @@
 
 This is the authoritative reference for shared magic mechanics in Hex Tactics. Apply it alongside [general combat](COMBAT_RULES.md) and the relevant [class specification](#class-documentation-index).
 
-**Implementation status.** The Mage and Cleric have MP bars and wave recovery. Current actions are listed in the class files. Spell selection, reactions, modifiers and the spellbook remain planned.
+**Implementation status.** The Wizard and Cleric have MP bars. The prototype still uses legacy refills pending [rest integration](REST_RULES.md). Current actions are listed in the class files. Spell selection, reactions, modifiers and the spellbook remain planned.
 
 ## Table of Contents
 
@@ -10,9 +10,11 @@ This is the authoritative reference for shared magic mechanics in Hex Tactics. A
 1. [Spellcasting Attributes](#spellcasting-attributes)
 1. [Mana System](#mana-system)
    - [Mana Progression](#mana-progression)
-   - [Wave-Based Mana Recovery](#wave-based-mana-recovery)
+   - [Mana Recovery](#mana-recovery)
 1. [Spell Knowledge and Progression](#spell-knowledge-and-progression)
    - [Spell Progression Table](#spell-progression-table)
+1. [Hybrid Cantrip System](#hybrid-cantrip-system)
+1. [Spell Upcasting](#spell-upcasting)
 1. [Spell Action Economy](#spell-action-economy)
 1. [Spell Attack Rolls](#spell-attack-rolls)
 1. [Degrees of Success](#degrees-of-success)
@@ -26,9 +28,10 @@ This is the authoritative reference for shared magic mechanics in Hex Tactics. A
 1. [Magical Conditions](#magical-conditions)
 1. [Spell Resolution Order](#spell-resolution-order)
 1. [Magic User Interface](#magic-user-interface)
+1. [Spell Rank Selection](#spell-rank-selection)
 1. [Magic System Architecture](#magic-system-architecture)
 1. [Testing Requirements](#testing-requirements)
-   - [Wave-Based Mana Recovery](#wave-based-mana-recovery)
+   - [Mana Recovery Tests](#mana-recovery-tests)
 1. [Class Documentation Index](#class-documentation-index)
 1. [External References](#external-references)
 1. [Unresolved Mechanics](#unresolved-mechanics)
@@ -43,7 +46,7 @@ The design combines the following systems.
 - Pathfinder-style four degrees of success.
 - Mana-based spellcasting.
 - Tactical hex-grid positioning.
-- Wave-based resource management.
+- Resource management across encounters.
 - Permanent spell knowledge.
 
 ### Core Rules
@@ -57,7 +60,7 @@ The design combines the following systems.
 - No spell cooldowns by default.
 - Cantrips cost zero mana.
 - Spells consume action points and mana independently.
-- Mana fully restores at the end of each completed combat wave.
+- Unspent mana carries forward across encounters.
 - Spellcasting follows the established combat rules in [COMBAT_RULES.md](COMBAT_RULES.md).
 
 Do not introduce prepared spells, Vancian magic, spell slots, or rest-based spellcasting restrictions unless explicitly requested.
@@ -66,18 +69,18 @@ Do not introduce prepared spells, Vancian magic, spell slots, or rest-based spel
 
 | Class                       | Spellcasting attribute |
 | --------------------------- | ---------------------- |
-| [Mage](classes/MAGE.md)     | Intelligence (INT)     |
+| [Wizard](classes/WIZARD.md) | Intelligence (INT)     |
 | [Cleric](classes/CLERIC.md) | Wisdom (WIS)           |
 
 Use the permanent attribute score for maximum MP. Class level and spell level are distinct. Class-specific rules may explicitly override these defaults, including the attribute and mana progression.
 
 `Spellcasting Modifier = floor((Spellcasting Attribute - 10) / 2)`
 
-`Spell Attack Bonus = Spellcasting Modifier + Proficiency Bonus`
+`Spell Attack Bonus = Spellcasting Modifier + Proficiency Bonus + applicable spell accuracy bonuses`
 
-`Spell Attack Roll = 1d20 + Spellcasting Modifier + Proficiency Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty`
+`Spell Attack Roll = 1d20 + Spell Attack Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty + other applicable modifiers`
 
-`Spell Save DC = 8 + Spellcasting Modifier + Proficiency Bonus`
+`Spell Save DC = 8 + Spellcasting Modifier + Proficiency Bonus + applicable DC bonuses`
 
 `Starting Maximum Mana = 10 + (Spellcasting Modifier × 2)`
 
@@ -118,30 +121,11 @@ This progression holds the spellcasting attribute at 16.
 | 19          | 124          |
 | 20          | 130          |
 
-### Wave-Based Mana Recovery
+### Mana Recovery
 
-The current recovery policy is wave-based. A round is one pass through initiative within a wave. Only a wave victory triggers recovery, including the final victory.
+Begin a fresh development session with full MP. Spend mana when a spell is successfully committed. Mana persists through turns, rounds, enemy defeats and encounter boundaries without passive regeneration. Cantrips remain available at zero MP. Explicit effects such as mana potions or class abilities may restore MP.
 
-- Characters begin combat with full mana.
-- Mana is consumed when spells are successfully committed.
-- Mana does not automatically regenerate at the beginning of a turn.
-- Mana does not automatically regenerate at the end of a turn.
-- Mana does not automatically regenerate between rounds.
-- Restore all eligible player characters to maximum mana at the end of each successfully completed combat wave.
-- Mana recovery occurs after wave resolution and before the next wave begins.
-- Mana recovery must occur exactly once per completed wave.
-- Defeating an individual enemy does not restore mana unless that defeat completes the wave.
-- Completing a wave restores mana regardless of how much mana was spent.
-- Mana recovery must not automatically restore HP or remove conditions unless separate combat rules specify those effects.
-- Mana potions and class abilities may restore mana during combat when implemented.
-- Cantrips remain usable when mana reaches zero.
-- No short-rest or long-rest system is required for mana recovery.
-
-Apply permanent level and attribute changes before restoring MP to the updated maximum. Starting the next wave at full MP does not trigger a second grant. See the [worked example](classes/MAGE.md#wave-example).
-
-Keep mana recovery configurable so the game can support alternative recovery systems in the future without rewriting spellcasting logic.
-
-Future recovery systems are not part of the current specification.
+The temporary scheduler requests a [rest](REST_RULES.md#5-mana-recovery) after each successful wave. A short rest adds 50% of current maximum MP and a long rest fills MP. Use the applicable maximum after permanent level and attribute changes and relevant equipment bonuses. Changing equipment grants no MP. See the [Wizard example](classes/WIZARD.md#wave-example).
 
 ### Standard Spell Mana Costs
 
@@ -166,7 +150,7 @@ Explicit spell-specific mana costs take precedence over the standard mana cost t
 
 ### Starting Full Caster
 
-Both the Mage and Cleric use this progression by default.
+Both the Wizard and Cleric use this progression by default.
 
 - 3 known cantrips.
 - 6 known level 1 spells.
@@ -226,18 +210,100 @@ Prevent learning spells above the character's unlocked spell level unless explic
 
 Spells Known excludes cantrips and equals `6 + 2 × (Class Level − 1)`. These are baseline values before additional spells acquired through exploration or rewards.
 
+## Hybrid Cantrip System
+
+Level 0 spells are repeatable at zero MP, including with an empty mana pool. No preparation, slots, focus, wand, staff, holy symbol or weapon switch is required. Category determines default AP. Resolution separately determines MAP. Melee and ranged spell attacks remain spells and inherit no weapon accuracy, damage, range, on-hit effects or mastery. Apply eligible magical equipment bonuses.
+
+### Cantrip action costs
+
+| Cantrip Category           | AP  | MP  |
+| -------------------------- | --- | --- |
+| Single-Target Damage       | 2   | 0   |
+| Multi-Target Damage        | 2   | 0   |
+| Area Damage                | 2   | 0   |
+| Melee Damage               | 2   | 0   |
+| Support                    | 1   | 0   |
+| Utility                    | 1   | 0   |
+| Empowered Damaging Cantrip | 3   | 0   |
+
+Explicit exceptions override these defaults. Only eligible Wizard spells can be empowered.
+
+### Cantrip damage progression
+
+Use [character power tier](COMBAT_RULES.md#character-power-tiers) + 1 dice. Use d6 for standard damage and d4 for reduced damage or added utility.
+
+| Character Level | Power Tier | Standard Damage | Reduced Damage |
+| --------------- | ---------- | --------------- | -------------- |
+| 1–4             | 1          | 2d6             | 2d4            |
+| 5–10            | 2          | 3d6             | 3d4            |
+| 11–16           | 3          | 4d6             | 4d4            |
+| 17–20           | 4          | 5d6             | 5d4            |
+
+| Character Level | Standard Average | Reduced Average |
+| --------------- | ---------------- | --------------- |
+| 1–4             | 7                | 5               |
+| 5–10            | 10.5             | 7.5             |
+| 11–16           | 14               | 10              |
+| 17–20           | 17.5             | 12.5            |
+
+Scale automatically at levels 5, 11 and 17 independently of spell rank. Scaling changes no AP, MP, accuracy or DC. Range and secondary effects stay fixed unless specified. Add no casting attribute to damage by default. Cantrips have no ordinary mana upcast.
+
+Starting dice draw inspiration from [Ignition](https://2e.aonprd.com/Spells.aspx?ID=1565), [Electric Arc](https://2e.aonprd.com/Spells.aspx?ID=1509) and [Telekinetic Projectile](https://2e.aonprd.com/Spells.aspx?ID=1718). Use the custom milestones above.
+
+## Spell Upcasting
+
+Rank means spell level. Full casters unlock ranks through `min(9, ceil(class level / 2))` as shown in the [progression table](#spell-progression-table). Total character level separately controls cantrip tier. Unlocking a rank restores no mana.
+
+Keep the learned base rank available. A higher cast requires a known eligible leveled spell, a selected rank between base and unlocked maximum, a defined benefit and price at that rank, and sufficient AP and MP. No duplicate learning or permanent change occurs. Pay the [selected rank price](#standard-spell-mana-costs) once. Custom-cost spells retain their base cost and need explicit higher prices or a configured pricing policy.
+
+Keep AP, accuracy, DC, range, area and duration unchanged by default. Definitions may grant dice, targets, projectiles, area, duration, temporary HP or other explicit effects. Leave undefined ranks unavailable, especially for repeated effects, unusual riders, projectiles or complex targeting. Upcasting and class modifiers are independent design features pending implementation.
+
+### Chromatic Orb
+
+Standard direct damage adds one primary die per rank above base. Chromatic Orb starts at rank 1 with 3d8.
+
+| Selected Rank | Mana | AP  | Damage | Average |
+| ------------- | ---- | --- | ------ | ------- |
+| 1             | 3    | 2   | 3d8    | 13.5    |
+| 2             | 5    | 2   | 4d8    | 18      |
+| 3             | 8    | 2   | 5d8    | 22.5    |
+| 4             | 12   | 2   | 6d8    | 27      |
+| 5             | 17   | 2   | 7d8    | 31.5    |
+| 6             | 23   | 2   | 8d8    | 36      |
+| 7             | 30   | 2   | 9d8    | 40.5    |
+| 8             | 38   | 2   | 10d8   | 45      |
+| 9             | 47   | 2   | 11d8   | 49.5    |
+
+### Cure Wounds
+
+Standard direct healing adds one primary die per rank above base. Apply WIS once (+3 here). Averages precede HP limits.
+
+| Selected Rank | Mana | AP  | Healing | Average |
+| ------------- | ---- | --- | ------- | ------- |
+| 1             | 3    | 2   | 1d8 + 3 | 7.5     |
+| 2             | 5    | 2   | 2d8 + 3 | 12      |
+| 3             | 8    | 2   | 3d8 + 3 | 16.5    |
+| 4             | 12   | 2   | 4d8 + 3 | 21      |
+| 5             | 17   | 2   | 5d8 + 3 | 25.5    |
+| 6             | 23   | 2   | 6d8 + 3 | 30      |
+| 7             | 30   | 2   | 7d8 + 3 | 34.5    |
+| 8             | 38   | 2   | 8d8 + 3 | 39      |
+| 9             | 47   | 2   | 9d8 + 3 | 43.5    |
+
 ## Spell Action Economy
 
 All spells use the existing three-action combat system.
 
-| Spell Category | Default AP Cost                 |
-| -------------- | ------------------------------- |
-| Cantrip        | 1                               |
-| Quick Spell    | 1                               |
-| Standard Spell | 2                               |
-| Powerful Spell | 3                               |
-| Reaction Spell | Reaction                        |
-| Modified Spell | Base AP plus specified modifier |
+| Spell Category             | Default AP Cost                 |
+| -------------------------- | ------------------------------- |
+| Damaging Cantrip           | 2                               |
+| Support or Utility Cantrip | 1                               |
+| Variable-Action Spell      | 1–3                             |
+| Quick Spell                | 1                               |
+| Standard Spell             | 2                               |
+| Powerful Spell             | 3                               |
+| Reaction Spell             | Reaction                        |
+| Modified Spell             | Base AP plus specified modifier |
 
 Individual spells may override their default AP costs.
 
@@ -245,7 +311,7 @@ Individual spells may override their default AP costs.
 
 The caster must meet all of the following requirements.
 
-- Know the selected spell.
+- Know the selected spell. Every class can cast learned spells without equipping a focus, wand, staff or holy symbol, freeing a hand or switching weapons.
 - Have sufficient mana.
 - Have sufficient AP or an available reaction.
 - Have a valid target.
@@ -261,7 +327,7 @@ Reaction spells require reaction support. Until that system exists, their entrie
 
 ## Spell Attack Rolls
 
-`Spell Attack Roll = 1d20 + Spellcasting Modifier + Proficiency Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty`
+`Spell Attack Roll = 1d20 + Spell Attack Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty + other applicable modifiers`
 
 Resolve against the target's effective AC. Use the [adjacent hostile penalty](COMBAT_RULES.md#ranged-attacks-in-melee) once for ranged spell attack rolls (2 when threatened, otherwise 0). Melee spells, saving throws, automatic hits and healing are unaffected. This changes neither save DC nor resource costs.
 
@@ -292,7 +358,8 @@ Spell attacks share the existing attack counter with weapon attacks. The table s
 | Second               | -5      |
 | Third and subsequent | -10     |
 
-- Spell attack rolls increment the attack counter.
+- Apply [shared MAP](COMBAT_RULES.md#multiple-attack-penalty) before incrementing for each eligible attack, including melee and ranged attack-roll cantrips. Saving throw cantrips, healing and non-attack support neither incur nor advance MAP. No cast resets it.
+- Specify multi-roll behavior per spell. Off-turn reactions are exempt unless stated. Upcasting and class modifiers preserve the original counting rules.
 - Missed spell attacks still increment the counter.
 - Saving throw spells do not increase or suffer the multiple attack penalty.
 - Automatic-hit spells do not increase or suffer the multiple attack penalty.
@@ -307,7 +374,7 @@ Do not automatically add the spellcasting modifier to spell damage unless specif
 
 `Saving Throw = 1d20 + Relevant Attribute Modifier + Applicable Proficiency Bonus + Other Valid Modifiers`
 
-`Spell Save DC = 8 + Caster Spellcasting Modifier + Caster Proficiency Bonus`
+`Spell Save DC = 8 + Caster Spellcasting Modifier + Caster Proficiency Bonus + applicable DC bonuses`
 
 Resolve saving throws from the target’s perspective. Use the four thresholds in [Degrees of Success](#degrees-of-success), substituting spell save DC for effective AC.
 
@@ -343,12 +410,45 @@ Do not automatically double condition durations on critical failures.
 
 Modifiers belong to individual classes. Apply them to a cast without creating a second spell definition. Each modifier specifies any changes to AP, MP, damage, healing, range or other properties. Accuracy and save DC remain unchanged unless explicitly overridden.
 
-| Class  | Modifier                                           | Purpose                 |
-| ------ | -------------------------------------------------- | ----------------------- |
-| Mage   | [Empowered Spell](classes/MAGE.md#empowered-spell) | Increase spell damage   |
-| Cleric | [Divine Grace](classes/CLERIC.md#divine-grace)     | Increase direct healing |
+| Class  | Modifier                                             | Purpose                 |
+| ------ | ---------------------------------------------------- | ----------------------- |
+| Wizard | [Empowered Spell](classes/WIZARD.md#empowered-spell) | Increase spell damage   |
+| Cleric | [Divine Grace](classes/CLERIC.md#divine-grace)       | Increase direct healing |
 
 Allow at most one modifier per cast unless explicitly overridden. Validate ownership, eligibility and the modified costs before commitment. Reject costs above the caster's available AP or MP. Use the modified definition for both previews and resolution.
+
+Both modifiers cost +1 AP and +0 MP with a total ceiling of 3 AP. Apply one extra primary die after scaling. Each example costs 2 AP normally or 3 AP modified. Accuracy, DC and MAP behavior stay unchanged.
+
+### Empowered Spell
+
+Eligible Wizard damage gains one die. Fire Bolt costs zero MP.
+
+| Character Level | Normal Fire Bolt | Empowered Fire Bolt |
+| --------------- | ---------------- | ------------------- |
+| 1–4             | 2d6              | 3d6                 |
+| 5–10            | 3d6              | 4d6                 |
+| 11–16           | 4d6              | 5d6                 |
+| 17–20           | 5d6              | 6d6                 |
+
+| Chromatic Orb Rank | Mana | Normal Damage | Empowered Damage |
+| ------------------ | ---- | ------------- | ---------------- |
+| 1                  | 3    | 3d8           | 4d8              |
+| 2                  | 5    | 4d8           | 5d8              |
+| 3                  | 8    | 5d8           | 6d8              |
+| 4                  | 12   | 6d8           | 7d8              |
+| 5                  | 17   | 7d8           | 8d8              |
+
+### Divine Grace
+
+Eligible Cleric direct healing gains one die. Exclude temporary HP and individual ongoing ticks. These examples assume WIS +3.
+
+| Cure Wounds Rank | Mana | Normal Healing | Divine Grace |
+| ---------------- | ---- | -------------- | ------------ |
+| 1                | 3    | 1d8 + 3        | 2d8 + 3      |
+| 2                | 5    | 2d8 + 3        | 3d8 + 3      |
+| 3                | 8    | 3d8 + 3        | 4d8 + 3      |
+| 4                | 12   | 4d8 + 3        | 5d8 + 3      |
+| 5                | 17   | 5d8 + 3        | 6d8 + 3      |
 
 ## Spell Targeting
 
@@ -462,11 +562,12 @@ See [Unresolved Mechanics](#unresolved-mechanics) before implementing incomplete
 
 Apply the [combat resolution rules](COMBAT_RULES.md#attack-resolution-order) within this sequence. Validate before committing. For a spell attack, end the attacker’s Take Cover protection on commitment and apply the current penalty before rolling.
 
-1. Validate the caster.
-2. Validate spell knowledge.
-3. Validate available AP or reaction.
-4. Validate available mana.
-5. Validate the selected class modifier and final resource costs.
+1. Validate the caster and known base definition. Determine character tier.
+2. Apply automatic cantrip scaling or validate the selected leveled rank and apply its defined benefits.
+3. Validate and apply the selected class modifier.
+4. Include eligible equipment and ability bonuses. Apply each contribution exactly once.
+5. Validate final AP or reaction availability and total selected-rank MP.
+
 6. Validate the selected target.
 7. Validate range.
 8. Validate line of sight.
@@ -476,15 +577,15 @@ Apply the [combat resolution rules](COMBAT_RULES.md#attack-resolution-order) wit
 12. Commit the cast.
 13. Consume AP or the available reaction and the listed MP.
 14. Resolve spell attacks or saving throws.
-15. Calculate base and modified damage or healing.
+15. Roll the assembled damage or healing expression once per defined component.
 16. Apply critical success or saving throw modifiers.
 17. Apply resistances, vulnerabilities, and immunities.
-18. Apply damage and secondary effects.
+18. Apply damage or healing, then secondary effects.
 19. Update applicable attack counters.
 20. Resolve defeated characters.
 21. Update combat logs and presentation.
 22. Check combat and wave completion.
-23. Restore mana if the wave has successfully completed.
+23. Hand completed encounters to the [encounter transition](COMBAT_RULES.md#encounter-completion-and-resting).
 24. Continue the appropriate turn or wave transition.
 
 Invalid casts must never consume resources, change combat state, or roll dice.
@@ -505,7 +606,7 @@ Mana should have a visually distinct resource bar.
 
 Update the mana display immediately when mana is spent or restored.
 
-Display mana restoration when a combat wave is completed.
+Show actual MP gained in the [rest summary](REST_RULES.md#12-rest-user-interface).
 
 ### Spellbook
 
@@ -538,7 +639,40 @@ Do not create a spell preparation interface.
 
 Offer only the caster's eligible class modifiers. Show the active modifier, revised AP and MP costs, dice, expected damage or healing and other affected properties. Disable unaffordable choices and explain why.
 
-### Spell Targeting Preview
+#Both modifiers cost +1 AP and +0 MP with a total ceiling of 3 AP. Apply one extra primary die after scaling. Each example costs 2 AP normally or 3 AP modified. Accuracy, DC and MAP behavior stay unchanged.
+
+### Empowered Spell
+
+Eligible Wizard damage gains one die. Fire Bolt costs zero MP.
+
+| Character Level | Normal Fire Bolt | Empowered Fire Bolt |
+| --------------- | ---------------- | ------------------- |
+| 1–4             | 2d6              | 3d6                 |
+| 5–10            | 3d6              | 4d6                 |
+| 11–16           | 4d6              | 5d6                 |
+| 17–20           | 5d6              | 6d6                 |
+
+| Chromatic Orb Rank | Mana | Normal Damage | Empowered Damage |
+| ------------------ | ---- | ------------- | ---------------- |
+| 1                  | 3    | 3d8           | 4d8              |
+| 2                  | 5    | 4d8           | 5d8              |
+| 3                  | 8    | 5d8           | 6d8              |
+| 4                  | 12   | 6d8           | 7d8              |
+| 5                  | 17   | 7d8           | 8d8              |
+
+### Divine Grace
+
+Eligible Cleric direct healing gains one die. Exclude temporary HP and individual ongoing ticks. These examples assume WIS +3.
+
+| Cure Wounds Rank | Mana | Normal Healing | Divine Grace |
+| ---------------- | ---- | -------------- | ------------ |
+| 1                | 3    | 1d8 + 3        | 2d8 + 3      |
+| 2                | 5    | 2d8 + 3        | 3d8 + 3      |
+| 3                | 8    | 3d8 + 3        | 4d8 + 3      |
+| 4                | 12   | 4d8 + 3        | 5d8 + 3      |
+| 5                | 17   | 5d8 + 3        | 6d8 + 3      |
+
+## Spell Targeting Preview
 
 Show the following details when applicable.
 
@@ -565,6 +699,10 @@ Previews must use the same gameplay calculations as actual spell resolution.
 
 Previews must never consume resources or random numbers.
 
+## Spell Rank Selection
+
+Offer the original rank and unlocked, defined higher ranks. Show each price and benefit. Disable unaffordable options. Remember the last selection where helpful while requiring clear selection before any extra MP spend. Update the [preview](COMBAT_RULES.md#damage-preview) immediately without extra confirmation dialogs.
+
 ## Magic System Architecture
 
 Use existing project equivalents wherever available. These responsibilities do not require separate classes.
@@ -576,7 +714,7 @@ Use existing project equivalents wherever available. These responsibilities do n
 | `Spellbook`             | Track permanent knowledge and legal learning choices independently of the hotbar. |
 | `SpellcastingSystem`    | Validate casts and coordinate commitment and resolution.                          |
 | `ManaSystem`            | Calculate maximum MP, enforce bounds and manage spending.                         |
-| `ManaRecoverySystem`    | Apply the configured recovery policy once per eligible wave victory.              |
+| `RestManager`           | Coordinate MP recovery once per eligible rest.                                    |
 | `SpellTargetingSystem`  | Validate logical range, target types, cover and sight lines.                      |
 | `AreaOfEffectSystem`    | Compute shared hex footprints, obstruction and affected units.                    |
 | `SpellModifierSystem`   | Apply eligible modifiers once to cost and damage.                                 |
@@ -606,13 +744,22 @@ Support equivalent fields in the project's data model.
 | Effects             | `duration`, `statusEffects`, `secondaryEffects`                                         |
 | Presentation        | `animationKey`, `visualEffectKey`, `soundEffectKey`                                     |
 
+SpellcastingSystem combines CantripScalingSystem (tier dice), SpellUpcastingSystem (rank benefits and prices) and SpellModifierSystem (class eligibility and extra dice). Reuse existing equivalents and keep character level, class level, tier, proficiency and casting rank distinct.
+
+Extend the definition above with equivalent fields for these groups.
+
+- Classification — `baseSpellRank` (existing spell level), `isCantrip`, `resolutionType`, `requiresAttackRoll`, `affectedByMultipleAttackPenalty`.
+- Dice — `baseDamageDice`, `damageDieType`, `primaryDamageComponent`, `secondaryDamageComponents`, `cantripScalingProfile`.
+- Rank — `canUpcast`, `upcastScalingProfile`, `additionalDicePerRank`, `customRankCosts`, `customRankEffects`.
+- Eligibility and geometry — `canBeEmpowered`, `eligibleForDivineGrace`, `areaOfEffect`.
+
 ### Architectural Requirements
 
 - Use data-driven spell definitions.
 - Avoid hardcoding individual spells throughout combat logic.
 - Centralize mana calculations and resource validation.
 - Keep mana recovery separate from spellcasting calculations.
-- Trigger wave-based mana restoration through the existing wave completion lifecycle.
+- Route rest recovery through [RestManager](REST_RULES.md#13-resting-architecture). ManaSystem never listens for wave completion.
 - Prevent duplicate wave completion events from restoring resources multiple times.
 - Keep spell resolution independent of Babylon.js rendering.
 - Keep gameplay independent of animations and particle effects.
@@ -635,14 +782,14 @@ Cover the following cases when implementing magic.
 - Maximum mana limits.
 - Invalid casts consuming no mana.
 
-### Wave-Based Mana Recovery
+### Mana Recovery Tests
 
-- Starting combat with full mana.
+- Full MP on a fresh session and carryover into subsequent encounters.
 - Mana remaining unchanged between normal turns.
 - Mana remaining unchanged between rounds.
 - Individual enemy defeats not restoring mana.
-- Completing a wave restoring all eligible characters to full mana.
-- Mana restoration occurring before the next wave.
+- Wave completion alone granting no MP. Verify partial short-rest and full long-rest gains.
+- Rest resolution finishing before the next wave without a second refill on entry or equipment changes.
 - Duplicate wave completion events not triggering duplicate recovery.
 - Mana recovery respecting current maximum mana.
 - Mana recovery not unintentionally restoring HP.
@@ -677,6 +824,34 @@ Cover the following cases when implementing magic.
 
 Verify class access, eligibility, mutual exclusion, final resource costs, AP limits and preview accuracy. Check that properties outside a modifier's scope remain unchanged.
 
+### Verify Cantrips
+
+- Damaging cantrips costing 2 AP.
+- Utility cantrips costing 1 AP.
+- Support cantrips costing 1 AP.
+- Zero mana consumption.
+- Correct d4 and d6 scaling.
+- Correct damage at all power tier boundaries.
+- Automatic scaling without spending mana.
+- No cantrip upcasting through normal spell ranks.
+- Correct empowered cantrip damage.
+- Correct scaling against injured Toll the Dead targets.
+
+### Verify Spell Upcasting
+
+- Minimum spell rank validation.
+- Maximum unlocked spell rank validation.
+- Insufficient mana.
+- Correct selected-rank mana cost.
+- No double charging of mana.
+- Correct additional damage dice.
+- Correct additional healing dice.
+- Correct interaction with Empowered Spell.
+- Correct interaction with Divine Grace.
+- Spells without upcasting definitions remaining unaffected.
+- Original-rank casting remaining available.
+- Invalid or cancelled upcasting consuming no resources.
+
 ## Class Documentation Index
 
 Each class file owns its attributes, proficiencies, progression, abilities, starting loadout and spell library. Add future classes to this index when adding their specifications.
@@ -685,9 +860,9 @@ Each class file owns its attributes, proficiencies, progression, abilities, star
 
 The [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) currently have no MP or playable spells. Their class files cover weapon attacks and progression.
 
-### Mage Spell Library
+### Wizard Spell Library
 
-See [Mage](classes/MAGE.md) and its [spell library](classes/MAGE.md#mage-spell-library) for arcane spells and Empowered Spell.
+See [Wizard](classes/WIZARD.md) and its [spell library](classes/WIZARD.md#wizard-spell-library) for arcane spells and Empowered Spell.
 
 ### Cleric Spell Library
 
@@ -733,7 +908,7 @@ Use original game-facing spell descriptions and verify applicable licensing requ
 These questions require design decisions. Do not infer answers from tabletop defaults.
 
 - **Level-up selections.** Combat leveling is automatic. Decide how to select spells and cantrips, including when the available library cannot supply all 44 leveled spells.
-- **Targeting and effects.** Define missing durations, concentration, saving throw outcomes, friendly fire and stacking per spell. See the open decisions for the [Mage](classes/MAGE.md#open-decisions-and-future-expansion) and [Cleric](classes/CLERIC.md#open-decisions-and-future-expansion).
+- **Targeting and effects.** Define missing durations, concentration, saving throw outcomes, friendly fire and stacking per spell. See the open decisions for the [Wizard](classes/WIZARD.md#open-decisions-and-future-expansion) and [Cleric](classes/CLERIC.md#open-decisions-and-future-expansion).
 - **Reactions and recovery.** Define reaction triggers, refresh timing and eligibility of fallen or otherwise unavailable characters for recovery.
 
 ## Future Expansion

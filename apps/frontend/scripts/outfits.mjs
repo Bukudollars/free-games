@@ -33,7 +33,7 @@ function maskBody(model, bin, role) {
   const offset = (a) => model.bufferViews[a.bufferView].byteOffset + (a.byteOffset ?? 0);
   assert.equal(indices.componentType, 5123);
   assert.equal(positions.componentType, 5126);
-  const neck = { Knight: 1.51, Mage: 1.465, Scout: 1.435 }[role];
+  const neck = { Knight: 1.51, Wizard: 1.465, Scout: 1.435 }[role];
   const visible = (i) => {
     const at = offset(positions) + 12 * i;
     return Math.abs(bin.readFloatLE(at)) < 0.13 && bin.readFloatLE(at + 4) > neck;
@@ -57,7 +57,7 @@ function dress(role, body, outfit, tint) {
   const g = JSON.parse(base.subarray(20, end));
   const chunks = [base.subarray(end + 8)];
   maskBody(g, chunks[0], role);
-  const dir = `${kit}/${role === "Mage" ? "Legacy/" : ""}Exports/glTF (Godot-Unreal)/Outfits`;
+  const dir = `${kit}/${role === "Wizard" ? "Legacy/" : ""}Exports/glTF (Godot-Unreal)/Outfits`;
   const clothes = JSON.parse(readFileSync(`${dir}/${outfit}.gltf`));
   const joints = (model) => model.skins[0].joints.map((j) => model.nodes[j].name);
   assert.deepEqual(joints(g), joints(clothes));
@@ -132,5 +132,5 @@ function dress(role, body, outfit, tint) {
   );
 }
 dress("Knight", "Superhero_Male_FullBody", "Male_Ranger", [0.15, 0.29, 1]);
-dress("Mage", "Superhero_Female_FullBody", "Female_Peasant", [0.44, 0.1, 1]);
+dress("Wizard", "Superhero_Female_FullBody", "Female_Peasant", [0.44, 0.1, 1]);
 dress("Scout", "Elf_Female", "Female_Ranger", [0.28, 0.95, 0.52]);

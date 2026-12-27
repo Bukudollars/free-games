@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BowArrow, Sparkles, Swords, X } from "lucide-react";
+import { ArrowLeftRight, BowArrow, Swords, X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { armorClass, type Character } from "@/lib/hex/character";
 import type { CombatManager } from "@/lib/hex/combat-manager";
@@ -85,8 +85,7 @@ export function WeaponSets({
               </p>
             );
           const { weapon, shield, offHand } = profile.equipment;
-          const Icon =
-            profile.attack === "shot" ? BowArrow : profile.attack === "bolt" ? Sparkles : Swords;
+          const Icon = profile.attack === "shot" ? BowArrow : Swords;
           const abilities = [
             shield && "Defend",
             ...profile.featIds
@@ -111,8 +110,7 @@ export function WeaponSets({
               <div className="my-1 border-y py-2 tabular-nums">
                 <p>
                   {profile.weaponDice}d{profile.weaponDie} {profile.damageBonus < 0 ? "−" : "+"}{" "}
-                  {Math.abs(profile.damageBonus)}{" "}
-                  {profile.attack === "bolt" ? "fire" : weapon.damageType}
+                  {Math.abs(profile.damageBonus)} {weapon.damageType}
                 </p>
                 <p>
                   Attack +{profile.attackBonus} · Range {profile.range}

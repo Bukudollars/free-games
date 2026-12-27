@@ -167,20 +167,19 @@ export class CombatManager {
     const actor = this.active;
     const hostile = (target: Character) => target.player !== actor.player;
     const abilities: TargetedAbility[] = [];
-    if (actor.attack !== "bolt")
-      abilities.push({
-        type: "attack",
-        label: "Attack",
-        cost: this.config.attackCost,
-        range: actor.range,
-        accepts: hostile,
-      });
+    abilities.push({
+      type: "attack",
+      label: "Attack",
+      cost: this.config.attackCost,
+      range: actor.range,
+      accepts: hostile,
+    });
     for (const id of actor.spellIds) {
       const spell = this.config.spells[id];
       if (actor.mp < spell.mp) continue;
       abilities.push({
         spellId: id,
-        type: id === "fireBolt" && actor.attack === "bolt" ? "attack" : id,
+        type: id,
         label: spell.name,
         cost: spell.ap,
         range: spell.range,
@@ -284,7 +283,7 @@ export class CombatManager {
     if (!validSet(definition.equipment, set, this.config.equipment)) return null;
     const cost = this.canAdvance ? 0 : this.config.switchCost;
     if (!this.canAdvance && (unit !== this.active || unit.hp <= 0 || unit.ap < cost)) return null;
-    const profile = combatProfile(unit.attributes, definition, this.config, set);
+    const profile = combatProfile(unit.attributes, definition, this.config, set, unit.level);
     const defenseBonus =
       profile.equipment?.shield && unit.equipment?.shield ? unit.defenseBonus : 0;
     return { cost, profile: { ...profile, defenseBonus } };

@@ -32,7 +32,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(sheet).toContainText("Scale Mail");
   await expect(sheet).toContainText("Cure Wounds");
   await expect(sheet).toContainText("Channel Divinity 1/1");
-  await member("Mage").click();
+  await member("Wizard").click();
   await expect(sheet).toContainText("Magic Missile");
   await expect(sheet).toContainText("Quarterstaff");
   await expect(sheet).toContainText("18/18");
@@ -47,7 +47,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await id("action-aimed").click();
   await expect(id("unit-4")).toHaveAccessibleName(/1 of 3 AP/);
   await party.click();
-  await expect(member("Mage")).toHaveAttribute("aria-pressed", "true");
+  await expect(member("Wizard")).toHaveAttribute("aria-pressed", "true");
   await member("Ranger").click();
   await expect(sheet).toContainText("1/3");
   await expect(sheet).toContainText("Attacks this turn 1");
@@ -94,7 +94,7 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
     await expect
       .poll(() => sheet.getByRole("region").evaluate((el) => el.scrollWidth === el.clientWidth))
       .toBe(true);
-    await member("Mage").click();
+    await member("Wizard").click();
     await expect(sheet).toContainText("Fire Bolt");
     await member("Cleric").click();
     await page.keyboard.press("Escape");
@@ -117,7 +117,7 @@ test("Opening the party sheet keeps the selected movement route", async ({ page 
   await id("board").click({ position: { x: pos.left * bounds.width, y: pos.top * bounds.height } });
   await expect(id("action-move")).toBeVisible();
   await party.click();
-  await member("Mage").click();
+  await member("Wizard").click();
   await close.click();
   await expect(id("unit-0")).toHaveAccessibleName(/3 of 3 AP/);
   await id("action-move").click();

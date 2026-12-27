@@ -1,12 +1,12 @@
-# Mage
+# Wizard
 
-This is the authoritative Mage specification for Hex Tactics. Use the [shared magic rules](../MAGIC_RULES.md) for casting and the [combat rules](../COMBAT_RULES.md) for combat and leveling.
+This is the authoritative Wizard specification for Hex Tactics. Use the [shared magic rules](../MAGIC_RULES.md) for casting and the [combat rules](../COMBAT_RULES.md) for combat and leveling.
 
-**Implementation status.** The playable Mage has Fire Bolt and Magic Missile as fixed actions. The recommended loadout, other spells, spell selection and Empowered Spell describe planned functionality.
+**Implementation status.** The playable Wizard has Fire Bolt and Magic Missile as fixed actions. The recommended loadout, other spells, spell selection and Empowered Spell describe planned functionality.
 
 ## Starting Equipment
 
-Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Mage carries a quarterstaff (1d6 + STR bludgeoning), an arcane focus, a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Mage has one Healing Potion per wave. The primary set readies the focus for Fire Bolt. Switching to the quarterstaff gives a melee basic attack while keeping Fire Bolt and Magic Missile available.
+Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion action charge per encounter. The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt and Magic Missile remain separate spell actions with no focus or weapon switch required.
 
 ## Table of Contents
 
@@ -14,6 +14,7 @@ Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-re
    - [Class Identity](#class-identity)
 1. [Spellcasting and Progression](#spellcasting-and-progression)
    - [Wave Example](#wave-example)
+1. [Wizard Resource Recovery](#wizard-resource-recovery)
 1. [Empowered Spell](#empowered-spell)
    - [Empowered Spell Rules](#empowered-spell-rules)
    - [Eligible Spells](#eligible-spells)
@@ -23,22 +24,24 @@ Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-re
    - [Special Damage Rules](#special-damage-rules)
    - [Example Turns](#example-turns)
    - [Empowered Spell Interface](#empowered-spell-interface)
-1. [Mage Spell Library](#mage-spell-library)
+1. [Wizard Weapon Mastery](#wizard-weapon-mastery)
+1. [Wizard Spell Library](#wizard-spell-library)
    - [Cantrips (Level 0)](#cantrips-level-0)
+     - [Wizard Cantrip Progression](#wizard-cantrip-progression)
    - [Level 1 Offensive Spells](#level-1-offensive-spells)
    - [Level 1 Defensive Spells](#level-1-defensive-spells)
    - [Level 1 Battlefield Control Spells](#level-1-battlefield-control-spells)
    - [Level 1 Utility and Mobility Spells](#level-1-utility-and-mobility-spells)
-1. [Default Starting Mage Loadout](#default-starting-mage-loadout)
+1. [Default Starting Wizard Loadout](#default-starting-wizard-loadout)
    - [Starting Cantrips](#starting-cantrips)
    - [Starting Level 1 Spells](#starting-level-1-spells)
-1. [Mage Testing Requirements](#mage-testing-requirements)
+1. [Wizard Testing Requirements](#wizard-testing-requirements)
    - [Modifier Tests](#modifier-tests)
 1. [Open Decisions and Future Expansion](#open-decisions-and-future-expansion)
 
 ## Class Overview
 
-The Mage is an Intelligence-based spontaneous spellcaster inspired by the D&D Wizard, adapted to Hex Tactics.
+The Wizard is an Intelligence-based spontaneous spellcaster inspired by the D&D Wizard, adapted to Hex Tactics.
 
 ### Class Identity
 
@@ -50,19 +53,19 @@ The Mage is an Intelligence-based spontaneous spellcaster inspired by the D&D Wi
 | Secondary role                     | Battlefield control |
 | Signature modifier                 | Empowered Spell     |
 
-The current level 1 Mage has STR 8, DEX 12, CON 12, INT 18, WIS 14 and CHA 12. INT determines accuracy, save DC and MP. It does not add damage unless the individual spell says so. No further proficiencies are specified here.
+The current level 1 Wizard has STR 8, DEX 12, CON 12, INT 18, WIS 14 and CHA 12. INT determines accuracy, save DC and MP. It does not add damage unless the individual spell says so. No further proficiencies are specified here.
 
 ### Level 1 Derived Statistics
 
-The playable Mage starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes of movement per Move, 3 AP and one Healing Potion per wave. With INT 18 and +2 proficiency, the Mage has 18 MP, +6 spell attack and spell save DC 14.
+The playable Wizard starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes of movement per Move, 3 AP and one Healing Potion action charge per encounter. With INT 18 and +2 proficiency, the Wizard has 18 MP, +6 spell attack and spell save DC 14.
 
 ## Spellcasting and Progression
 
-Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT and Mage level. Apply [automatic leveling](../COMBAT_RULES.md#automatic-leveling) to attributes and HP. Use the updated INT modifier for the entire MP calculation before [wave recovery](../MAGIC_RULES.md#wave-based-mana-recovery).
+Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT and Wizard level. Apply [automatic leveling](../COMBAT_RULES.md#automatic-leveling) to attributes and HP. Use the updated INT modifier for the entire MP calculation before [rest recovery](../REST_RULES.md#5-mana-recovery).
 
-Start with three cantrips and six level 1 spells. Learn two more spells per additional Mage level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). All known spells are immediately available without preparation. Empowered Spell is a class ability outside these counts.
+Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). All known spells are immediately available without preparation. Empowered Spell is a class ability outside these counts.
 
-The following example uses a level 1 Mage with 16 Intelligence.
+The following example uses a level 1 Wizard with 16 Intelligence.
 
 | Statistic             | Value |
 | --------------------- | ----- |
@@ -76,15 +79,24 @@ The following example uses a level 1 Mage with 16 Intelligence.
 
 ### Wave Example
 
-A level 1 Mage begins Wave 1 with 16/16 MP. Across several turns the Mage casts Chromatic Orb (3 MP), Burning Hands (3 MP), Magic Missile (3 MP) and Arcane Blast (4 MP). The remaining balance is `16 − 3 − 3 − 3 − 4 = 3 MP`.
+A level 1 Wizard begins Wave 1 with 16/16 MP. Across several turns the Wizard casts Chromatic Orb (3 MP), Burning Hands (3 MP), Magic Missile (3 MP) and Arcane Blast (4 MP). The remaining balance is `16 − 3 − 3 − 3 − 4 = 3 MP`.
 
-When Wave 1 is completed, mana automatically returns to 16/16 MP before Wave 2 begins.
+At fixed level and INT, the scheduled short rest adds 8 MP. The Wizard enters Wave 2 with 11/16 MP. In play, recalculate the maximum after progression first.
 
-This example holds level and Intelligence constant to isolate recovery. Apply permanent level and INT changes when computing the new maximum. Restore to that maximum once. Starting the next wave with full MP is the result of recovery, not a second grant.
+## Wizard Resource Recovery
+
+Follow the [standard rest rules](../REST_RULES.md). Mana persists across encounters. See the [level 1 Wizard example](../REST_RULES.md#level-1-wizard).
+
+| Resource | Short Rest     | Long Rest |
+| -------- | -------------- | --------- |
+| Health   | 25% maximum HP | Full      |
+| Mana     | 50% maximum MP | Full      |
+
+Budget MP across encounters. Cantrips remain available at zero MP. Empowered Spell costs no extra mana and needs no recharge. Rests preserve all learned spells without preparation.
 
 ## Empowered Spell
 
-Empowered Spell is the Mage's equivalent to Power Attack.
+Empowered Spell is the Wizard's equivalent to Power Attack.
 
 It allows a caster to spend an additional action point to increase the damage of an eligible offensive spell.
 
@@ -134,15 +146,17 @@ Empowered Spell is a casting modifier. It does not require separate versions of 
 
 | Spell          | Normal Damage | Empowered Damage |
 | -------------- | ------------- | ---------------- |
-| Fire Bolt      | 1d10          | 2d10             |
-| Frost Bolt     | 1d8           | 2d8              |
-| Arcane Bolt    | 1d8           | 2d8              |
-| Shocking Grasp | 1d10          | 2d10             |
-| Poison Spray   | 1d12          | 2d12             |
-| Burning Hands  | 3d6           | 4d6              |
-| Chromatic Orb  | 3d8           | 4d8              |
-| Thunderwave    | 2d8           | 3d8              |
-| Acid Arrow     | 2d8           | 3d8              |
+| Fire Bolt      | 2d6           | 3d6              |
+| Frost Bolt     | 2d4           | 3d4              |
+| Arcane Bolt    | 2d4           | 3d4              |
+| Shocking Grasp | 2d6           | 3d6              |
+| Acid Splash    | 2d4           | 3d4              |
+| Poison Spray   | 2d6           | 3d6              |
+
+| Burning Hands | 3d6 | 4d6 |
+| Chromatic Orb | 3d8 | 4d8 |
+| Thunderwave | 2d8 | 3d8 |
+| Acid Arrow | 2d8 | 3d8 |
 
 ### Special Damage Rules
 
@@ -158,13 +172,19 @@ Empowered Spell is a casting modifier. It does not require separate versions of 
 
 ### Example Turns
 
-- Move + Empowered Fire Bolt = 3 AP.
-- Empowered Burning Hands = 3 AP.
-- Empowered Chromatic Orb = 3 AP.
-- Empowered Frost Bolt + Take Cover = 3 AP.
-- Empowered Arcane Blast = Invalid.
+| Situation                | Actions                        | AP  | MP  |
+| ------------------------ | ------------------------------ | --- | --- |
+| Mobile offense           | Move + Fire Bolt               | 3   | 0   |
+| Defensive offense        | Fire Bolt + Take Cover         | 3   | 0   |
+| Maximum cantrip damage   | Empowered Fire Bolt            | 3   | 0   |
+| Area damage              | Move + Burning Hands           | 3   | 3   |
+| Elemental attack         | Move + Chromatic Orb           | 3   | 3   |
+| Empowered offense        | Empowered Chromatic Orb        | 3   | 3   |
+| Rank 2 offense           | Move + Rank 2 Chromatic Orb    | 3   | 5   |
+| Rank 2 empowered offense | Empowered Rank 2 Chromatic Orb | 3   | 5   |
+| Single-target burst      | Arcane Blast                   | 3   | 4   |
 
-The modified cost cannot exceed 3 AP. This modifier belongs to the Mage and is not automatically granted to other classes.
+Assume known spells and unlocked ranks. Empowered Burning Hands also costs 3 AP and 3 MP. Arcane Blast already costs 3 AP and cannot be empowered.
 
 ### Empowered Spell Interface
 
@@ -179,9 +199,13 @@ When empowerment is enabled, apply these changes.
 - Clearly indicate empowered status.
 - Disable the modifier when insufficient AP remains.
 
-## Mage Spell Library
+## Wizard Weapon Mastery
 
-These tables define the Mage spell library for cantrips and level 1 spells. Higher spell levels have progression rules but no entries here.
+The Wizard gains no automatic [mastery](../COMBAT_RULES.md#weapon-mastery). Proficiency, equipment bonuses, magical weapons and explicitly granted feats still apply where eligible.
+
+## Wizard Spell Library
+
+These tables define the Wizard spell library for cantrips and level 1 spells. Higher spell levels have progression rules but no entries here.
 
 Access to the spell library does not automatically grant knowledge of every spell.
 
@@ -191,18 +215,29 @@ These are custom spell adaptations for this game.
 
 ### Cantrips (Level 0)
 
-All cantrips cost 0 MP.
+| Cantrip        | AP  | MP  | Range | Base Damage   | Resolution          | MAP | Effect                                       |
+| -------------- | --- | --- | ----- | ------------- | ------------------- | --- | -------------------------------------------- |
+| Fire Bolt      | 2   | 0   | 8     | 2d6 Fire      | Ranged Spell Attack | Yes | Direct fire damage                           |
+| Frost Bolt     | 2   | 0   | 6     | 2d4 Cold      | Ranged Spell Attack | Yes | Reduce movement by 1 hex for one turn on hit |
+| Arcane Bolt    | 2   | 0   | 8     | 2d4 Force     | Ranged Spell Attack | Yes | Ignore partial cover                         |
+| Shocking Grasp | 2   | 0   | 1     | 2d6 Lightning | Melee Spell Attack  | Yes | Prevent reactions for one turn on hit        |
+| Acid Splash    | 2   | 0   | 5     | 2d4 Acid      | DEX Save            | No  | Affect up to two adjacent hostile targets    |
+| Poison Spray   | 2   | 0   | 2     | 2d6 Poison    | CON Save            | No  | Release poisonous gas at one target          |
+| Wizard Hand    | 1   | 0   | 5     | None          | Utility             | No  | Interact with eligible distant objects       |
+| Light          | 1   | 0   | Touch | None          | Utility             | No  | Illuminate a 4-hex radius                    |
 
-| Spell          | AP  | Range | Damage         | Resolution         | Effect                                       |
-| -------------- | --- | ----- | -------------- | ------------------ | -------------------------------------------- |
-| Fire Bolt      | 1   | 8     | 1d10 Fire      | Spell Attack       | Basic ranged magical attack                  |
-| Frost Bolt     | 1   | 6     | 1d8 Cold       | Spell Attack       | Reduce movement by 1 hex for one turn on hit |
-| Arcane Bolt    | 1   | 8     | 1d8 Force      | Spell Attack       | Ignore partial cover                         |
-| Shocking Grasp | 1   | 1     | 1d10 Lightning | Melee Spell Attack | Prevent reactions for one turn on hit        |
-| Acid Splash    | 1   | 5     | 1d6 Acid       | DEX Save           | Affect up to two adjacent hostile targets    |
-| Poison Spray   | 1   | 2     | 1d12 Poison    | CON Save           | Release poisonous gas at one target          |
-| Mage Hand      | 1   | 5     | None           | Utility            | Interact with eligible distant objects       |
-| Light          | 1   | Touch | None           | Utility            | Illuminate a 4-hex radius                    |
+#### Wizard Cantrip Progression
+
+Use [automatic tier scaling](../MAGIC_RULES.md#hybrid-cantrip-system) and [shared MAP](../COMBAT_RULES.md#multiple-attack-penalty). Attack rolls advance the counter once even on a miss. Saves and non-attack effects preserve it. No focus or set change is required.
+
+| Cantrip        | Levels 1–4 | Levels 5–10 | Levels 11–16 | Levels 17–20 |
+| -------------- | ---------- | ----------- | ------------ | ------------ |
+| Fire Bolt      | 2d6        | 3d6         | 4d6          | 5d6          |
+| Frost Bolt     | 2d4        | 3d4         | 4d4          | 5d4          |
+| Arcane Bolt    | 2d4        | 3d4         | 4d4          | 5d4          |
+| Shocking Grasp | 2d6        | 3d6         | 4d6          | 5d6          |
+| Acid Splash    | 2d4        | 3d4         | 4d4          | 5d4          |
+| Poison Spray   | 2d6        | 3d6         | 4d6          | 5d6          |
 
 ### Level 1 Offensive Spells
 
@@ -216,6 +251,8 @@ All cantrips cost 0 MP.
 | Witch Bolt    | 2   | 3   | 5     | 1d12 Lightning    | Spell Attack | Establish a magical connection for repeat damage               |
 | Acid Arrow    | 2   | 3   | 7     | 2d8 Acid          | Spell Attack | Additional 1d6 Acid damage next turn on hit                    |
 | Arcane Blast  | 3   | 4   | 8     | 4d8 Force         | Spell Attack | Powerful single-target magical attack                          |
+
+[Chromatic Orb](../MAGIC_RULES.md#chromatic-orb) adds one d8 per rank above 1, reaching 11d8 at rank 9. [Empowered Spell](../MAGIC_RULES.md#empowered-spell) adds one more d8 for 3 AP total at the same rank price. Other upcasts remain pending.
 
 #### Chromatic Orb damage options
 
@@ -239,14 +276,14 @@ All cantrips cost 0 MP.
 
 | Spell           | AP       | MP  | Range | Effect                                                   |
 | --------------- | -------- | --- | ----- | -------------------------------------------------------- |
-| Mage Armor      | 2        | 3   | Touch | Base AC becomes 13 + DEX modifier while unarmored        |
+| Wizard Armor    | 2        | 3   | Touch | Base AC becomes 13 + DEX modifier while unarmored        |
 | Shield          | Reaction | 2   | Self  | Gain +4 AC until the beginning of the caster's next turn |
 | False Life      | 2        | 2   | Self  | Gain 1d4+4 temporary HP                                  |
 | Absorb Elements | Reaction | 2   | Self  | Halve incoming elemental damage                          |
 | Arcane Ward     | 2        | 3   | 5     | Grant an ally 1d6+INT modifier temporary HP              |
 | Protection      | 2        | 3   | 5     | Grant an ally +2 AC for 3 turns                          |
 
-Mage Armor replaces the normal unarmored base AC calculation. It does not grant an additional +13 AC.
+Wizard Armor replaces the normal unarmored base AC calculation. It does not grant an additional +13 AC.
 
 ### Level 1 Battlefield Control Spells
 
@@ -273,9 +310,9 @@ Mage Armor replaces the normal unarmored base AC calculation. It does not grant 
 | Identify            | 2        | 1   | Touch | Reveal an item's magical properties                   |
 | Alarm               | 2        | 1   | 5     | Alert the party when an enemy enters a protected area |
 
-## Default Starting Mage Loadout
+## Default Starting Wizard Loadout
 
-Use this selection when a new Mage has not been assigned a custom starting spell selection.
+Use this selection when a new Wizard has not been assigned a custom starting spell selection.
 
 ### Starting Cantrips
 
@@ -288,15 +325,15 @@ Use this selection when a new Mage has not been assigned a custom starting spell
 - Magic Missile
 - Burning Hands
 - Chromatic Orb
-- Mage Armor
+- Wizard Armor
 - Grease
 - Blink Step
 
 All nine starting spells are immediately available without preparation.
 
-## Mage Testing Requirements
+## Wizard Testing Requirements
 
-Use the [shared tests](../MAGIC_RULES.md#testing-requirements). Check INT scaling, starting knowledge and unlocks. Verify Fire Bolt at zero MP, individual Magic Missile rolls, split targeting and full cover. Check Arcane Bolt against partial and enhanced cover. Verify that Mage Armor replaces the unarmored base.
+Use the [shared tests](../MAGIC_RULES.md#testing-requirements). Check INT scaling, starting knowledge and unlocks. Verify Fire Bolt at zero MP, individual Magic Missile rolls, split targeting and full cover. Check Arcane Bolt against partial and enhanced cover. Verify that Wizard Armor replaces the unarmored base.
 
 ### Modifier Tests
 

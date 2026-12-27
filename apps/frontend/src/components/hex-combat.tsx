@@ -136,15 +136,17 @@ export function CombatUI({ close }: { close: () => void }) {
   const layout = boardLayout(game.grid);
   const canAct = status === "ready" && !busy && !result && active.player;
   const weaponUnit = view.party.find((u) => u.id === weaponId);
+  const hasAlternate = active.classId && game.config.classes[active.classId].equipment.secondary;
   function openWeapons() {
-    if ((!canAct && !view.canAdvance) || busy || partyOpen || locked.current) return;
+    if (((!canAct || !hasAlternate) && !view.canAdvance) || busy || partyOpen || locked.current)
+      return;
     setWeaponId(view.canAdvance ? view.party[0].id : active.id);
   }
   const choices = menu
     ? game.tileActions(menu.tile).filter((action) => !menu.potionOnly || action.type === "potion")
     : [];
   const preview = menu && choices[menu.index];
-  const { missile, divine } = game.config.spells;
+  const { missile, divine, fireBolt } = game.config.spells;
   const healingMode = isHealing(mode) ? game.config.spells[mode] : undefined;
   const healing =
     preview?.target && isHealing(preview.ability)
@@ -222,7 +224,14 @@ export function CombatUI({ close }: { close: () => void }) {
           // The focused tile action disappears on commit. Keep board shortcuts available.
           if (document.activeElement === document.body)
             canvas.current?.focus({ preventScroll: true });
-          if (!match.result) select(match.targets().length ? "attack" : "move");
+          if (!match.result)
+            select(
+              match.targets().length
+                ? "attack"
+                : match.targets("fireBolt").length
+                  ? "fireBolt"
+                  : "move",
+            );
         }
       }
     },
@@ -299,7 +308,8 @@ export function CombatUI({ close }: { close: () => void }) {
       return;
     }
     setMenu(tile && actions.length ? { tile, index: Math.max(0, index) } : undefined);
-    if (tile === active.tile && !healingMode) select(targets.length ? "attack" : "move");
+    if (tile === active.tile && !healingMode)
+      select(targets.length ? "attack" : view.fireTargets.length ? "fireBolt" : "move");
   }
   function pick(event: { clientX: number; clientY: number }) {
     const rect = canvas.current?.getBoundingClientRect();
@@ -352,9 +362,9 @@ export function CombatUI({ close }: { close: () => void }) {
                         : busy
                           ? `${active.name} is acting…`
                           : mode === "fireBolt"
-                            ? game.config.spells.fireBolt.name
+                            ? `${fireBolt.name} · ${fireBolt.ap} AP · ${fireBolt.mp} MP`
                             : mode === "divine"
-                              ? `${divine.name} · Cantrip · Range ${divine.range} · 0 MP`
+                              ? `${divine.name} · Cantrip · Range ${divine.range} · ${divine.ap} AP · ${divine.mp} MP`
                               : mode === "move"
                                 ? path.length
                                   ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
@@ -938,17 +948,18 @@ export function CombatUI({ close }: { close: () => void }) {
               <Swords />
               {active.attackName}
             </Button>
-            {active.attack !== "bolt" && active.spellIds.includes("fireBolt") && (
+            {active.spellIds.includes("fireBolt") && (
               <Button
                 size="sm"
                 variant={mode === "fireBolt" ? "default" : "secondary"}
+                aria-pressed={mode === "fireBolt"}
                 disabled={!canAct || !view.fireTargets.length}
                 onClick={() => {
                   setMenu(undefined);
                   select("fireBolt");
                 }}
               >
-                {game.config.spells.fireBolt.name}
+                {fireBolt.name}
               </Button>
             )}
             {active.spellIds.includes("divine") && (
@@ -985,7 +996,7 @@ export function CombatUI({ close }: { close: () => void }) {
                 </Button>
               );
             })}
-            {active.equipment && !result && (
+            {hasAlternate && !result && (
               <Button
                 size="sm"
                 variant="outline"
@@ -1117,17 +1128,21 @@ export function CombatUI({ close }: { close: () => void }) {
             )}
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
-            {active.attackLabel} {active.weaponDice}d{active.weaponDie}
-            {active.attack === "bolt" ? " fire · 0 MP" : ` ${signed(active.damageBonus)}`} ·
-            Multiple attacks −{penalty}
+            {active.attackLabel} {active.weaponDice}d{active.weaponDie} {signed(active.damageBonus)}{" "}
+            · Multiple attacks −{penalty}
           </div>
-          {active.spellIds.includes("divine") && (
-            <div className="text-xs">
-              {divine.name} · Cantrip · 0 MP ·{" "}
-              {signed((active.spellAttackBonus ?? 0) - penalty - threat)} to hit · 1d
-              {divine.die} radiant · Range {divine.range}
-            </div>
-          )}
+          {active.spellIds.map((id) => {
+            const bolt = game.config.spells[id];
+            return (
+              bolt.kind === "bolt" && (
+                <div key={id} className="text-xs">
+                  {bolt.name} · Cantrip · {bolt.ap} AP · {bolt.mp} MP ·{" "}
+                  {signed((active.spellAttackBonus ?? 0) - penalty - threat)} to hit ·{" "}
+                  {active.cantripDice}d{bolt.die} {bolt.damage} · Range {bolt.range}
+                </div>
+              )
+            );
+          })}
           {active.player && (
             <details className="text-xs" data-testid="hex-stats">
               <summary className="cursor-pointer">Class stats</summary>

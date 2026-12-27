@@ -94,10 +94,41 @@ it("checks the chosen weapon or spell even after switching sets", () => {
 
 it("penalizes Fire Bolt but preserves auto hits, damage, costs and save DC", () => {
   const { game, brute, actor } = encounter(1);
-  expect(game.preview(brute).stats).toMatchObject({ modifier: 4, min: 1, max: 10 });
+  expect(game.preview(brute, "fireBolt").stats).toMatchObject({ modifier: 4, min: 2, max: 12 });
   expect(game.preview(brute, "missile").stats).toMatchObject({ hit: 100, adjacentPenalty: 0 });
-  game.execute({ type: "switch", set: 2 });
-  expect(game.preview(brute, "fireBolt").stats?.modifier).toBe(4);
+  expect(game.preview(brute).stats).toMatchObject({ modifier: 1, adjacentPenalty: 0 });
   game.execute({ type: "missile", tile: brute.tile });
-  expect(actor).toMatchObject({ mp: 15, ap: 0, attacks: 0, spellSaveDC: 14 });
+  expect(actor).toMatchObject({ mp: 15, ap: 1, attacks: 0, spellSaveDC: 14 });
+});
+
+it("combines a Wizard staff strike and Fire Bolt without changing equipment", () => {
+  const { game, actor, imp, brute, random } = encounter(1);
+  random.mockReturnValue(0.5);
+  expect(game.preview(imp).stats).toMatchObject({
+    weaponDie: 6,
+    count: 1,
+    attackBonus: 1,
+    damageBonus: -1,
+  });
+  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
+    type: "attack",
+    spellId: undefined,
+  });
+  expect(actor).toMatchObject({ ap: 2, attacks: 1 });
+  expect(game.preview(brute, "fireBolt").stats).toMatchObject({
+    count: 2,
+    attackBonus: 6,
+    penalty: 5,
+    adjacentPenalty: 2,
+  });
+  expect(game.execute({ type: "fireBolt", tile: brute.tile })).toMatchObject({
+    spellId: "fireBolt",
+  });
+  expect(actor).toMatchObject({
+    mainHand: "Quarterstaff",
+    activeSet: 1,
+    ap: 0,
+    mp: 18,
+    attacks: 2,
+  });
 });

@@ -2,6 +2,8 @@ import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { type Action, strikeFrame } from "./action";
 import { arenaViewport } from "./arena-viewport";
 import { battleCamera, screensAttack } from "./battle-camera";
+import { loadWeaponModels } from "./hex/kaykit";
+import { bindWeapons } from "./hex/weapon-models";
 import "@babylonjs/loaders/glTF/2.0";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -22,10 +24,10 @@ import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLo
 import cityUrl from "../models/Downtown.glb?url";
 import propsUrl from "../models/FantasyProps.glb?url";
 import impUrl from "../models/Imp.glb?url";
-import mageUrl from "../models/Mage.glb?url";
 import knightUrl from "../models/Paladin.glb?url";
 import bruteUrl from "../models/Puglin.glb?url";
 import scoutUrl from "../models/Scout.glb?url";
+import wizardUrl from "../models/Wizard.glb?url";
 import { loadAnimations, type PlayAnimation } from "./animations";
 import { type Combat, fighters } from "./combat";
 import { chooseHair } from "./hair";
@@ -168,7 +170,7 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
         if (scene.isDisposed) return;
         // Retarget in the original bind pose, before arena scaling and rotation.
         const model = models[index];
-        if (url === mageUrl) {
+        if (url === wizardUrl) {
           const hair = meshes.filter((mesh) => mesh.name.startsWith("Hair_"));
           const randomize = () => {
             const selected = chooseHair("female");
@@ -205,29 +207,18 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
   async function equipScout() {
     muzzle = await equipPistol(scene, models[2].body);
   }
-  async function equipFighters() {
-    const { meshes, transformNodes } = await ImportMeshAsync(propsUrl, scene);
+  async function equipWizard() {
+    const weapons = await loadWeaponModels(scene, ["quarterstaff"]);
+    if (!scene.isDisposed)
+      bindWeapons(models[1].body, weapons)({ equipment: { weaponId: "quarterstaff" } });
+  }
+  async function loadPotion() {
+    const { meshes } = await ImportMeshAsync(propsUrl, scene);
     if (scene.isDisposed) return;
     const root = meshes[0];
     root.setEnabled(false);
     for (const mesh of meshes) {
       if (mesh.material instanceof PBRMaterial) mesh.material.directIntensity = 2.5;
-    }
-    function equip(index: number, name: string) {
-      const hand = models[index].body
-        .getChildTransformNodes()
-        .find((node) => node.name === "hand_r");
-      const prop = [...meshes, ...transformNodes].find((node) => node.name === name);
-      if (!prop || !hand) return;
-      prop.parent = hand;
-      prop.rotationQuaternion = null;
-      return prop;
-    }
-    const book = equip(1, "Book_7");
-    if (book) {
-      book.position.set(0.09, 0.13, 0.03);
-      book.rotation.x = 1.4;
-      book.scaling.setAll(1.35);
     }
     potion = meshes.find((mesh) => mesh.name === "Potion_4");
     if (potion) {
@@ -269,14 +260,14 @@ export function createArena(canvas: HTMLCanvasElement, initial: Combat) {
       }
     }),
     loadFighter(0, knightUrl),
-    loadFighter(1, mageUrl),
+    loadFighter(1, wizardUrl),
     loadFighter(2, scoutUrl),
     loadFighter(3, impUrl),
     loadFighter(4, bruteUrl, 2.15),
   ]).then(async () => {
     if (scene.isDisposed) return;
     try {
-      await Promise.all([equipFighters(), equipScout()]);
+      await Promise.all([loadPotion(), equipScout(), equipWizard()]);
     } catch (error) {
       if (!scene.isDisposed) console.warn("Could not equip props", error);
     }

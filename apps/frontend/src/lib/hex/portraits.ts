@@ -8,7 +8,7 @@ const framing: Record<string, [number, number]> = {
   Cleric: [0.065, 0.43],
   Fighter: [0.028, 0.425],
   Ranger: [0.06, 0.46],
-  Mage: [0.06, 0.47],
+  Wizard: [0.06, 0.47],
   Imp: [0.07, 0.61],
   Brute: [0.12, 1.05],
 };
