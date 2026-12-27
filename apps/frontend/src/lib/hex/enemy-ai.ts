@@ -5,7 +5,7 @@ import { distance } from "./hex-grid";
 export function enemyAction(game: CombatManager): Command {
   const actor = game.active,
     target = game.targets()[0];
-  if (game.potionHealing && actor.hp <= actor.maxHP * game.config.enemyPotionThreshold)
+  if (game.potionHealingLimit && actor.hp <= actor.maxHP * game.config.enemyPotionThreshold)
     return { type: "potion" };
   // Spend the last action on directional shelter when a heavily penalized
   // attack is unlikely to hit and a ranged opponent threatens this position.
@@ -18,11 +18,17 @@ export function enemyAction(game: CombatManager): Command {
       for (const hero of game.turns.order) {
         if (
           hero.player === actor.player ||
-          hero.attack === "melee" ||
-          distance(hero.tile, actor.tile) > hero.range
+          (hero.attack === "melee" && !hero.divineBolt) ||
+          distance(hero.tile, actor.tile) > (hero.divineBolt?.range ?? hero.range)
         )
           continue;
-        const line = sight(game.grid, hero, actor, game.config);
+        const line = sight(
+          game.grid,
+          hero,
+          actor,
+          game.config,
+          hero.divineBolt ? "divine" : "attack",
+        );
         if (line.cover === "partial" && line.source && sources.includes(line.source))
           return { type: "cover", tile: line.source };
       }

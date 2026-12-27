@@ -13,11 +13,11 @@ export const modifier = (score: number) => Math.floor((score - 10) / 2);
 
 export const party = [
   {
-    name: "Knight",
+    name: "Fighter",
     progression: "fighter" as const,
     player: true,
     cell: [2, 5],
-    baseHP: 36,
+    baseHP: 10,
     armor: 3,
     attributes: {
       strength: 18,
@@ -65,7 +65,7 @@ export const party = [
     progression: "wizard" as const,
     player: true,
     cell: [2, 7],
-    baseHP: 20,
+    baseHP: 6,
     armor: 0,
     attack: "bolt" as const,
     attributes: {
@@ -82,7 +82,7 @@ export const party = [
     progression: "ranger" as const,
     player: true,
     cell: [3, 3],
-    baseHP: 24,
+    baseHP: 10,
     armor: 1,
     attack: "shot" as const,
     attributes: {
@@ -99,16 +99,15 @@ export const party = [
     progression: "cleric" as const,
     player: true,
     cell: [3, 9],
-    baseHP: 22,
-    armor: 2,
-    attack: "radiant" as const,
+    baseHP: 8,
+    armor: 0,
     attributes: {
-      strength: 12,
+      strength: 14,
       dexterity: 10,
       constitution: 14,
       intelligence: 10,
-      wisdom: 18,
-      charisma: 14,
+      wisdom: 16,
+      charisma: 12,
     },
   },
 ];
@@ -128,14 +127,19 @@ type AttributeGain = { stat: keyof Attributes; before: number; after: number };
 export function statsAtLevel(id: number, level: number, config: Rules) {
   const { baseHP, armor, progression, attack = "melee" as const } = party[id];
   const attributes = { ...party[id].attributes };
-  const { primary, range, label } = (
+  const {
+    primary: attackAttribute,
+    range,
+    label,
+  } = (
     {
       melee: { primary: "strength", range: config.range, label: "Attack" },
       bolt: { primary: "intelligence", range: config.fireBolt.range, label: "Fire Bolt" },
-      radiant: { primary: "wisdom", range: config.boltRange, label: "Holy Light" },
       shot: { primary: "dexterity", range: config.shotRange, label: "Pistol Shot" },
     } as const
   )[attack];
+  const divineBolt = progression === "cleric" ? config.divineBolt : undefined;
+  const primary: keyof Attributes = divineBolt ? "wisdom" : attackAttribute;
   let maxHP = baseHP + modifier(attributes.constitution);
   const hpGain = () =>
     progression
@@ -151,7 +155,13 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
     gain = after > before ? { stat, before, after } : null;
     maxHP += hpGain();
   }
-  const power = modifier(attributes[primary]);
+  const castingModifier =
+    attack === "bolt" || divineBolt ? modifier(attributes[primary]) : undefined;
+  const spellAttackBonus =
+    castingModifier === undefined ? undefined : castingModifier + config.proficiency;
+  const equipment = progression === "cleric" ? config.clericEquipment : undefined;
+  const dex = modifier(attributes.dexterity);
+  const attackPower = modifier(attributes[attackAttribute]);
   return {
     attributes,
     level,
@@ -159,14 +169,28 @@ export function statsAtLevel(id: number, level: number, config: Rules) {
     gain,
     hpPerLevel: hpGain(),
     maxHP,
-    ac: config.baseAC + modifier(attributes.dexterity) + armor,
+    equipment,
+    divineBolt,
+    proficiencyBonus: config.proficiency,
+    maxAP: config.actions,
+    initiativeBonus: dex,
+    speed: config.speed,
+    weaponDie:
+      attack === "bolt" ? config.fireBolt.die : (equipment?.weapon.die ?? config.weaponDie),
+    spellAttackBonus,
+    spellSaveDC: spellAttackBonus === undefined ? undefined : 8 + spellAttackBonus,
+    ac: equipment
+      ? equipment.armor.ac + Math.min(dex, equipment.armor.dexCap) + equipment.shield.ac
+      : config.baseAC + dex + armor,
     attack,
     attackName: label,
     range,
-    attackBonus: power + config.proficiency,
-    damageBonus: attack === "bolt" ? 0 : power,
+    attackBonus: attackPower + config.proficiency,
+    damageBonus: attack === "bolt" ? 0 : attackPower,
     maxMP:
-      attack === "bolt" || attack === "radiant" ? 10 + 2 * power + (level - 1) * (3 + power) : 0,
+      castingModifier === undefined
+        ? 0
+        : 10 + 2 * castingModifier + (level - 1) * (3 + castingModifier),
   };
 }
 
@@ -181,11 +205,10 @@ export function character(id: number, tile: HexTile, roll: number, config: Rules
     ...stats,
     hp: stats.maxHP,
     mp: stats.maxMP,
-    speed: config.speed,
-    initiative: roll + modifier(stats.attributes.dexterity),
-    weaponDie: stats.attack === "bolt" ? config.fireBolt.die : config.weaponDie,
+    initiative: roll + stats.initiativeBonus,
     ap: 0,
     potionCharges: 1,
+    channelDivinityCharges: party[id].progression === "cleric" ? 1 : 0,
     shelter: undefined as
       | { source: HexTile; position: HexTile; terrain: HexTile["terrain"] }
       | undefined,

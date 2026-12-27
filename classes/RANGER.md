@@ -1,0 +1,47 @@
+# Ranger
+
+This is the Ranger specification for Hex Tactics. The [combat rules](../COMBAT_RULES.md) govern shared actions, targeting and advancement.
+
+## Class Overview
+
+The Ranger is a Dexterity-based ranged combatant. Use Pistol Shot to conserve AP or Aimed Shot to improve accuracy against a difficult target.
+
+## Level 1 Default Attributes
+
+| STR     | DEX     | CON     | INT     | WIS     | CHA     |
+| ------- | ------- | ------- | ------- | ------- | ------- |
+| 12 (+1) | 18 (+4) | 14 (+2) | 10 (+0) | 14 (+2) | 10 (+0) |
+
+## Level 1 Derived Statistics
+
+| Statistic                     | Value                                      |
+| ----------------------------- | ------------------------------------------ |
+| Hit die and starting HP       | d10, 10 + 2 CON = 12                       |
+| Armor Class                   | 10 + 4 DEX + 1 armor = 15                  |
+| Initiative                    | 1d20 + 4                                   |
+| Speed and actions             | 6 hexes per Move, 3 AP per turn            |
+| Proficiency and ranged attack | +2 proficiency, +6 to hit before penalties |
+| Mana and spells               | 0 MP, no playable spells                   |
+
+## Starting Equipment and Proficiencies
+
+The starting loadout uses a pistol, a fixed +1 armor bonus and one Healing Potion per wave. The pistol uses the game's d8 weapon die and DEX proficiency.
+
+The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/ranger/) supplies the hit die and fixed HP gain. Its proficiency profile covers simple and martial weapons, light and medium armor, shields, and STR and DEX saves. Equipment restrictions and save proficiencies are not currently enforced. The pistol and its range are project choices.
+
+## Combat Actions
+
+| Action                                      | AP  | Range | Level 1 effect                                        |
+| ------------------------------------------- | --- | ----- | ----------------------------------------------------- |
+| Pistol Shot                                 | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
+| [Aimed Shot](../COMBAT_RULES.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
+
+Both shots use the current attack penalty and count as one attack. Aimed Shot adapts [Hunter's Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) to the hex cover system. It requires no prey designation. Heavy cover still increases AC and full cover blocks the shot.
+
+## Progression and Verification
+
+Follow [automatic leveling](../COMBAT_RULES.md#automatic-leveling) with DEX first, then CON. Add 6 plus the updated CON modifier on each victory.
+
+- At level 2, expect DEX 20, 20 HP, AC 16, +5 initiative and +7 to hit before aiming.
+- At level 3, expect CON 16 and 29 HP.
+- Check both shots against partial, heavy and full cover. Verify that replay restores the level 1 profile.

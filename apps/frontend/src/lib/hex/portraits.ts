@@ -6,7 +6,7 @@ import type { Scene } from "@babylonjs/core/scene";
 // Frame the head joint of each rig in its idle pose, including shoulders and headgear.
 const framing: Record<string, [number, number]> = {
   Cleric: [0.065, 0.43],
-  Knight: [0.028, 0.425],
+  Fighter: [0.028, 0.425],
   Ranger: [0.06, 0.46],
   Mage: [0.06, 0.47],
   Imp: [0.07, 0.61],

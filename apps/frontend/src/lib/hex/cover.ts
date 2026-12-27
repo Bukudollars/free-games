@@ -97,6 +97,8 @@ export function sight(
   }
   const ignored = cover === "partial" && ability === "aimed";
   const bonus =
-    ignored || attacker.attack === "melee" || cover === "none" ? 0 : config.coverBonus[cover];
+    ignored || (attacker.attack === "melee" && ability !== "divine") || cover === "none"
+      ? 0
+      : config.coverBonus[cover];
   return { cover, source, bonus, ignored };
 }

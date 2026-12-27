@@ -1,5 +1,5 @@
 import type { HexGrid, HexTile } from "./hex-grid";
-export type Mode = "move" | "attack" | null;
+export type Mode = "move" | "attack" | "divine" | null;
 export interface Highlights {
   selected?: HexTile;
   moves: Map<HexTile, number>;

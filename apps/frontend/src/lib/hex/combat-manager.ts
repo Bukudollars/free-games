@@ -3,7 +3,6 @@ import {
   attributeNames,
   type Character,
   character,
-  modifier,
   party,
   statsAtLevel,
 } from "./character";
@@ -55,6 +54,7 @@ export type Resolution =
       from: HexTile;
       to: HexTile;
       alternate: boolean;
+      divine?: boolean;
       missiles?: HexTile[];
       secondary?: { target: number; to: HexTile; damage: number; dead: boolean };
       damage: number;
@@ -79,7 +79,7 @@ export class CombatManager {
     readonly wave: 1 | 2 = 1,
     previous: readonly Character[] = [],
   ) {
-    const { columns, rows, radius, blocked, actions } = config;
+    const { columns, rows, radius, blocked } = config;
     this.grid = new HexGrid(columns, rows, radius);
     this.paths = new Pathfinder(this.grid);
     this.log.push(`Wave ${wave} of 2`);
@@ -97,7 +97,7 @@ export class CombatManager {
         unit.hp = unit.maxHP;
       }
       this.log.push(
-        `${unit.name} initiative · d20 (${roll}) + ${unit.initiative - roll} = ${unit.initiative}`,
+        `${unit.name} initiative · d20 (${roll}) + ${unit.initiativeBonus} = ${unit.initiative}`,
       );
       return unit;
     });
@@ -108,7 +108,7 @@ export class CombatManager {
         tile.terrain = config.terrain[`${column},${row}`];
       }
     }
-    this.turns = new TurnManager(this.units, actions);
+    this.turns = new TurnManager(this.units);
     this.announce();
   }
   get canAdvance() {
@@ -159,6 +159,14 @@ export class CombatManager {
         accepts: hostile,
       },
     ];
+    if (actor.divineBolt)
+      abilities.push({
+        type: "divine",
+        label: "Divine Bolt",
+        cost: this.config.attackCost,
+        range: actor.divineBolt.range,
+        accepts: hostile,
+      });
     const missile = this.config.missile;
     if (actor.attack === "bolt" && actor.mp >= missile.mp)
       abilities.push({
@@ -215,7 +223,7 @@ export class CombatManager {
         sight(this.grid, unit, target, this.config, type).cover !== "full",
     );
   }
-  get potionHealing() {
+  get potionHealingLimit() {
     const unit = this.active;
     if (
       this.result ||
@@ -225,10 +233,8 @@ export class CombatManager {
       unit.hp >= unit.maxHP
     )
       return 0;
-    return Math.min(
-      unit.maxHP - unit.hp,
-      Math.max(1, this.config.potionBase + modifier(unit.attributes.constitution)),
-    );
+    const { sides, bonus } = this.config.healingPotion;
+    return Math.min(unit.maxHP - unit.hp, 2 * sides + bonus);
   }
   get canDefend() {
     return !this.result && !this.active.defenseBonus && this.active.ap >= this.config.defendCost;
@@ -258,7 +264,7 @@ export class CombatManager {
             },
           ]
         : [];
-      if (this.potionHealing)
+      if (this.potionHealingLimit)
         actions.push({
           type: "potion",
           cost: this.config.potionCost,
@@ -372,13 +378,19 @@ export class CombatManager {
       event = command;
       this.log.push(`${unit.name} takes cover · heavy protection across hex ${command.tile.id}.`);
     } else if (command.type === "potion") {
-      const healed = this.potionHealing;
-      if (!healed) return null;
+      const limit = this.potionHealingLimit;
+      if (!limit) return null;
+      const { sides, bonus } = this.config.healingPotion;
+      const first = die(this.random, sides),
+        second = die(this.random, sides);
+      const healed = Math.min(limit, first + second + bonus);
       unit.hp += healed;
       unit.ap -= this.config.potionCost;
       unit.potionCharges--;
       event = { type: "potion" };
-      this.log.push(`${unit.name} drinks a potion · +${healed} HP (${unit.hp}/${unit.maxHP}).`);
+      this.log.push(
+        `${unit.name} drinks a potion · +${healed} HP (2d${sides} + ${bonus} = ${first} + ${second} + ${bonus} · ${unit.hp}/${unit.maxHP}).`,
+      );
     } else if (command.type === "defend") {
       if (!this.canDefend) return null;
       unit.ap -= this.config.defendCost;
@@ -446,15 +458,22 @@ export class CombatManager {
           alternate: unit.swings++ % 2 === 1,
           from,
           to: target.tile,
+          divine: command.type === "divine",
           damage: roll.damage,
           critical: roll.degree === "Critical success",
           dead: target.hp <= roll.damage,
         };
+        const damageType =
+          command.type === "divine"
+            ? " radiant"
+            : unit.attack === "bolt"
+              ? " fire"
+              : ` + ${stats.damageBonus}${unit.equipment ? ` ${unit.equipment.weapon.damageType}` : ""}`;
         const damage = roll.damage
-          ? ` · ${power ? "2" : ""}d${unit.weaponDie} (${roll.dice.join(" + ")})${unit.attack === "bolt" ? " fire" : ` + ${unit.damageBonus}`}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
+          ? ` · ${power ? "2" : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
           : " · miss";
         this.log.push(
-          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
+          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.equipment.weapon.name}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}`,
         );
         this.applyDamage(target, roll.damage);
       }
@@ -473,7 +492,7 @@ export class CombatManager {
       (event.type === "end" ||
         (unit.ap < Math.min(moveCost, attackCost) &&
           !this.canDefend &&
-          !this.potionHealing &&
+          !this.potionHealingLimit &&
           !this.coverSources().length))
     ) {
       this.turns.advance();

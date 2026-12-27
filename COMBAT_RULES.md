@@ -5,11 +5,10 @@ the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
 **Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Defend, Take Cover, Drink Potion, and End Turn.
-The Ranger's Pistol Shot and Cleric's Holy Light cost 1 AP and use DEX and WIS respectively.
+The Ranger's Pistol Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses STR and the equipped mace (1d6 + STR modifier bludgeoning).
 The Mage uses [Fire Bolt and Magic Missile](MAGIC_RULES.md#mage-spell-library).
 Fire Bolt costs 1 AP and 0 MP, uses INT for accuracy and deals 1d10 fire damage.
-Magic Missile costs 2 AP and 3 MP for three automatic force hits. Both have range 8. Holy Light
-uses the six-hex bolt range and alternates Suzie's embedded `SpellCast` and
+Magic Missile costs 2 AP and 3 MP for three automatic force hits. Both have range 8. The Cleric's [Divine Bolt](classes/CLERIC.md#cantrips-level-0) cantrip costs 1 AP and 0 MP, uses WIS for accuracy and deals 1d8 radiant damage at range 8. It alternates Suzie's embedded `SpellCast` and
 `Blessing` animations without adding a status effect. Other spells remain planned.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
@@ -147,8 +146,9 @@ Starting proficiency bonus is +2.
 ## Automatic Leveling
 
 - Heroes start each run at level 1. Award one level to every party member on each wave victory, including the final victory and fallen allies. Defeat and individual kills grant no levels.
-- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Knight uses Fighter (6), Mage uses Wizard (4), Ranger uses Ranger (6), and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/config.ts`.
-- Each victory automatically adds 2 to the hero's primary attack score up to 20 (Knight STR, Mage INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent victories raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
+- Starting HP equals the maximum class hit die plus the Constitution modifier. [Fighter](classes/FIGHTER.md) starts at 10 + 3 = 13, Mage (Wizard) at 6 + 1 = 7, Ranger at 10 + 2 = 12, and Cleric at 8 + 2 = 10.
+- Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Fighter uses 6, Mage uses Wizard (4), [Ranger](classes/RANGER.md) uses 6, and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/config.ts`.
+- Each victory automatically adds 2 to the hero's primary attack score up to 20 (Fighter STR, Mage INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent victories raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
 - Recalculate attack, damage, and AC from the new modifiers. Use updated DEX for the next initiative roll. Apply the new CON modifier to the current level's HP gain and future gains only. Preserve current HP and defeated status until the next wave restores the party to its new maximum. Keep enemy scaling independent.
 - Show automatic gains on victory and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
 - Keep leveling deterministic. No XP tracking, manual choices, or extra combat rolls are required.
@@ -211,8 +211,7 @@ validation, targeting and turn management rules to every action.
   without equipment. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316)
   with a fixed configurable bonus.
 - Drink Potion costs 1 AP. Every combatant starts each wave with one charge.
-  Stamina uses Constitution. Adapt the [Healing Potion](https://2e.aonprd.com/Equipment.aspx?ID=2943)
-  with fixed healing of 5 + CON modifier (minimum 1), capped at missing HP.
+  Roll 2d4+2 for the [Healing Potion](classes/CLERIC.md#starting-equipment) on confirmation, capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
 - Magic Missile is the first standard spell. Powerful spells are planned.
 

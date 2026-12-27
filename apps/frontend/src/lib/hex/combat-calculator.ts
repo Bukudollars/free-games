@@ -1,6 +1,6 @@
 import { armorClass, type Character } from "./character";
 import type { Rules } from "./config";
-export type Ability = "attack" | "power" | "aimed" | "missile";
+export type Ability = "attack" | "power" | "aimed" | "missile" | "divine";
 export type Random = () => number;
 export const die = (random: Random, sides: number) => 1 + Math.floor(random() * sides);
 const degrees = ["Critical failure", "Failure", "Success", "Critical success"] as const;
@@ -29,11 +29,21 @@ export function attackStats(
 ) {
   const penalty = attackPenalty(attacker, config);
   const aimBonus = ability === "aimed" ? config.aimedShotBonus : 0;
-  const modifier = attacker.attackBonus + aimBonus - penalty;
+  const bolt = ability === "divine" ? attacker.divineBolt : undefined;
+  const attackBonus =
+    bolt && attacker.spellAttackBonus !== undefined
+      ? attacker.spellAttackBonus
+      : attacker.attackBonus;
+  const damageBonus = bolt ? 0 : attacker.damageBonus;
+  const weaponDie = bolt?.die ?? attacker.weaponDie;
+  const modifier = attackBonus + aimBonus - penalty;
   const ac = armorClass(target) + bonus;
   const count = ability === "power" ? 2 : 1;
   return {
     penalty,
+    attackBonus,
+    damageBonus,
+    weaponDie,
     aimBonus,
     modifier,
     ac,
@@ -60,8 +70,8 @@ export function previewAttack(
     if (degree >= 2) hit += 5;
     if (degree === 3) critical += 5;
   }
-  const min = Math.max(1, stats.count + attacker.damageBonus);
-  const max = Math.max(1, stats.count * attacker.weaponDie + attacker.damageBonus);
+  const min = Math.max(1, stats.count + stats.damageBonus);
+  const max = Math.max(1, stats.count * stats.weaponDie + stats.damageBonus);
   return { ...stats, hit, critical, min, max };
 }
 export function calculateAttack(
@@ -77,10 +87,10 @@ export function calculateAttack(
   const total = roll + stats.modifier;
   const degree = stats.degree(roll);
   const dice =
-    degree >= 2 ? Array.from({ length: stats.count }, () => die(random, attacker.weaponDie)) : [];
+    degree >= 2 ? Array.from({ length: stats.count }, () => die(random, stats.weaponDie)) : [];
   const damageRoll = dice.reduce((sum, value) => sum + value, 0);
   const damage = damageRoll
-    ? Math.max(1, damageRoll + attacker.damageBonus) * (degree === 3 ? 2 : 1)
+    ? Math.max(1, damageRoll + stats.damageBonus) * (degree === 3 ? 2 : 1)
     : 0;
   return { roll, aimBonus, penalty, total, degree: degrees[degree], damageRoll, dice, damage };
 }

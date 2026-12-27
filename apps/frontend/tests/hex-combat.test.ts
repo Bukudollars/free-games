@@ -8,6 +8,85 @@ import { CombatManager } from "../src/lib/hex/combat-manager";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { distance, HexGrid, walkable } from "../src/lib/hex/hex-grid";
 
+it("derives the four level-one profiles from their class sheets", () => {
+  const game = new CombatManager(() => 0);
+  const heroes = game.units.filter((u) => u.player);
+  expect(heroes).toMatchObject([
+    {
+      name: "Fighter",
+      maxHP: 13,
+      ac: 16,
+      initiativeBonus: 3,
+      attackBonus: 6,
+      damageBonus: 4,
+      weaponDie: 8,
+      range: 1,
+      maxMP: 0,
+    },
+    {
+      name: "Mage",
+      maxHP: 7,
+      ac: 11,
+      initiativeBonus: 1,
+      attackBonus: 6,
+      damageBonus: 0,
+      weaponDie: 10,
+      range: 8,
+      maxMP: 18,
+      spellAttackBonus: 6,
+      spellSaveDC: 14,
+    },
+    {
+      name: "Ranger",
+      maxHP: 12,
+      ac: 15,
+      initiativeBonus: 4,
+      attackBonus: 6,
+      damageBonus: 4,
+      weaponDie: 8,
+      range: 8,
+      maxMP: 0,
+    },
+    {
+      name: "Cleric",
+      maxHP: 10,
+      ac: 16,
+      initiativeBonus: 0,
+      attackBonus: 4,
+      damageBonus: 2,
+      weaponDie: 6,
+      range: 1,
+      maxMP: 16,
+      spellAttackBonus: 5,
+      spellSaveDC: 13,
+    },
+  ]);
+  for (const hero of heroes) {
+    expect(hero).toMatchObject({
+      proficiencyBonus: 2,
+      maxAP: 3,
+      speed: 6,
+      initiative: 1 + hero.initiativeBonus,
+      hp: hero.maxHP,
+      mp: hero.maxMP,
+    });
+    if (!hero.maxMP) {
+      expect(hero.spellAttackBonus).toBeUndefined();
+      expect(hero.spellSaveDC).toBeUndefined();
+    }
+  }
+  expect(statsAtLevel(heroes[2].id, 2, game.config)).toMatchObject({
+    initiativeBonus: 5,
+    ac: 16,
+    attackBonus: 7,
+  });
+  expect(statsAtLevel(heroes[3].id, 2, game.config)).toMatchObject({
+    spellAttackBonus: 6,
+    spellSaveDC: 14,
+    attackBonus: 4,
+  });
+});
+
 it("round trips each axial center through world and pointer coordinates", () => {
   const grid = new HexGrid(9, 7, 1.25),
     layout = boardLayout(grid);
@@ -25,9 +104,9 @@ it("round trips each axial center through world and pointer coordinates", () => 
 
 it("matches A* to bounded movement costs and rejects illegal actions without spending AP", () => {
   const game = new CombatManager(seededRandom(1337)),
-    knight = game.active;
+    fighter = game.active;
   for (const [tile, cost] of game.reachable()) {
-    const path = game.paths.path(knight.tile, tile);
+    const path = game.paths.path(fighter.tile, tile);
     expect(path).toHaveLength(cost);
     expect(path?.every(walkable)).toBe(true);
     expect(cost).toBeLessThanOrEqual(6);
@@ -36,7 +115,7 @@ it("matches A* to bounded movement costs and rejects illegal actions without spe
     expect(game.execute({ type: "move", tile })).toBeNull();
     expect(game.execute({ type: "attack", tile })).toBeNull();
   }
-  expect(knight.ap).toBe(3);
+  expect(fighter.ap).toBe(3);
 });
 
 it("applies degree thresholds, natural shifts, minimum and doubled damage", () => {
@@ -85,6 +164,7 @@ it.each([
   [4480, "Victory"],
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
   const game = new CombatManager(seededRandom(seed));
+  expect(game.units.map((u) => u.maxHP)).toEqual([13, 11, 20, 7, 12, 10]);
   const initial = game.units.map(({ attackBonus, ac, speed, damageBonus }) => ({
     attackBonus,
     ac,
@@ -115,7 +195,7 @@ it.each([
     expect(next).toBeTruthy();
     if (!next) throw Error("Second wave unavailable");
     expect(game.units.map((u) => u.level)).toEqual([2, 1, 1, 2, 2, 2]);
-    expect(game.units.map((u) => u.maxHP)).toEqual([48, 11, 20, 26, 34, 31]);
+    expect(game.units.map((u) => u.maxHP)).toEqual([22, 11, 20, 12, 20, 17]);
     expect(game.execute({ type: "end" })).toBeNull();
     expect(game.log.filter((line) => line.includes("reached level 2"))).toHaveLength(4);
     expect(next.wave).toBe(2);
@@ -123,14 +203,15 @@ it.each([
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
     for (const unit of next.units) {
       const base = initial[unit.id];
-      const bonus = unit.player ? 1 : 0;
+      const bonus = unit.player && !unit.divineBolt ? 1 : 0;
       expect(unit).toMatchObject({
         speed: base.speed,
         attackBonus: base.attackBonus + bonus,
         damageBonus: unit.attack === "bolt" ? 0 : base.damageBonus + bonus,
         ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
       });
-      if (unit.player) expect(unit.attributes[unit.primary]).toBe(20);
+      if (unit.player)
+        expect(unit.attributes[unit.primary]).toBe(party[unit.id].attributes[unit.primary] + 2);
       expect(unit.attributes).not.toBe(game.units[unit.id].attributes);
       expect(unit.level).toBe(unit.player ? 2 : 1);
       if (unit.player) expect(unit.maxHP).toBe(game.units[unit.id].maxHP);
@@ -152,11 +233,15 @@ it.each([
     }
     expect(next.result).toBe("Victory");
     expect(next.units.map((u) => u.level)).toEqual([3, 1, 1, 3, 3, 3]);
-    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([58, 32, 43, 39]);
+    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([32, 18, 29, 24]);
     for (const hero of next.units.filter((u) => u.player)) {
-      expect(hero.attributes.constitution).toBe(party[hero.id].attributes.constitution + 2);
+      expect(hero.attributes.constitution).toBe(
+        party[hero.id].attributes.constitution +
+          (party[hero.id].attributes[hero.primary] === 18 ? 2 : 0),
+      );
       expect(hero.attributes[hero.primary]).toBe(20);
-      expect(hero.attackBonus).toBe(7);
+      expect(hero.attackBonus).toBe(hero.divineBolt ? 4 : 7);
+      if (hero.divineBolt) expect(hero.spellAttackBonus).toBe(7);
     }
     expect(next.nextWave()).toBeNull();
   }
@@ -170,13 +255,13 @@ it.each([
 
 it("lets the Mage attack at range without targeting allies or distant enemies", () => {
   const game = new CombatManager(seededRandom(4480));
-  const [knight, imp, brute, mage] = game.units;
+  const [fighter, imp, brute, mage] = game.units;
   game.execute({ type: "end" });
   game.execute({ type: "end" });
   expect(game.active).toBe(mage);
   expect(mage).toMatchObject({ attackBonus: 6, damageBonus: 0, weaponDie: 10, range: 8, ap: 3 });
   expect(game.targets()).toEqual([imp]);
-  for (const unit of [brute, knight])
+  for (const unit of [brute, fighter])
     expect(game.execute({ type: "attack", tile: unit.tile })).toBeNull();
   expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
     actor: mage.id,
@@ -187,11 +272,11 @@ it("lets the Mage attack at range without targeting allies or distant enemies", 
 
 it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
   const game = new CombatManager(() => 0);
-  const [knight, imp, brute, , ranger] = game.units;
+  const [fighter, imp, brute, , ranger] = game.units;
   expect(game.active).toBe(ranger);
   expect(ranger).toMatchObject({ attackBonus: 6, damageBonus: 4, range: 8, ap: 3, ac: 15 });
   expect(game.targets()).toContain(brute);
-  expect(game.execute({ type: "attack", tile: knight.tile })).toBeNull();
+  expect(game.execute({ type: "attack", tile: fighter.tile })).toBeNull();
   imp.tile.occupant = null;
   imp.tile = game.grid.tiles[143];
   imp.tile.occupant = imp.id;
@@ -203,23 +288,35 @@ it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
   expect(ranger.ap).toBe(2);
 });
 
-it("uses Wisdom for Holy Light and alternates casts across movement", () => {
+it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
   const game = new CombatManager(seededRandom(15));
   const [, imp, brute, , , cleric] = game.units;
   expect(game.active).toBe(cleric);
-  expect(cleric).toMatchObject({ range: 6, attackBonus: 6, damageBonus: 4, hp: 24, hpPerLevel: 7 });
-  expect(game.targets()).toEqual([imp]);
-  expect(game.execute({ type: "attack", tile: brute.tile })).toBeNull();
-  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
-    alternate: false,
-    damage: 16,
+  expect(cleric).toMatchObject({
+    range: 1,
+    attackBonus: 4,
+    damageBonus: 2,
+    weaponDie: 6,
+    spellAttackBonus: 5,
+    divineBolt: { range: 8, die: 8 },
   });
+  cleric.mp = 0;
+  expect(game.targets()).toEqual([]);
+  expect(game.targets("divine")).toEqual([imp]);
+  expect(game.preview(imp, "divine").stats).toMatchObject({ attackBonus: 5, min: 1, max: 8 });
+  expect(game.execute({ type: "divine", tile: brute.tile })).toBeNull();
+  expect(game.execute({ type: "divine", tile: imp.tile })).toMatchObject({
+    alternate: false,
+    divine: true,
+    damage: 8,
+  });
+  expect(cleric).toMatchObject({ ap: 2, mp: 0, attacks: 1 });
   expect(game.execute({ type: "move", tile: game.grid.tiles[78] })).toBeTruthy();
-  expect(game.execute({ type: "attack", tile: brute.tile })).toMatchObject({ alternate: true });
+  expect(game.execute({ type: "divine", tile: brute.tile })).toMatchObject({ alternate: true });
   expect(cleric.ap).toBe(0);
 });
 
-it("samples Suzie's embedded animation groups for consecutive Holy Light attacks", () => {
+it("samples Suzie's embedded animation groups for consecutive Divine Bolt attacks", () => {
   const play = vi.fn();
   const controller = new AnimationController(play);
   controller.ranged("radiant", 0.25, false);
@@ -252,29 +349,29 @@ it("caps attribute growth and keeps a new run independent of upgraded heroes", (
 
 it("reserves every move and the attack before offering an approach", () => {
   const game = new CombatManager(seededRandom(4480));
-  const knight = game.active;
+  const fighter = game.active;
   const imp = game.units[1];
   const [plan] = game.tileActions(imp.tile);
   expect(plan.cost).toBe(3);
   expect(plan.commands.map((c) => c.type)).toEqual(["move", "move", "attack"]);
-  expect(knight.ap).toBe(3);
-  expect(game.tileActions(knight.tile).map((a) => a.type)).toEqual(["defend"]);
-  expect(game.tileActions(game.grid.tiles.find((t) => t.blocked) as typeof knight.tile)).toEqual(
+  expect(fighter.ap).toBe(3);
+  expect(game.tileActions(fighter.tile).map((a) => a.type)).toEqual(["defend"]);
+  expect(game.tileActions(game.grid.tiles.find((t) => t.blocked) as typeof fighter.tile)).toEqual(
     [],
   );
-  knight.ap = 2;
+  fighter.ap = 2;
   expect(game.tileActions(imp.tile)).toEqual([]);
-  knight.ap = 3;
+  fighter.ap = 3;
   for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
-  expect(knight.ap).toBe(0);
-  expect(knight.attacks).toBe(1);
-  expect(distance(knight.tile, imp.tile)).toBe(1);
+  expect(fighter.ap).toBe(0);
+  expect(fighter.attacks).toBe(1);
+  expect(distance(fighter.tile, imp.tile)).toBe(1);
   expect(game.active).toBe(imp);
 });
 
 it("offers a precise landing and attack only with enough AP", () => {
   const game = new CombatManager(seededRandom(4480));
-  const knight = game.active;
+  const fighter = game.active;
   const imp = game.units[1];
   const [first, landing] = game.tileActions(imp.tile)[0].commands;
   if (landing.type !== "move") throw Error("Expected two moves");
@@ -283,31 +380,31 @@ it("offers a precise landing and attack only with enough AP", () => {
     ["move", 1],
     ["approach", 2],
   ]);
-  knight.ap = 1;
+  fighter.ap = 1;
   expect(game.tileActions(landing.tile).map((a) => a.type)).toEqual(["move"]);
   expect(game.tileActions(imp.tile)).toEqual([]);
-  knight.ap = 2;
+  fighter.ap = 2;
   game.execute(landing);
   expect(game.tileActions(imp.tile)).toMatchObject([{ type: "attack", cost: 1, path: [] }]);
 });
 
 it("Defend turns an exact hit into a miss until the defender's next turn", () => {
   const game = new CombatManager(seededRandom(4480));
-  const knight = game.active;
+  const fighter = game.active;
   const imp = game.units[1];
-  const roll = () => (knight.ac - imp.attackBonus - 1) / 20;
-  const strike = () => calculateAttack(imp, knight, game.config, roll).degree;
+  const roll = () => (fighter.ac - imp.attackBonus - 1) / 20;
+  const strike = () => calculateAttack(imp, fighter, game.config, roll).degree;
   expect(strike()).toBe("Success");
-  knight.attacks = 1;
+  fighter.attacks = 1;
   expect(game.execute({ type: "defend" })).toEqual({ type: "defend" });
   expect(game.execute({ type: "defend" })).toBeNull();
-  expect(knight).toMatchObject({ ap: 2, attacks: 1, defenseBonus: 2 });
-  expect(game.tileActions(knight.tile)).toEqual([]);
+  expect(fighter).toMatchObject({ ap: 2, attacks: 1, defenseBonus: 2 });
+  expect(game.tileActions(fighter.tile)).toEqual([]);
   for (let i = 0; i < game.units.length; i++) {
     expect(strike()).toBe("Failure");
     game.execute({ type: "end" });
   }
-  expect(game.active).toBe(knight);
+  expect(game.active).toBe(fighter);
   expect(strike()).toBe("Success");
   expect(game.canDefend).toBe(true);
 });
@@ -323,26 +420,66 @@ it("requires the full defense cost and advances on the last AP", () => {
   expect(game.active).not.toBe(actor);
 });
 
-it("scales potions with CON and refreshes only on a new wave", () => {
-  const game = new CombatManager(seededRandom(4480));
-  const knight = game.active;
+it("equips the Cleric and uses Strength for mace strikes", () => {
+  const random = vi.fn(seededRandom(15));
+  const game = new CombatManager(random);
+  const cleric = game.active;
+  expect(cleric).toMatchObject({
+    attributes: {
+      strength: 14,
+      dexterity: 10,
+      constitution: 14,
+      intelligence: 10,
+      wisdom: 16,
+      charisma: 12,
+    },
+    hp: 10,
+    mp: 16,
+    ac: 16,
+    spellSaveDC: 13,
+    attackBonus: 4,
+    channelDivinityCharges: 1,
+  });
+  const imp = game.units[1];
+  expect(game.execute({ type: "attack", tile: imp.tile })).toBeNull();
+  imp.tile.occupant = null;
+  const adjacent = game.grid.neighbors(cleric.tile).find((t) => !t.blocked && t.occupant === null);
+  if (!adjacent) throw Error("No adjacent tile");
+  imp.tile = adjacent;
+  imp.tile.occupant = imp.id;
+  random.mockReturnValue(0.5);
+  expect(game.execute({ type: "attack", tile: imp.tile })).toMatchObject({
+    damage: 6,
+    divine: false,
+  });
+  expect(cleric).toMatchObject({ ap: 2, attacks: 1, mp: 16 });
+});
+
+it("rolls 2d4+2 only on confirmed drinks and refreshes only on a new wave", () => {
+  const random = vi.fn(seededRandom(4480));
+  const game = new CombatManager(random);
+  random.mockClear().mockReturnValue(0.5);
+  const fighter = game.active;
   const drink = { type: "potion" } as const;
   expect(game.execute(drink)).toBeNull();
-  knight.hp -= 12;
-  expect(game.potionHealing).toBe(8);
-  knight.ap = 0;
+  fighter.hp -= 12;
+  expect(game.potionHealingLimit).toBe(10);
+  fighter.ap = 0;
   expect(game.execute(drink)).toBeNull();
-  knight.ap = 1;
-  knight.attacks = 1;
+  fighter.ap = 1;
+  fighter.attacks = 1;
+  expect(random).not.toHaveBeenCalled();
   expect(game.execute(drink)).toEqual(drink);
-  expect(knight).toMatchObject({ hp: knight.maxHP - 4, potionCharges: 0, ap: 0, attacks: 1 });
+  expect(random).toHaveBeenCalledTimes(2);
+  random.mockReturnValue(0);
+  expect(fighter).toMatchObject({ hp: fighter.maxHP - 4, potionCharges: 0, ap: 0, attacks: 1 });
   const imp = game.active;
   imp.hp = 1;
   expect(enemyAction(game)).toEqual(drink);
   game.execute(drink);
-  expect(imp.hp).toBe(6);
+  expect(imp.hp).toBe(5);
   for (let i = 1; i < game.units.length; i++) game.execute({ type: "end" });
-  expect(game.active).toBe(knight);
+  expect(game.active).toBe(fighter);
   expect(game.execute(drink)).toBeNull();
   game.result = "Victory";
   expect(game.nextWave()?.units.every((unit) => unit.potionCharges === 1)).toBe(true);
@@ -351,7 +488,7 @@ it("scales potions with CON and refreshes only on a new wave", () => {
 it("caps potion healing at missing HP", () => {
   const game = new CombatManager(seededRandom(4480));
   game.active.hp--;
-  expect(game.potionHealing).toBe(1);
+  expect(game.potionHealingLimit).toBe(1);
   game.execute({ type: "potion" });
   expect(game.active.hp).toBe(game.active.maxHP);
 });
@@ -388,7 +525,7 @@ it.each([0, 0.5, 0.99])(
 it("plans Power Attack from an enemy or a chosen landing and reserves the full cost", () => {
   const game = new CombatManager(seededRandom(10));
   while (!game.active.player) game.execute(enemyAction(game));
-  const knight = game.active;
+  const fighter = game.active;
   const brute = game.units[2];
   const landing = game.grid.tiles[27];
   for (const tile of [brute.tile, landing]) {
@@ -397,16 +534,16 @@ it("plans Power Attack from an enemy or a chosen landing and reserves the full c
     expect(option?.commands.map((c) => c.type)).toEqual(["move", "power"]);
     expect(option?.target).toBe(brute);
     if (tile === landing) expect(option?.path.at(-1)).toBe(tile);
-    knight.ap = 2;
+    fighter.ap = 2;
     expect(game.tileActions(tile).some((a) => a.type === "approach-power")).toBe(false);
     expect(game.tileActions(tile).some((a) => a.type === "approach")).toBe(true);
-    knight.ap = 3;
+    fighter.ap = 3;
   }
   const plan = game.tileActions(brute.tile).find((a) => a.type === "approach-power");
   if (!plan) throw Error("Missing approach");
   for (const command of plan.commands) expect(game.execute(command)).toBeTruthy();
-  expect(knight).toMatchObject({ ap: 0, attacks: 2 });
-  expect(distance(knight.tile, brute.tile)).toBe(1);
+  expect(fighter).toMatchObject({ ap: 0, attacks: 2 });
+  expect(distance(fighter.tile, brute.tile)).toBe(1);
 });
 
 it("Aimed Shot turns a near miss into a hit without changing pistol damage or later accuracy", () => {

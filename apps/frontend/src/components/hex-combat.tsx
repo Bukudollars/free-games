@@ -17,7 +17,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { seededRandom, testOptions } from "@/lib/arena-mode";
 import { boardLayout, type Mode } from "@/lib/hex/board";
-import { armorClass, attributeNames } from "@/lib/hex/character";
+import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
 import { attackPenalty } from "@/lib/hex/combat-calculator";
 import { CombatManager, type Command, type Resolution } from "@/lib/hex/combat-manager";
 import { protection } from "@/lib/hex/cover";
@@ -26,6 +26,9 @@ import { directions, type HexTile } from "@/lib/hex/hex-grid";
 import type { HexScene } from "@/lib/hex/scene";
 import { useGameDialog } from "./game-dialog";
 import { Button } from "./ui/button";
+
+const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
+const attributes = Object.keys(attributeNames) as (keyof typeof attributeNames)[];
 
 type Impact = Extract<Resolution, { type: "attack" }> & { id: number };
 
@@ -56,6 +59,7 @@ function snapshot(game: CombatManager) {
       .reverse()
       .map((text, index) => ({ text, id: game.log.length - index })),
     moves: game.reachable(),
+    divineTargets: game.targets("divine").map((u) => u.tile),
     targets: game.targets().map((u) => u.tile),
   };
 }
@@ -74,7 +78,9 @@ export function CombatUI({ close }: { close: () => void }) {
   const menuKey = menu?.potionOnly ? "potion" : menu?.tile.id;
   useEffect(() => {
     if (menuKey !== undefined)
-      menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>("button[data-preview]")
+        ?.focus({ preventScroll: true });
   }, [menuKey]);
   const [moving, setMoving] = useState<number>();
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -116,7 +122,8 @@ export function CombatUI({ close }: { close: () => void }) {
     preview?.target ??
     (canAct && !menu ? order.find((u) => !u.player && u.tile === hover) : undefined);
   const origin = preview?.path.at(-1) ?? active.tile;
-  const aim = foe && game.preview(foe, preview?.ability, origin);
+  const aim =
+    foe && game.preview(foe, preview?.ability ?? (mode === "divine" ? "divine" : "attack"), origin);
   const stats = aim?.stats;
   const focus = preview?.source ?? foe?.tile;
   const lineStart = layout.project(origin);
@@ -209,9 +216,11 @@ export function CombatUI({ close }: { close: () => void }) {
       moves: canAct ? moves : new Map(),
       targets: preview?.target
         ? [preview.target.tile, ...(preview.split ? [preview.split.tile] : [])]
-        : canAct && mode === "attack"
-          ? targets
-          : [],
+        : canAct && mode === "divine"
+          ? view.divineTargets
+          : canAct && mode === "attack"
+            ? targets
+            : [],
       hover: menu?.tile ?? (canAct ? hover : undefined),
       path,
     });
@@ -228,7 +237,9 @@ export function CombatUI({ close }: { close: () => void }) {
   }
   function confirm(tile?: HexTile) {
     if (!canAct) return;
-    setMenu(tile && game.tileActions(tile).length ? { tile, index: 0 } : undefined);
+    const actions = tile ? game.tileActions(tile) : [];
+    const index = mode === "divine" ? actions.findIndex((a) => a.ability === "divine") : 0;
+    setMenu(tile && actions.length ? { tile, index: Math.max(0, index) } : undefined);
     if (tile === active.tile) select(targets.length ? "attack" : "move");
   }
   function pick(event: { clientX: number; clientY: number }) {
@@ -240,11 +251,13 @@ export function CombatUI({ close }: { close: () => void }) {
     );
   }
   const penalty = attackPenalty(active, game.config);
+  const { sides, bonus } = game.config.healingPotion;
+  const potionDice = `2d${sides}+${bonus}`;
   const potionHint = !active.potionCharges
     ? "Potion used this wave"
     : active.hp === active.maxHP
       ? "Drink Potion · Already at full HP"
-      : `Drink Potion · +${game.potionHealing} HP · ${game.config.potionCost} AP`;
+      : `Drink Potion · ${potionDice} HP (up to ${game.potionHealingLimit}) · ${game.config.potionCost} AP`;
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const hint =
     result ??
@@ -270,17 +283,19 @@ export function CombatUI({ close }: { close: () => void }) {
                       ? `Confirm action · ${preview.cost} AP`
                       : busy
                         ? `${active.name} is acting…`
-                        : mode === "move"
-                          ? path.length
-                            ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                            : "Choose a blue hex to move"
-                          : mode === "attack"
-                            ? targets.length
-                              ? active.attack !== "melee"
-                                ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                                : "Choose a red target"
-                              : "No targets in range"
-                            : `Select the ${active.name} or choose an action`);
+                        : mode === "divine"
+                          ? `Divine Bolt · Cantrip · Range ${active.divineBolt?.range} · 0 MP`
+                          : mode === "move"
+                            ? path.length
+                              ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                              : "Choose a blue hex to move"
+                            : mode === "attack"
+                              ? targets.length
+                                ? active.attack !== "melee"
+                                  ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                                  : "Choose a red target"
+                                : "No targets in range"
+                              : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
@@ -467,7 +482,7 @@ export function CombatUI({ close }: { close: () => void }) {
                       key={u.id}
                       data-testid={`hex-unit-${u.id}`}
                       disabled={busy || !!result}
-                      aria-label={`${u.name}, ${u.hp} HP, ${u.ap} of ${game.config.actions} AP${u.defenseBonus ? ", defending" : ""}${protection(u) ? ", taking cover" : ""}`}
+                      aria-label={`${u.name}, ${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.defenseBonus ? ", defending" : ""}${protection(u) ? ", taking cover" : ""}`}
                       onPointerEnter={() => setHover(u.tile)}
                       onPointerLeave={() => setHover(undefined)}
                       onClick={() => confirm(u.tile)}
@@ -507,7 +522,7 @@ export function CombatUI({ close }: { close: () => void }) {
                         </span>
                       )}
                       <span aria-hidden="true" className="flex gap-0.5 py-0.5">
-                        {Array.from({ length: game.config.actions }, (_, i) => (
+                        {Array.from({ length: u.maxAP }, (_, i) => (
                           <span
                             key={String(i + 1)}
                             data-filled={i < u.ap}
@@ -549,7 +564,8 @@ export function CombatUI({ close }: { close: () => void }) {
                           variant={index === menu.index ? "default" : "secondary"}
                           className="h-auto min-h-7 shrink-0 justify-between whitespace-normal py-1 text-left"
                           data-testid={`hex-action-${choice.type}${choice.split ? "-split" : ""}`}
-                          onPointerEnter={highlight}
+                          data-preview={index === menu.index || undefined}
+                          onPointerMove={index === menu.index ? undefined : highlight}
                           onFocus={highlight}
                           onClick={() => void resolve(...choice.commands)}
                         >
@@ -560,7 +576,7 @@ export function CombatUI({ close }: { close: () => void }) {
                               : choice.type === "move"
                                 ? "Move"
                                 : choice.type === "potion"
-                                  ? `Drink Potion +${game.potionHealing} HP`
+                                  ? `Drink Potion · ${potionDice} HP`
                                   : choice.type === "defend"
                                     ? `Defend · +${game.config.defendBonus} AC`
                                     : `${choice.label} · ${choice.target?.name}`}
@@ -618,7 +634,7 @@ export function CombatUI({ close }: { close: () => void }) {
                           {aim.ignored ? "ignored (+0)" : `+${aim.bonus}`} · AC {stats.ac}
                         </div>
                         <div>
-                          Atk {active.attackBonus} + {stats.aimBonus} − {stats.penalty} ={" "}
+                          Atk {stats.attackBonus} + {stats.aimBonus} − {stats.penalty} ={" "}
                           {stats.modifier >= 0 ? "+" : ""}
                           {stats.modifier}
                         </div>
@@ -759,6 +775,20 @@ export function CombatUI({ close }: { close: () => void }) {
               <Swords />
               {active.attackName}
             </Button>
+            {active.divineBolt && (
+              <Button
+                size="sm"
+                variant={mode === "divine" ? "default" : "secondary"}
+                aria-pressed={mode === "divine"}
+                disabled={!canAct || !view.divineTargets.length}
+                onClick={() => {
+                  setMenu(undefined);
+                  select("divine");
+                }}
+              >
+                Divine Bolt
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -776,7 +806,7 @@ export function CombatUI({ close }: { close: () => void }) {
               data-testid="hex-potion"
               aria-label={`Drink Potion, ${active.potionCharges} remaining this wave`}
               title={potionHint}
-              disabled={!canAct || !game.potionHealing}
+              disabled={!canAct || !game.potionHealingLimit}
               className="gap-0.5"
               onClick={() => setMenu({ tile: active.tile, index: 0, potionOnly: true })}
             >
@@ -817,7 +847,7 @@ export function CombatUI({ close }: { close: () => void }) {
                 aria-label={`${active.ap} action points${preview ? `, costs ${preview.cost}` : ""}`}
                 className="flex gap-1"
               >
-                {Array.from({ length: game.config.actions }, (_, i) => (
+                {Array.from({ length: active.maxAP }, (_, i) => (
                   <Hexagon
                     key={String(i + 1)}
                     className={
@@ -871,10 +901,77 @@ export function CombatUI({ close }: { close: () => void }) {
             )}
           </div>
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
-            {active.attack === "melee" ? "Weapon" : active.attackName} 1d{active.weaponDie}
+            {active.equipment?.weapon.name ??
+              (active.attack === "melee" ? "Weapon" : active.attackName)}{" "}
+            1d{active.weaponDie}
             {active.attack === "bolt" ? " fire · 0 MP" : ` + ${active.damageBonus}`} · Penalty −
             {penalty}
           </div>
+          {active.divineBolt && (
+            <div className="text-xs">
+              Divine Bolt · Cantrip · 0 MP · {signed((active.spellAttackBonus ?? 0) - penalty)} to
+              hit · 1d
+              {active.divineBolt.die} radiant · Range {active.divineBolt.range}
+            </div>
+          )}
+          {active.player && (
+            <details className="text-xs" data-testid="hex-stats">
+              <summary className="cursor-pointer">Class stats</summary>
+              <dl className="my-2 grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
+                {attributes.map((key) => {
+                  const score = active.attributes[key];
+                  return (
+                    <div key={key} className="flex justify-between">
+                      <dt>{attributeNames[key]}</dt>
+                      <dd>
+                        {score} ({signed(modifier(score))})
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <p>
+                Proficiency {signed(active.proficiencyBonus)} · Initiative{" "}
+                {signed(active.initiativeBonus)}
+              </p>
+              <p>
+                {active.equipment?.weapon.name ?? active.attackName} · {signed(active.attackBonus)}{" "}
+                base · Range {active.range}
+              </p>
+              {active.spellAttackBonus !== undefined && (
+                <p>
+                  Spell attack {signed(active.spellAttackBonus)} · Save DC {active.spellSaveDC}
+                </p>
+              )}
+              {active.channelDivinityCharges > 0 && (
+                <p>Channel Divinity · {active.channelDivinityCharges} charge</p>
+              )}
+            </details>
+          )}
+          {active.equipment && (
+            <details className="text-xs" data-testid="hex-gear">
+              <summary className="cursor-pointer">
+                Equipment · {active.equipment.weapon.name}
+              </summary>
+              <div className="mt-1 space-y-1">
+                <p>
+                  {active.equipment.weapon.name} · 1d{active.equipment.weapon.die} +{" "}
+                  {active.damageBonus} {active.equipment.weapon.damageType}
+                </p>
+                <p>
+                  {active.equipment.armor.name} · AC {active.equipment.armor.ac} + DEX (max +
+                  {active.equipment.armor.dexCap})
+                </p>
+                <p>
+                  {active.equipment.shield.name} · +{active.equipment.shield.ac} AC
+                </p>
+                <p>{active.equipment.focus} · Divine focus</p>
+                <p>
+                  {game.config.healingPotion.name} × {active.potionCharges} · {potionDice} HP
+                </p>
+              </div>
+            </details>
+          )}
           <div className="border-t pt-2">
             <h4 className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">
               Initiative

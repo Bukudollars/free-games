@@ -1,5 +1,29 @@
 # Agent Development Instructions
 
+## Table of Contents
+
+1. [Environment](#environment)
+1. [Architecture](#architecture)
+1. [API documentation](#api-documentation)
+1. [Tool Selection](#tool-selection)
+1. [Workflow](#workflow)
+1. [Code Quality](#code-quality)
+1. [Validation](#validation)
+1. [Testing](#testing)
+1. [Security](#security)
+1. [Completion](#completion)
+1. [Frontend and UI Development](#frontend-and-ui-development)
+1. [Full-Stack Feature Development](#full-stack-feature-development)
+1. [Database Development](#database-development)
+1. [TanStack Query Conventions](#tanstack-query-conventions)
+1. [Development Services](#development-services)
+1. [Dependencies and Generated Files](#dependencies-and-generated-files)
+1. [Continuous Integration](#continuous-integration)
+1. [Agent Execution Boundaries](#agent-execution-boundaries)
+1. [shadcn Registry Compatibility](#shadcn-registry-compatibility)
+1. [Sandbox Compatibility](#sandbox-compatibility)
+1. [Gameplay Rules Documentation](#gameplay-rules-documentation)
+
 ## Environment
 
 - Node.js 24 LTS.
@@ -272,9 +296,32 @@ creation required by the Codex shell sandbox.
 - Keep approval requests narrowly scoped to the required task.
 - Report sandbox failures separately from application failures.
 
-## Turn-Based Combat System
+## Gameplay Rules Documentation
 
-Before working on Hex Tactics, read and follow [COMBAT_RULES.md](COMBAT_RULES.md).
-It is the authoritative specification for the combat simulation, UI, architecture,
-and tests. Update it alongside any user-approved combat rule changes.
-Rune Arena has separate rules.
+Before working on Hex Tactics, consult every document relevant to the change. Rune Arena uses separate rules.
+
+| File                               | Consult before working on                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [AGENTS.md](AGENTS.md)             | Project instructions, development conventions and documentation references                              |
+| [COMBAT_RULES.md](COMBAT_RULES.md) | Combat simulation, movement, initiative, attacks, cover, targeting, action economy, combat UI and tests |
+| [MAGIC_RULES.md](MAGIC_RULES.md)   | Shared spellcasting, MP, magical targeting, saving throws and spell resolution                          |
+| [Fighter](classes/FIGHTER.md)      | Fighter attributes, melee attacks, starting equipment and progression                                   |
+| [Ranger](classes/RANGER.md)        | Ranger attributes, pistol attacks, starting equipment and progression                                   |
+| [Mage](classes/MAGE.md)            | Mage attributes, abilities, proficiencies, progression and spells                                       |
+| [Cleric](classes/CLERIC.md)        | Cleric attributes, abilities, proficiencies, progression and spells                                     |
+
+- Read the relevant class file before implementing or changing class mechanics. Consult all affected references for changes spanning multiple systems.
+- Keep universal rules in the shared files and class abilities and spell libraries in their respective class files. Never grant another class's abilities implicitly. Divine Smite is reserved exclusively for the future Paladin.
+- When adding a playable class, follow the existing class structure in a dedicated file under `classes/` and update the [class documentation index](MAGIC_RULES.md#class-documentation-index).
+- Preserve established formulas and balancing values. Update affected documentation alongside explicitly requested gameplay changes. Check implementation status before assuming a documented feature exists.
+
+### Rules Precedence
+
+1. Explicit user instructions.
+2. Relevant class specification for class-specific exceptions.
+3. [Shared magic rules](MAGIC_RULES.md) for magical mechanics.
+4. [General combat rules](COMBAT_RULES.md) for combat mechanics.
+5. Established project-specific design decisions.
+6. External tabletop references.
+
+Follow the [research requirements](COMBAT_RULES.md#research-requirements) and [reference assignments](COMBAT_RULES.md#external-rules-references). Use [Archives of Nethys](https://2e.aonprd.com/) for tactical inspiration and verification and the [5e SRD](https://www.5esrd.com/) for numerical guidance. Preserve custom rules over tabletop equivalents.

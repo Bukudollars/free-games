@@ -3,10 +3,7 @@ export class TurnManager {
   readonly order: Character[];
   round = 1;
   private index = 0;
-  constructor(
-    units: Character[],
-    private actions: number,
-  ) {
+  constructor(units: Character[]) {
     this.order = [...units].sort(
       (a, b) =>
         b.initiative - a.initiative ||
@@ -19,7 +16,7 @@ export class TurnManager {
     return this.order[this.index];
   }
   private begin() {
-    this.active.ap = this.actions;
+    this.active.ap = this.active.maxAP;
     this.active.shelter = undefined;
     this.active.defenseBonus = 0;
     this.active.attacks = 0;

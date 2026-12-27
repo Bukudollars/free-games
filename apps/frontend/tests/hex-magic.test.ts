@@ -5,10 +5,10 @@ import { CombatManager } from "../src/lib/hex/combat-manager";
 function setup() {
   const random = vi.fn(seededRandom(1));
   const game = new CombatManager(random);
-  const [knight, imp, brute, mage, , cleric] = game.units;
+  const [fighter, imp, brute, mage, , cleric] = game.units;
   expect(game.active).toBe(mage);
   random.mockClear().mockReturnValue(0);
-  return { game, mage, imp, brute, knight, cleric, random };
+  return { game, mage, imp, brute, fighter, cleric, random };
 }
 it("casts Fire Bolt at zero mana, doubling only its fire die", () => {
   const { game, mage, imp, random } = setup();
@@ -23,9 +23,9 @@ it("casts Fire Bolt at zero mana, doubling only its fire die", () => {
   expect(random).toHaveBeenCalledTimes(2);
 });
 it("validates every missile target and pays once for three independent hits", () => {
-  const { game, mage, imp, brute, knight, random } = setup();
+  const { game, mage, imp, brute, fighter, random } = setup();
   const cast = { type: "missile", tile: imp.tile } as const;
-  expect(game.execute({ ...cast, split: knight.tile })).toBeNull();
+  expect(game.execute({ ...cast, split: fighter.tile })).toBeNull();
   expect(game.execute({ ...cast, split: brute.tile })).toBeNull();
   brute.tile.occupant = null;
   brute.tile = game.grid.tiles[91];
@@ -46,9 +46,9 @@ it("validates every missile target and pays once for three independent hits", ()
   expect(mage.mp).toBe(15);
 });
 it("restores the new caster maxima at victory and never from an individual kill", () => {
-  const { game, mage, imp, brute, cleric, knight } = setup();
-  expect(knight.maxMP).toBe(0);
-  expect(cleric.maxMP).toBe(18);
+  const { game, mage, imp, brute, cleric, fighter } = setup();
+  expect(fighter.maxMP).toBe(0);
+  expect(cleric.maxMP).toBe(16);
   imp.hp = 1;
   game.execute({ type: "missile", tile: imp.tile });
   expect(mage.mp).toBe(15);
@@ -60,7 +60,8 @@ it("restores the new caster maxima at victory and never from an individual kill"
   for (let i = 0; i < game.turns.order.length; i++) game.execute({ type: "end" });
   game.execute({ type: "missile", tile: brute.tile });
   expect(game.result).toBe("Victory");
-  for (const unit of [mage, cleric]) expect(unit).toMatchObject({ mp: 28, maxMP: 28 });
+  expect(mage).toMatchObject({ mp: 28, maxMP: 28 });
+  expect(cleric).toMatchObject({ mp: 25, maxMP: 25 });
   expect(game.nextWave()?.units[mage.id].mp).toBe(28);
 });
 

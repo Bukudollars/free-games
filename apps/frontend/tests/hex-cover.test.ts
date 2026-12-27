@@ -83,16 +83,16 @@ it("rejects full cover before spending or rolling and finds an unobstructed land
 
 it("blocks adjacent melee across solid edges for both players and AI", () => {
   const game = new CombatManager(seededRandom(4480));
-  const knight = game.active,
+  const fighter = game.active,
     imp = game.units[1];
   imp.tile.occupant = null;
-  imp.tile = game.grid.neighbors(knight.tile)[0];
+  imp.tile = game.grid.neighbors(fighter.tile)[0];
   imp.tile.occupant = imp.id;
-  knight.tile.solidEdges = [imp.tile.id];
+  fighter.tile.solidEdges = [imp.tile.id];
   expect(game.execute({ type: "power", tile: imp.tile })).toBeNull();
   game.execute({ type: "end" });
   expect(game.active).toBe(imp);
-  expect(game.targets()).not.toContain(knight);
+  expect(game.targets()).not.toContain(fighter);
   expect(enemyAction(game).type).not.toBe("attack");
 });
 
@@ -128,10 +128,10 @@ it("uses the last enemy AP to shelter from an incoming shot instead of a low-odd
   game.execute({ type: "end" });
   const imp = game.active;
   const ranger = game.units[4];
-  const knight = game.units[0];
+  const fighter = game.units[0];
   for (const [actor, column] of [
     [imp, 4],
-    [knight, 5],
+    [fighter, 5],
     [ranger, 0],
   ] as const) {
     actor.tile.occupant = null;
