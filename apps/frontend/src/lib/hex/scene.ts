@@ -247,7 +247,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     if (
       event.type === "cover" ||
       event.type === "end" ||
-      event.type === "defend" ||
+      event.type === "raiseShield" ||
       event.type === "potion"
     )
       return Promise.resolve();
@@ -256,7 +256,12 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
       animation = controllers[actor];
     const origin = position(event.from);
     const route =
-      event.type === "move" ? [origin, ...event.path.map(position)] : [origin, position(event.to)];
+      event.type === "move"
+        ? [origin, ...event.path.map(position)]
+        : [
+            origin,
+            position(event.type === "attack" && event.direction ? event.direction : event.to),
+          ];
     const spell =
       event.type === "attack" && event.spellId ? config.spells[event.spellId] : undefined;
     const attack = spell

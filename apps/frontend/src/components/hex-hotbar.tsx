@@ -59,7 +59,7 @@ const icons: Record<SlotId, LucideIcon> = {
   heal: HeartPulse,
   cure: Cross,
   switch: ArrowLeftRight,
-  defend: Shield,
+  raiseShield: Shield,
   cover: ShieldHalf,
   potion: FlaskRound,
 };

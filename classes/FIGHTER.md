@@ -27,7 +27,7 @@ The Fighter is a Strength-based front-line combatant. Close to one hex, then cho
 
 The Fighter starts with a one-handed [longsword](https://roll20.net/compendium/dnd5e/Longsword) (1d8 + STR slashing), chain mail (AC 16 without DEX), a shield (+2 AC), two handaxes, an explorer’s pack and one Healing Potion action charge per encounter.
 
-The secondary set uses a greatsword (2d6 + STR slashing, 3d6 + STR for Power Attack). Switching to it removes the shield and ends Defend, leaving AC 16.
+The secondary set uses a greatsword (2d6 + STR slashing, 3d6 + STR for Power Attack). Switching to it removes the shield and ends Raise Shield, leaving AC 16.
 
 The [2014 Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die and fixed HP gain. Its proficiency profile covers simple and martial weapons, light through heavy armor, shields, and STR and CON saves. Equipment restrictions and save proficiencies are not currently enforced. Do not add a second proficiency bonus to attacks.
 

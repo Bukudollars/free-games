@@ -12,7 +12,7 @@ function setup(seed: number) {
   return { game, actor: game.active, random, slot };
 }
 it.each([
-  [4480, "fighter", ["move", "attack", "power", "switch", "defend", "cover", "potion"]],
+  [4480, "fighter", ["move", "attack", "power", "switch", "raiseShield", "cover", "potion"]],
   [
     1,
     "wizard",
@@ -41,7 +41,7 @@ it.each([
       "sacredFlame",
       "resistance",
       "switch",
-      "defend",
+      "raiseShield",
       "cover",
       "potion",
     ],
@@ -70,10 +70,10 @@ it("distinguishes an affordable approach from an unreachable feat and an AP shor
   expect(slot("attack")?.targets?.get(game.units[1].tile)).toBe(3);
   expect(slot("power")?.reason).toBeTruthy();
   expect(slot("cover")?.reason).toMatch(/crate/);
-  game.execute({ type: "defend" });
-  expect(slot("defend")?.reason).toMatch(/Already defending/);
+  game.execute({ type: "raiseShield" });
+  expect(slot("raiseShield")?.reason).toMatch(/Shield already raised/);
   game.execute({ type: "switch", set: 2 });
-  expect(slot("defend")).toBeUndefined();
+  expect(slot("raiseShield")).toBeUndefined();
   expect(slot("attack")?.label).toBe("Greatsword");
   expect(slot("power")?.reason).toMatch(/Needs 2 AP/);
   expect(actor.ap).toBe(1);

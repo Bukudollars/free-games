@@ -116,7 +116,7 @@ These are default starting attributes and must remain configurable.
 
 The secondary set uses a light crossbow (1d8 + DEX piercing, range 8) without the shield, for AC 14. Switching preserves divine spells.
 
-Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`. The equipped shield enables [Defend](../COMBAT_RULES.md#action-economy) for 1 AP, temporarily raising AC to 18.
+Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`. The equipped shield enables [Raise Shield](../COMBAT_RULES.md#action-economy) for 1 AP, temporarily raising AC to 18.
 
 ## Divine Spellcasting
 

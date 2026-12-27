@@ -87,7 +87,7 @@ export function WeaponSets({
           const { weapon, shield, offHand } = profile.equipment;
           const Icon = profile.attack === "shot" ? BowArrow : Swords;
           const abilities = [
-            shield && "Defend",
+            shield && "Raise Shield",
             ...profile.featIds
               .filter((id) => game.config.feats[id].weapon === profile.attack)
               .map((id) => game.config.feats[id].name),
@@ -140,8 +140,8 @@ export function WeaponSets({
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         Switching keeps your attack penalty and cover.{" "}
-        {unit.defenseBonus > 0 && !preview?.profile.equipment?.shield
-          ? "Removing the shield ends Defend."
+        {unit.raisedShieldBonus > 0 && !preview?.profile.equipment?.shield
+          ? "Removing the shield ends Raise Shield."
           : unit.spellIds.length
             ? "Learned spells remain available."
             : ""}

@@ -105,7 +105,7 @@ Do not execute a short rest followed by a long rest when only a long rest is req
 | Experience points           | Unchanged      | Unchanged           |
 | Currency                    | Unchanged      | Unchanged           |
 
-Both rests reset AP outside combat. Normal AP refresh at turn start always applies independently. Raise Shield includes the shield defense action (Defend). Temporary effects follow their explicit durations. Entries for future mechanics describe handling only when available.
+Both rests reset AP outside combat. Normal AP refresh at turn start always applies independently. Temporary effects follow their explicit durations. Entries for future mechanics describe handling only when available.
 
 Specific abilities and conditions may explicitly override their normal recovery behavior.
 

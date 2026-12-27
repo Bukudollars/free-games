@@ -8,21 +8,21 @@ it("previews without mutation and switches shield, dice and reach without resett
   const game = new CombatManager(rng);
   const hero = game.active;
   hero.attacks = 1;
-  game.execute({ type: "defend" });
+  game.execute({ type: "raiseShield" });
   rng.mockClear();
   expect(game.switchPreview(hero.id, 2)?.profile).toMatchObject({
     weaponDice: 2,
     weaponDie: 6,
     ac: 16,
-    defenseBonus: 0,
+    raisedShieldBonus: 0,
   });
-  expect(hero).toMatchObject({ ap: 2, ac: 18, defenseBonus: 2 });
+  expect(hero).toMatchObject({ ap: 2, ac: 18, raisedShieldBonus: 2 });
   game.execute({ type: "switch", set: 2 });
-  expect(hero).toMatchObject({ ap: 1, ac: 16, defenseBonus: 0, attacks: 1 });
-  expect(game.canDefend).toBe(false);
+  expect(hero).toMatchObject({ ap: 1, ac: 16, raisedShieldBonus: 0, attacks: 1 });
+  expect(game.canRaiseShield).toBe(false);
   expect(game.preview(game.units[1], "power").stats).toMatchObject({ count: 3, penalty: 5 });
   game.execute({ type: "switch", set: 1 });
-  expect(hero).toMatchObject({ ap: 0, ac: 18, defenseBonus: 0, attacks: 1 });
+  expect(hero).toMatchObject({ ap: 0, ac: 18, raisedShieldBonus: 0, attacks: 1 });
   expect(game.active).not.toBe(hero);
   expect(rng).not.toHaveBeenCalled();
 });

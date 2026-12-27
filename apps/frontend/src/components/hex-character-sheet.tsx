@@ -124,7 +124,7 @@ function Profile({
             </span>
           )
         )}
-        {unit.defenseBonus > 0 && <span>Defending (+{unit.defenseBonus} AC)</span>}
+        {unit.raisedShieldBonus > 0 && <span>Shield raised (+{unit.raisedShieldBonus} AC)</span>}
         {protection(unit) && <span>Taking cover</span>}
       </div>
       {statusDetails(unit, config, party).map((e) => (
@@ -191,8 +191,8 @@ function Profile({
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
             {unit.equipment?.shield && (
-              <Entry name="Defend" cost={`${config.defendCost} AP`}>
-                Raise {unit.equipment.shield.name} for +{config.defendBonus} AC until your next
+              <Entry name="Raise Shield" cost={`${config.raiseShieldCost} AP`}>
+                Raise {unit.equipment.shield.name} for +{config.raiseShieldBonus} AC until your next
                 turn.
               </Entry>
             )}

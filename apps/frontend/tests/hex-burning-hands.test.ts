@@ -70,3 +70,22 @@ it("applies natural save shifts, halves down and resolves typed defenses after s
   expect(game.execute({ type: "fireBolt", tile: imp.tile })).toMatchObject({ damage: 0 });
   expect(imp.hp).toBe(imp.maxHP);
 });
+
+it("aims from a fixed center through empty ground and rejects unaffordable or occupied centers", () => {
+  const { game, wizard, imp, random } = setup();
+  const aim = game.grid.cell(6, 7);
+  const center = game.grid.cell(2, 6);
+  if (!aim || !center) throw Error("Missing tile");
+  expect(game.coneCenters().get(wizard.tile)).toBe(2);
+  expect(game.conePlan(imp.tile, aim)).toBeUndefined();
+  expect(game.conePlan(wizard.tile, wizard.tile)).toBeUndefined();
+  expect(game.conePlan(center, imp.tile)).toMatchObject({ cost: 3, mp: 3 });
+  wizard.ap = 2;
+  expect(game.conePlan(center, imp.tile)).toBeUndefined();
+  const plan = game.conePlan(wizard.tile, aim);
+  expect(plan).toMatchObject({ cost: 2, path: [] });
+  expect(random).not.toHaveBeenCalled();
+  if (!plan) throw Error("Missing plan");
+  expect(game.execute(plan.commands[0])).toMatchObject({ type: "attack", direction: aim });
+  expect(wizard).toMatchObject({ ap: 0, mp: 15 });
+});

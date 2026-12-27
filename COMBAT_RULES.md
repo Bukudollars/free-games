@@ -4,7 +4,7 @@ This document is the authoritative design specification for Hex Tactics. Apply i
 the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
-**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Defend, Take Cover, Drink Potion, and End Turn.
+**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Raise Shield, Take Cover, Drink Potion, and End Turn.
 The Ranger's Longbow Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses STR and the equipped mace (1d6 + STR modifier bludgeoning).
 See the playable [Wizard](classes/WIZARD.md) and [Cleric](classes/CLERIC.md) loadouts.
 The playable bolts scale by power tier. Proficiency follows the bounded accuracy table. Weapon Mastery and upcasting remain design targets.
@@ -18,7 +18,7 @@ through the initiative order within that combat.
 
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
-game offers Defend (Raise Shield) only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
+game offers Raise Shield only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
 Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and proficiency checks are approved
 design, pending implementation. [Future feats](#future-weapon-switching-feats)
 are proposals only.
@@ -335,7 +335,7 @@ validation, targeting and turn management rules to every action.
 - Invalid or cancelled actions do not consume AP.
 - Action costs must be configurable.
 - All switch and configured draw rows are alternatives for a single [transition](#switch-resolution). Never sum their costs. Drop and retrieval are separate interactions.
-- Defend (Raise Shield) requires an active, usable shield. The Fighter and Cleric start with shields. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](#active-equipment-and-shields) for the separate passive bonus.
+- Raise Shield requires an active, usable shield. The Fighter and Cleric start with shields. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](#active-equipment-and-shields) for the separate passive bonus.
 - Drink Potion costs 1 AP. The prototype grants each combatant one action charge at encounter start. This allowance is independent of resting and does not restock inventory.
   Roll 2d4+2 for the [Healing Potion](classes/CLERIC.md#starting-equipment) on confirmation, capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
@@ -360,7 +360,7 @@ These illustrative sets neither define starting gear nor add classes.
 
 ### Starting equipment
 
-**Current implementation.** Each class assigns [equipment](apps/frontend/src/lib/hex/equipment.ts) by item ID. Use weapon dice and damage type for basic weapon attacks and compatible feats. Use STR for melee and DEX for bows. The Wizard attacks in melee with a quarterstaff and casts learned spells independently. A shield adds its bonus to the armor calculation independently of Defend. Chain mail excludes DEX, scale mail caps the bonus at +2, and leather or unarmored defense uses full DEX. The Fighter, Ranger and Cleric have a greatsword, paired shortswords and light crossbow respectively as secondary sets. The Wizard has only the staff equipped. Switching changes the basic attack but preserves learned spells. Prepared weapons use the class proficiency bonus. No ammunition tracking or extra off-hand attacks.
+**Current implementation.** Each class assigns [equipment](apps/frontend/src/lib/hex/equipment.ts) by item ID. Use weapon dice and damage type for basic weapon attacks and compatible feats. Use STR for melee and DEX for bows. The Wizard attacks in melee with a quarterstaff and casts learned spells independently. A shield adds its bonus to the armor calculation independently of Raise Shield. Chain mail excludes DEX, scale mail caps the bonus at +2, and leather or unarmored defense uses full DEX. The Fighter, Ranger and Cleric have a greatsword, paired shortswords and light crossbow respectively as secondary sets. The Wizard has only the staff equipped. Switching changes the basic attack but preserves learned spells. Prepared weapons use the class proficiency bonus. No ammunition tracking or extra off-hand attacks.
 
 ### Combat and wave boundaries
 
@@ -1042,7 +1042,7 @@ Keep item instances distinct from reusable definitions. Centralize the two-set l
 ### Dependencies and documentation differences
 
 - [Shared spell attacks](MAGIC_RULES.md#spell-attack-rolls) include the [ranged adjustment](#ranged-attacks-in-melee) once for eligible rolls. Keep spell attack bonuses and save DCs intact.
-- Defend requires a physical shield. The separate Shield spell neither grants nor requires Defend.
+- Raise Shield requires a physical shield. The separate Shield spell neither grants nor requires Raise Shield.
 - [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) sheets describe current loadouts and unenforced restrictions. Their listed bonuses assume proficient starting weapons and no situational penalties. The [Wizard](classes/WIZARD.md) specifies no further weapon proficiencies. Resolve missing grants explicitly before enforcement. Preserve class-specific abilities and spell access.
 - Still open are owned item instance tracking, battlefield item persistence and retrieval range, how to redraw a missing weapon in the active set without self-switching, finesse attribute selection and off-hand attack rules. Dual wielding alone grants no extra attack. No switch may conjure a missing item.
 

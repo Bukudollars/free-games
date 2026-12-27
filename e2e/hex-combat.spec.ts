@@ -271,9 +271,9 @@ test("a fallen Fighter recovers, receives both spells and acts in wave two", asy
   await end.click();
   await expect(turn).toContainText("Fighter");
   await expect(fighter).toHaveAccessibleName(/11 HP, 3 of 3 AP/);
-  await page.getByTestId("hex-defend").click();
-  await page.getByTestId("hex-action-defend").press("Enter");
-  await expect(fighter).toHaveAccessibleName(/11 HP, 2 of 3 AP, defending/);
+  await page.getByTestId("hex-raiseShield").click();
+  await page.getByTestId("hex-action-raiseShield").press("Enter");
+  await expect(fighter).toHaveAccessibleName(/11 HP, 2 of 3 AP, shield raised/);
 });
 
 test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen changes", async ({
@@ -429,34 +429,34 @@ test("Hex Tactics previews and cancels a full approach before committing", async
   await expect(page.getByTestId("hex-log")).toContainText("Fighter · Longsword → Imp");
 });
 
-test("Hex Tactics previews, cancels and confirms Defend", async ({ page }) => {
+test("Hex Tactics previews, cancels and confirms Raise Shield", async ({ page }) => {
   await openSkirmish(page, 4480);
   await launchBattle(page);
   const fighter = page.getByTestId("hex-unit-0");
-  const defend = page.getByTestId("hex-defend");
-  await defend.click();
+  const raiseShield = page.getByTestId("hex-raiseShield");
+  await raiseShield.click();
   await expect(fighter.locator("[data-cost=true]")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(fighter).toHaveAccessibleName(/3 of 3 AP/);
   await fighter.click();
-  await page.getByTestId("hex-action-defend").click();
-  await expect(defend).toBeDisabled();
-  await expect(fighter).toHaveAccessibleName(/2 of 3 AP, defending/);
-  await expect(page.getByTestId("hex-log")).toContainText("Fighter defends · +2 AC");
+  await page.getByTestId("hex-action-raiseShield").click();
+  await expect(raiseShield).toBeDisabled();
+  await expect(fighter).toHaveAccessibleName(/2 of 3 AP, shield raised/);
+  await expect(page.getByTestId("hex-log")).toContainText("Fighter uses Raise Shield · +2 AC");
   await page.getByRole("button", { name: "End Turn" }).click();
   await expect(page.getByTestId("hex-turn")).toContainText("Wizard");
-  await expect(fighter).toHaveAccessibleName(/defending/);
-  await expect(defend).toHaveCount(0);
+  await expect(fighter).toHaveAccessibleName(/shield raised/);
+  await expect(raiseShield).toHaveCount(0);
   const end = page.getByRole("button", { name: "End Turn" });
   await end.click();
   await expect(page.getByTestId("hex-turn")).toContainText("Ranger");
-  await expect(defend).toHaveCount(0);
+  await expect(raiseShield).toHaveCount(0);
   await end.click();
   await expect(page.getByTestId("hex-turn")).toContainText("Cleric");
-  await expect(defend).toBeEnabled();
-  await defend.click();
-  await page.getByTestId("hex-action-defend").click();
-  await expect(page.getByTestId("hex-log")).toContainText("Cleric defends · +2 AC (18)");
+  await expect(raiseShield).toBeEnabled();
+  await raiseShield.click();
+  await page.getByTestId("hex-action-raiseShield").click();
+  await expect(page.getByTestId("hex-log")).toContainText("Cleric uses Raise Shield · +2 AC (18)");
 });
 
 test("Hex Tactics previews and spends one potion charge", async ({ page }) => {

@@ -3,7 +3,7 @@ import type { CombatManager } from "./combat-manager";
 import type { HexTile } from "./hex-grid";
 import { isHealing, isSupport, spellDetail } from "./spells";
 
-export type SlotId = Ability | "move" | "switch" | "defend" | "cover" | "potion";
+export type SlotId = Ability | "move" | "switch" | "raiseShield" | "cover" | "potion";
 export interface ActionSlot {
   id: SlotId;
   name: string;
@@ -100,6 +100,7 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
       });
       continue;
     }
+    if (spell.kind === "cone") plans.set(id, game.coneCenters());
     targeted(id, {
       name: spell.name,
       buttonId: spell.kind === "healing" ? spell.buttonId : id,
@@ -124,12 +125,12 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
   }
   if (actor.equipment?.shield)
     add({
-      id: "defend",
-      name: "Defend",
+      id: "raiseShield",
+      name: "Raise Shield",
       group: "utility",
-      ap: rules.defendCost,
-      detail: `+${rules.defendBonus} AC until next turn`,
-      reason: game.canDefend ? undefined : "Already defending",
+      ap: rules.raiseShieldCost,
+      detail: `+${rules.raiseShieldBonus} AC until next turn`,
+      reason: game.canRaiseShield ? undefined : "Shield already raised",
     });
   add({
     id: "cover",

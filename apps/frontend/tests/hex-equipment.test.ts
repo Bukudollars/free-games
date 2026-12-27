@@ -55,7 +55,7 @@ it("derives attacks and defenses from shared items without granting feats", () =
   expect(statsAtLevel(4, 1, rules).weaponDie).toBe(8);
 });
 
-it("grants Defend from the equipped shield independently of class", () => {
+it("grants Raise Shield from the equipped shield independently of class", () => {
   const config = structuredClone(rules);
   delete config.classes.fighter.equipment.shield;
   config.classes.wizard.equipment.shield = "shield";
@@ -63,11 +63,11 @@ it("grants Defend from the equipped shield independently of class", () => {
   for (let i = 0; i < game.units.length; i++) {
     const actor = game.active;
     const eligible = actor.classId === "wizard" || actor.classId === "cleric";
-    expect(game.canDefend).toBe(eligible);
-    expect(game.tileActions(actor.tile).some((a) => a.type === "defend")).toBe(eligible);
+    expect(game.canRaiseShield).toBe(eligible);
+    expect(game.tileActions(actor.tile).some((a) => a.type === "raiseShield")).toBe(eligible);
     const before = armorClass(actor);
-    const result = game.execute({ type: "defend" });
-    expect(result).toEqual(eligible ? { type: "defend" } : null);
+    const result = game.execute({ type: "raiseShield" });
+    expect(result).toEqual(eligible ? { type: "raiseShield" } : null);
     expect(actor.ap).toBe(eligible ? 2 : 3);
     expect(armorClass(actor)).toBe(before + (eligible ? 2 : 0));
     game.execute({ type: "end" });

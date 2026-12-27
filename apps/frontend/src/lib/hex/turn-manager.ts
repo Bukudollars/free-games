@@ -19,7 +19,7 @@ export class TurnManager {
   private begin() {
     this.active.ap = this.active.maxAP;
     this.active.shelter = undefined;
-    this.active.defenseBonus = 0;
+    this.active.raisedShieldBonus = 0;
     this.active.attacks = 0;
   }
   remove(unit: Character) {

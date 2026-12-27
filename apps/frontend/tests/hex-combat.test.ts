@@ -370,7 +370,7 @@ it("reserves every move and the attack before offering an approach", () => {
   expect(plan.cost).toBe(3);
   expect(plan.commands.map((c) => c.type)).toEqual(["move", "move", "attack"]);
   expect(fighter.ap).toBe(3);
-  expect(game.tileActions(fighter.tile).map((a) => a.type)).toEqual(["defend"]);
+  expect(game.tileActions(fighter.tile).map((a) => a.type)).toEqual(["raiseShield"]);
   expect(game.tileActions(game.grid.tiles.find((t) => t.blocked) as typeof fighter.tile)).toEqual(
     [],
   );
@@ -403,7 +403,7 @@ it("offers a precise landing and attack only with enough AP", () => {
   expect(game.tileActions(imp.tile)).toMatchObject([{ type: "attack", cost: 1, path: [] }]);
 });
 
-it("Defend turns an exact hit into a miss until the defender's next turn", () => {
+it("Raise Shield turns an exact hit into a miss until the defender's next turn", () => {
   const game = new CombatManager(seededRandom(4480));
   const fighter = game.active;
   const imp = game.units[1];
@@ -411,9 +411,9 @@ it("Defend turns an exact hit into a miss until the defender's next turn", () =>
   const strike = () => calculateAttack(imp, fighter, game.config, roll).degree;
   expect(strike()).toBe("Success");
   fighter.attacks = 1;
-  expect(game.execute({ type: "defend" })).toEqual({ type: "defend" });
-  expect(game.execute({ type: "defend" })).toBeNull();
-  expect(fighter).toMatchObject({ ap: 2, attacks: 1, defenseBonus: 2 });
+  expect(game.execute({ type: "raiseShield" })).toEqual({ type: "raiseShield" });
+  expect(game.execute({ type: "raiseShield" })).toBeNull();
+  expect(fighter).toMatchObject({ ap: 2, attacks: 1, raisedShieldBonus: 2 });
   expect(game.tileActions(fighter.tile)).toEqual([]);
   for (let i = 0; i < game.units.length; i++) {
     expect(strike()).toBe("Failure");
@@ -421,17 +421,17 @@ it("Defend turns an exact hit into a miss until the defender's next turn", () =>
   }
   expect(game.active).toBe(fighter);
   expect(strike()).toBe("Success");
-  expect(game.canDefend).toBe(true);
+  expect(game.canRaiseShield).toBe(true);
 });
 
 it("requires the full defense cost and advances on the last AP", () => {
   const game = new CombatManager(seededRandom(4480));
   const actor = game.active;
   actor.ap = 0;
-  expect(game.execute({ type: "defend" })).toBeNull();
+  expect(game.execute({ type: "raiseShield" })).toBeNull();
   actor.ap = 1;
-  game.execute({ type: "defend" });
-  expect(actor).toMatchObject({ ap: 0, defenseBonus: 2 });
+  game.execute({ type: "raiseShield" });
+  expect(actor).toMatchObject({ ap: 0, raisedShieldBonus: 2 });
   expect(game.active).not.toBe(actor);
 });
 

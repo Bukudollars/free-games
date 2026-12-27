@@ -59,14 +59,15 @@ export type Command =
       tile: HexTile;
       element?: Element;
       extra?: HexTile[];
+      direction?: HexTile;
     }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
-  | { type: "defend" }
+  | { type: "raiseShield" }
   | { type: "switch"; set: SetId }
   | { type: "end" };
 export interface TileAction {
-  type: "move" | "approach" | `approach-${Ability}` | Ability | "defend" | "potion" | "cover";
+  type: "move" | "approach" | `approach-${Ability}` | Ability | "raiseShield" | "potion" | "cover";
   source?: HexTile;
   ability?: Ability;
   mp?: number;
@@ -100,6 +101,7 @@ export type Resolution =
       element?: Element;
       absorbed?: boolean;
       cone?: HexTile[];
+      direction?: HexTile;
       missiles?: HexTile[];
       additionalHits?: { target: number; to: HexTile; damage: number; dead: boolean }[];
       damage: number;
@@ -108,7 +110,7 @@ export type Resolution =
     }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
-  | { type: "defend" }
+  | { type: "raiseShield" }
   | { type: "switch"; set: SetId; actor: number }
   | { type: "end" };
 function canHeal(caster: Character, target: Character) {
@@ -386,6 +388,69 @@ export class CombatManager {
     const save = basicSave(this.random, bonus, dc, damage, this.config);
     return { ...save, bonus, extra };
   }
+  // A cone originates at the casting position. Reserve the spell cost before
+  // finding positions, then use the normal movement commands for the chosen path.
+  coneCenters() {
+    const centers = new Map<HexTile, number>();
+    const actor = this.active;
+    const {
+      moveCost,
+      spells: { burningHands: spell },
+    } = this.config;
+    if (
+      this.result ||
+      !actor.spellIds.includes("burningHands") ||
+      actor.mp < spell.mp ||
+      actor.ap < spell.ap
+    )
+      return centers;
+    const budget = Math.floor((actor.ap - spell.ap) / moveCost) * actor.speed;
+    const positions = this.paths.reachable(actor.tile, budget);
+    positions.set(actor.tile, 0);
+    for (const [tile, steps] of positions) {
+      if (
+        this.turns.order.some(
+          (u) =>
+            u.player !== actor.player &&
+            distance(tile, u.tile) <= spell.range &&
+            visible(this.grid, tile, u.tile),
+        )
+      )
+        centers.set(tile, spell.ap + (steps ? Math.ceil(steps / actor.speed) * moveCost : 0));
+    }
+    return centers;
+  }
+  conePlan(center: HexTile, direction: HexTile): TileAction | undefined {
+    const actor = this.active,
+      spell = this.config.spells.burningHands;
+    if (
+      this.grid.tiles[direction.id] !== direction ||
+      center === direction ||
+      this.grid.tiles[center.id] !== center ||
+      (!walkable(center) && center !== actor.tile)
+    )
+      return;
+    const path = this.paths.path(actor.tile, center);
+    if (!path || (path.length && !actor.speed)) return;
+    const cost =
+      spell.ap + (path.length ? Math.ceil(path.length / actor.speed) * this.config.moveCost : 0);
+    if (cost > actor.ap) return;
+    const area = this.burningHands(direction, center);
+    const target = this.targets("burningHands", center).find((u) => area.victims.includes(u));
+    if (!target) return;
+    return {
+      type: path.length ? "approach-burningHands" : "burningHands",
+      ability: "burningHands",
+      label: path.length ? `Move ${path.length} · ${spell.name}` : spell.name,
+      path,
+      cost,
+      mp: spell.mp,
+      commands: [
+        ...this.movementCommands(path),
+        { type: "burningHands", tile: target.tile, direction },
+      ],
+    };
+  }
   burningHands(aim: HexTile, from = this.active.tile) {
     const spell = this.config.spells.burningHands;
     const tiles = coneTiles(this.grid, from, aim, spell.range);
@@ -541,9 +606,9 @@ export class CombatManager {
     const cost = this.preparing ? 0 : this.config.switchCost;
     if (!this.preparing && (unit !== this.active || unit.hp <= 0 || unit.ap < cost)) return null;
     const profile = combatProfile(unit.attributes, definition, this.config, set, unit.level);
-    const defenseBonus =
-      profile.equipment?.shield && unit.equipment?.shield ? unit.defenseBonus : 0;
-    return { cost, profile: { ...profile, defenseBonus } };
+    const raisedShieldBonus =
+      profile.equipment?.shield && unit.equipment?.shield ? unit.raisedShieldBonus : 0;
+    return { cost, profile: { ...profile, raisedShieldBonus } };
   }
   private equip(id: number, set: SetId) {
     const change = this.switchPreview(id, set);
@@ -559,12 +624,12 @@ export class CombatManager {
   prepareSet(id: number, set: SetId) {
     return this.preparing && this.equip(id, set);
   }
-  get canDefend() {
+  get canRaiseShield() {
     return (
       !this.result &&
       !!this.active.equipment?.shield &&
-      !this.active.defenseBonus &&
-      this.active.ap >= this.config.defendCost
+      !this.active.raisedShieldBonus &&
+      this.active.ap >= this.config.raiseShieldCost
     );
   }
   tileActions(tile: HexTile): TileAction[] {
@@ -583,13 +648,13 @@ export class CombatManager {
     if (tile.blocked) return shelters.filter((action) => action.source === tile);
     const choices: TileAction[] = [];
     if (tile === actor.tile) {
-      const actions: TileAction[] = this.canDefend
+      const actions: TileAction[] = this.canRaiseShield
         ? [
             {
-              type: "defend",
-              cost: this.config.defendCost,
+              type: "raiseShield",
+              cost: this.config.raiseShieldCost,
               path: [],
-              commands: [{ type: "defend" }],
+              commands: [{ type: "raiseShield" }],
             },
           ]
         : [];
@@ -621,7 +686,12 @@ export class CombatManager {
       choices.push({ type: "move", cost: moveCost, path, commands: [{ type: "move", tile }] });
     }
     for (const ability of this.abilities()) {
-      if (ability.cost > actor.ap || (occupant && !ability.accepts(occupant))) continue;
+      if (
+        ability.type === "burningHands" ||
+        ability.cost > actor.ap ||
+        (occupant && !ability.accepts(occupant))
+      )
+        continue;
       const path = route(occupant ? ability.range : 0);
       if (!path || (path.length && actor.speed <= 0)) continue;
       const moves = path.length ? Math.ceil(path.length / actor.speed) : 0;
@@ -695,13 +765,13 @@ export class CombatManager {
       this.drinkPotion(unit, limit);
       unit.ap -= this.config.potionCost;
       event = { type: "potion" };
-    } else if (command.type === "defend") {
-      if (!this.canDefend) return null;
-      unit.ap -= this.config.defendCost;
-      unit.defenseBonus = this.config.defendBonus;
-      event = { type: "defend" };
+    } else if (command.type === "raiseShield") {
+      if (!this.canRaiseShield) return null;
+      unit.ap -= this.config.raiseShieldCost;
+      unit.raisedShieldBonus = this.config.raiseShieldBonus;
+      event = { type: "raiseShield" };
       this.log.push(
-        `${unit.name} defends · +${unit.defenseBonus} AC (${armorClass(unit)}) until next turn.`,
+        `${unit.name} uses Raise Shield · +${unit.raisedShieldBonus} AC (${armorClass(unit)}) until next turn.`,
       );
     } else if (command.type === "blinkStep") {
       if (!this.blinkTiles().includes(command.tile)) return null;
@@ -741,6 +811,13 @@ export class CombatManager {
           ? destinations[0]
           : this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
+      if (
+        command.type === "burningHands" &&
+        command.direction &&
+        (this.grid.tiles[command.direction.id] !== command.direction ||
+          !this.burningHands(command.direction).victims.includes(target))
+      )
+        return null;
       if (
         command.type === "chromaticOrb" &&
         (!command.element || !elements.includes(command.element))
@@ -789,7 +866,7 @@ export class CombatManager {
         const spell = this.config.spells[command.type];
         const { tiles, victims } =
           spell.kind === "cone"
-            ? this.burningHands(target.tile)
+            ? this.burningHands(command.direction ?? target.tile)
             : { tiles: undefined, victims: [target] };
         const count = spell.kind === "cone" ? spell.dice : unit.cantripDice;
         const dice = Array.from({ length: count }, () => die(this.random, spell.die));
@@ -818,6 +895,7 @@ export class CombatManager {
           critical: false,
           spellId: command.type,
           cone: tiles,
+          direction: tiles ? command.direction : undefined,
           ...primary,
           additionalHits,
         };
@@ -915,7 +993,7 @@ export class CombatManager {
         this.log.push(this.result);
         for (const member of this.units) {
           clearEffects(member);
-          member.defenseBonus = 0;
+          member.raisedShieldBonus = 0;
           member.shelter = undefined;
         }
         if (this.result === "Victory") this.rewardVictory();
@@ -926,7 +1004,7 @@ export class CombatManager {
       (event.type === "end" ||
         (unit.ap < Math.min(moveCost, attackCost) &&
           !this.switchPreview(unit.id, unit.activeSet === 1 ? 2 : 1) &&
-          !this.canDefend &&
+          !this.canRaiseShield &&
           !this.potionHealingLimit &&
           !this.coverSources().length))
     ) {
