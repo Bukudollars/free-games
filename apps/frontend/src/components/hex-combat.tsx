@@ -30,6 +30,7 @@ import type { HexScene } from "@/lib/hex/scene";
 import { type HealingId, isHealing } from "@/lib/hex/spells";
 import { useGameDialog } from "./game-dialog";
 import { CharacterSheet, Equipment } from "./hex-character-sheet";
+import { Intermission } from "./hex-intermission";
 import { WeaponSets } from "./hex-weapon-sets";
 import { Button } from "./ui/button";
 
@@ -65,12 +66,12 @@ function snapshot(game: CombatManager) {
     round: game.turns.round,
     result: game.result,
     canAdvance: game.canAdvance,
-    rewards:
-      game.result === "Victory"
-        ? game.units
-            .filter((u) => u.player)
-            .map(({ name, level, hpPerLevel, gain }) => ({ name, level, hpPerLevel, gain }))
-        : [],
+    recovery: game.recovery,
+    rewards: game.didLevelUp
+      ? game.units
+          .filter((u) => u.player)
+          .map(({ name, level, hpPerLevel, gain }) => ({ name, level, hpPerLevel, gain }))
+      : [],
     log: game.log
       .slice()
       .reverse()
@@ -105,7 +106,7 @@ export function CombatUI({ close }: { close: () => void }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [weaponId, setWeaponId] = useState<number>();
   const [partyOpen, setPartyOpen] = useState(false);
-  const [inspectedId, inspect] = useState<number>();
+  const [inspectedKey, inspect] = useState<string>();
   const sidebarLabel = sidebarOpen ? "Hide sidebar" : "Show sidebar";
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -113,7 +114,8 @@ export function CombatUI({ close }: { close: () => void }) {
   const [impacts, setImpacts] = useState<Impact[]>([]);
   const game = current.current;
   const { active, order, round, log, result, moves, targets } = view;
-  const inspected = view.party.find((u) => u.id === (inspectedId ?? active.id)) ?? view.party[0];
+  const inspected =
+    view.party.find((u) => u.instanceKey === (inspectedKey ?? active.instanceKey)) ?? view.party[0];
   const portraits = scene.current?.portraits;
   const activeIndex = order.findIndex((unit) => unit.id === active.id);
   const upcoming = result ? [] : [...order.slice(activeIndex + 1), ...order.slice(0, activeIndex)];
@@ -136,7 +138,8 @@ export function CombatUI({ close }: { close: () => void }) {
   const layout = boardLayout(game.grid);
   const canAct = status === "ready" && !busy && !result && active.player;
   const weaponUnit = view.party.find((u) => u.id === weaponId);
-  const hasAlternate = active.classId && game.config.classes[active.classId].equipment.secondary;
+  const hasAlternate =
+    active.player && active.classId && game.config.classes[active.classId].equipment.secondary;
   function openWeapons() {
     if (((!canAct || !hasAlternate) && !view.canAdvance) || busy || partyOpen || locked.current)
       return;
@@ -382,6 +385,7 @@ export function CombatUI({ close }: { close: () => void }) {
       onKeyDown={(event) => {
         // Consume keyboard Escape before the dialog's native close request.
         if (
+          !(event.target instanceof HTMLSelectElement) &&
           event.key.toLowerCase() === "x" &&
           !event.repeat &&
           !event.ctrlKey &&
@@ -429,13 +433,13 @@ export function CombatUI({ close }: { close: () => void }) {
           {upcoming.length > 0 && (
             <div className="flex items-center gap-1 sm:gap-2">
               <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground max-[370px]:sr-only min-[701px]:max-[800px]:sr-only">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground max-[400px]:sr-only min-[701px]:max-[800px]:sr-only">
                 Up next
               </span>
               <ol aria-label="Upcoming turns" className="flex gap-1 sm:gap-2">
                 {upcoming.map((unit) => (
                   <li key={unit.id} title={unit.name} className="flex items-center gap-1 text-xs">
-                    {portrait(unit, "size-7 lg:size-9")}
+                    {portrait(unit, "size-7 max-[400px]:size-5.5 lg:size-9")}
                     <span className="max-xl:sr-only">{unit.name}</span>
                   </li>
                 ))}
@@ -450,7 +454,7 @@ export function CombatUI({ close }: { close: () => void }) {
             size="sm"
             className="px-2"
             onClick={() => {
-              inspect(inspected.id);
+              inspect(inspected.instanceKey);
               setPartyOpen(true);
             }}
           >
@@ -521,8 +525,16 @@ export function CombatUI({ close }: { close: () => void }) {
         />
       )}
       <div className="hex-layout">
-        <section className="hex-play">
-          <div className="hex-field bg-background">
+        <section className="hex-play relative">
+          {view.canAdvance && (
+            <Intermission
+              game={game}
+              refresh={() => setView(snapshot(game))}
+              prepare={openWeapons}
+              advance={() => resetBattle(true)}
+            />
+          )}
+          <div inert={view.canAdvance} className="hex-field bg-background">
             <div
               className="hex-map relative"
               style={{ "--aspect": layout.width / layout.height } as React.CSSProperties}
@@ -855,9 +867,41 @@ export function CombatUI({ close }: { close: () => void }) {
                   )}
                 </div>
               )}
-              {result && (
+              {result && !view.canAdvance && (
                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center-safe gap-1 overflow-y-auto bg-background/85 p-1 text-center sm:gap-2">
                   <h3 className="text-xl font-bold sm:text-3xl">{result}</h3>
+                  {view.recovery && (
+                    <section
+                      data-testid="hex-rest"
+                      aria-label="Party recovery"
+                      className="w-full max-w-sm text-xs sm:text-sm"
+                    >
+                      <h4 className="font-bold text-primary">
+                        Wave {view.recovery.wave} complete ·{" "}
+                        {view.recovery.type === "short" ? "Short" : "Long"} rest
+                      </h4>
+                      <ul className="mx-2 divide-y rounded-lg border bg-card px-2 text-left tabular-nums">
+                        {view.recovery.members.map(({ name, hp, mp, channel }) => (
+                          <li key={name} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
+                            <strong className="w-12">{name}</strong>
+                            <span>
+                              HP {hp.before} → {hp.after}/{hp.max} (+{hp.gain})
+                            </span>
+                            {mp.max > 0 && (
+                              <span>
+                                MP {mp.before} → {mp.after}/{mp.max} (+{mp.gain})
+                              </span>
+                            )}
+                            {channel.gain > 0 && (
+                              <span>
+                                Channel Divinity {channel.before} → {channel.after}/{channel.max}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                   {view.rewards.length > 0 && (
                     <div role="status" data-testid="hex-level-up" className="text-xs sm:text-sm">
                       <p className="font-bold text-primary">
@@ -880,30 +924,19 @@ export function CombatUI({ close }: { close: () => void }) {
                     </div>
                   )}
                   <p className="text-center text-xs sm:text-sm">
-                    {view.canAdvance
-                      ? "Party heals before the stronger second wave."
-                      : game.wave === 2 && result === "Victory"
-                        ? "Both waves cleared!"
-                        : `Wave ${game.wave} of 2`}
+                    {game.wave === 2 && result === "Victory"
+                      ? "Both waves cleared!"
+                      : `Wave ${game.wave} of 2`}
                   </p>
-                  {view.canAdvance && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      data-testid="hex-prepare"
-                      onClick={openWeapons}
-                    >
-                      Weapon sets · Free
-                    </Button>
-                  )}
-                  <Button onClick={() => resetBattle(view.canAdvance)}>
-                    {view.canAdvance ? "Next round" : "Play again"}
-                  </Button>
+                  <Button onClick={() => resetBattle(false)}>Play again</Button>
                 </div>
               )}
             </div>
           </div>
-          <div className="hex-actions flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3">
+          <div
+            inert={view.canAdvance}
+            className="hex-actions flex flex-wrap items-center justify-center gap-2 border-t p-2 sm:p-3"
+          >
             <span
               className="w-full text-center text-xs text-muted-foreground xl:mr-auto xl:grid xl:min-h-[2lh] xl:w-56 xl:place-items-center"
               aria-live="polite"

@@ -257,7 +257,7 @@ interface SheetProps {
   actingId?: number;
   config: Rules;
   portrait: (unit: Character, size: string) => ReactNode;
-  select: (id: number) => void;
+  select: (instanceKey: string) => void;
   close: () => void;
 }
 
@@ -320,7 +320,7 @@ export function CharacterSheet({
                 aria-pressed={member.id === selected.id}
                 variant={member.id === selected.id ? "default" : "outline"}
                 className="h-auto flex-col gap-1 px-0 py-1.5 text-xs sm:flex-row sm:gap-2 sm:text-sm"
-                onClick={() => select(member.id)}
+                onClick={() => select(member.instanceKey)}
               >
                 {portrait(member, "size-7 sm:size-9")}
                 {member.name}

@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
-import { rules } from "../src/lib/hex/config";
+import { skirmishRules } from "./hex-fixture";
 
 function encounter(seed = 2) {
   const random = vi.fn(seededRandom(seed));
-  const game = new CombatManager(random, structuredClone(rules));
+  const game = new CombatManager(random, skirmishRules());
   random.mockClear();
   const actor = game.active,
     imp = game.units[1],

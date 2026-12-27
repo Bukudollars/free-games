@@ -1,52 +1,11 @@
 import type { Attributes, ClassId } from "./classes";
 import type { Rules } from "./config";
+import { roster, type Slot } from "./encounters";
 import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
 import type { HexTile } from "./hex-grid";
 
 export const modifier = (score: number) => Math.floor((score - 10) / 2);
 
-type Spawn = { cell: [number, number]; reinforcementCell?: [number, number] } & (
-  | { player: true; classId: ClassId }
-  | { player: false; name: string; baseHP: number; armor: number; attributes: Attributes }
-);
-export const party: Spawn[] = [
-  { classId: "fighter", player: true, cell: [2, 5] },
-  {
-    name: "Imp",
-    player: false,
-    cell: [8, 8],
-    reinforcementCell: [9, 5],
-    baseHP: 11,
-    armor: 0,
-    attributes: {
-      strength: 10,
-      dexterity: 14,
-      constitution: 10,
-      intelligence: 8,
-      wisdom: 9,
-      charisma: 6,
-    },
-  },
-  {
-    name: "Brute",
-    player: false,
-    cell: [10, 4],
-    reinforcementCell: [6, 8],
-    baseHP: 18,
-    armor: 2,
-    attributes: {
-      strength: 16,
-      dexterity: 10,
-      constitution: 14,
-      intelligence: 7,
-      wisdom: 10,
-      charisma: 7,
-    },
-  },
-  { classId: "wizard", player: true, cell: [2, 7] },
-  { classId: "ranger", player: true, cell: [3, 3] },
-  { classId: "cleric", player: true, cell: [3, 9] },
-];
 export const attributeNames = {
   strength: "STR",
   dexterity: "DEX",
@@ -60,13 +19,17 @@ type AttributeGain = { stat: keyof Attributes; before: number; after: number };
 
 // Build a fresh stat block before initiative is sorted. Replaying the deterministic
 // gains keeps party templates and previous combat snapshots untouched.
-export function statsAtLevel(id: number, level: number, config: Rules, set: SetId = 1) {
-  const spawn = party[id];
-  const template = spawn.player ? config.classes[spawn.classId] : spawn;
-  const definition = "primary" in template ? template : undefined;
-  const { name, baseHP } = template;
+export function statsAtLevel(source: number | Slot, level: number, config: Rules, set: SetId = 1) {
+  const slot = typeof source === "number" ? roster(config, 1)[source] : source;
+  const { spawn, name, model, instanceKey } = slot;
+  const monster = spawn.player ? undefined : config.monsters[spawn.monsterId];
+  const classId = spawn.player ? spawn.classId : monster?.classId;
+  const definition = classId && config.classes[classId];
+  const template = monster ?? definition;
+  if (!template) throw Error("Missing combatant definition");
+  const { baseHP } = template;
   const attributes = { ...template.attributes };
-  const primary = definition?.primary ?? "strength";
+  const primary = definition?.primary ?? monster?.castingAttribute ?? "strength";
   let maxHP = baseHP + modifier(attributes.constitution);
   const hpGain = () =>
     definition ? Math.max(1, definition.hpPerLevel + modifier(attributes.constitution)) : 0;
@@ -80,17 +43,11 @@ export function statsAtLevel(id: number, level: number, config: Rules, set: SetI
     gain = after > before ? { stat, before, after } : null;
     maxHP += hpGain();
   }
-  const castingModifier = definition?.castingAttribute
-    ? modifier(attributes[definition.castingAttribute])
-    : undefined;
-  const profile = combatProfile(
-    attributes,
-    definition,
-    config,
-    set,
-    level,
-    "armor" in template ? template.armor : 0,
-  );
+  const castingAttribute = monster?.castingAttribute ?? definition?.castingAttribute;
+  const spellIds = (monster?.spellIds ?? definition?.spellIds ?? []).slice();
+  if (spellIds.length && !castingAttribute) throw Error(`${name} needs a casting attribute`);
+  const castingModifier = castingAttribute ? modifier(attributes[castingAttribute]) : undefined;
+  const profile = combatProfile(attributes, definition, config, set, level, monster?.naturalArmor);
   const spellAttackBonus =
     castingModifier === undefined ? undefined : castingModifier + profile.proficiencyBonus;
   const dex = modifier(attributes.dexterity);
@@ -98,27 +55,31 @@ export function statsAtLevel(id: number, level: number, config: Rules, set: SetI
   return {
     attributes,
     name,
-    classId: spawn.player ? spawn.classId : undefined,
+    classId,
+    instanceKey,
+    model,
+    monsterId: spawn.player ? undefined : spawn.monsterId,
     level,
     primary,
     gain,
     hpPerLevel: hpGain(),
     maxHP,
     ...profile,
-    featIds: definition?.featIds.slice() ?? [],
-    spellIds: definition?.spellIds.slice() ?? [],
-    castingAttribute: definition?.castingAttribute,
+    featIds: (monster?.featIds ?? definition?.featIds ?? []).slice(),
+    spellIds,
+    castingAttribute,
     castingModifier,
     maxAP: config.actions,
     initiativeBonus: dex,
-    speed: config.speed,
+    speed: monster?.speed ?? config.speed,
 
     spellAttackBonus,
     spellSaveDC: spellAttackBonus === undefined ? undefined : 8 + spellAttackBonus,
     maxMP:
-      castingModifier === undefined
+      monster?.maxMP ??
+      (castingModifier === undefined
         ? 0
-        : 10 + 2 * castingModifier + (level - 1) * (3 + castingModifier),
+        : 10 + 2 * castingModifier + (level - 1) * (3 + castingModifier)),
   };
 }
 
@@ -152,7 +113,8 @@ export function combatProfile(
     cantripDice,
     weaponDie: weapon?.die ?? config.weaponDie,
     weaponDice: weapon?.dice ?? 1,
-    ac: equipment ? equipmentAC(equipment, dex, config.baseAC) : config.baseAC + dex + naturalArmor,
+    ac:
+      (equipment ? equipmentAC(equipment, dex, config.baseAC) : config.baseAC + dex) + naturalArmor,
     mainHand: weapon?.name,
     attackLabel,
     attack,
@@ -169,9 +131,10 @@ export function character(
   config: Rules,
   level = 1,
   set: SetId = 1,
+  slot: Slot = roster(config, 1)[id],
 ) {
-  const { player } = party[id];
-  const stats = statsAtLevel(id, player ? level : 1, config, set);
+  const { player } = slot.spawn;
+  const stats = statsAtLevel(slot, player ? level : 1, config, set);
   return {
     id,
     player,

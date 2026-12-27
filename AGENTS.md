@@ -314,6 +314,8 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 - Read the relevant class file before implementing or changing class mechanics. Consult all affected references for changes spanning multiple systems.
 - Keep universal rules in the shared files and class abilities and spell libraries in their respective class files. Never grant another class's abilities implicitly. Divine Smite is reserved exclusively for the future Paladin.
 - Keep playable class definitions in `apps/frontend/src/lib/hex/classes.ts`. Store class attributes, progression, attack profile, equipment, resources and loadout IDs together. Keep encounter placement and mutable combat state separate.
+- Award party levels every second wave victory as specified in [automatic leveling](COMBAT_RULES.md#automatic-leveling).
+- Define reusable enemy templates in `apps/frontend/src/lib/hex/monsters.ts` and wave placements in `encounters.ts`. Follow [monster instance rules](COMBAT_RULES.md#monsters-and-wave-formations). A class never determines team membership.
 - Define reusable equipment in `apps/frontend/src/lib/hex/equipment.ts`. Assign item IDs by slot in `classes.ts`. Derive weapon and armor statistics from the loadout.
 - Define reusable weapon feats in `apps/frontend/src/lib/hex/feats.ts`. Assign IDs through `featIds` in `classes.ts`. Weapon compatibility alone never grants a feat.
 - Define reusable Hex Tactics spells in `apps/frontend/src/lib/hex/spells.ts`. Grant spell IDs through `spellIds` in `classes.ts`. Reuse the same definition and effect logic across classes.
@@ -323,6 +325,8 @@ Before working on Hex Tactics, consult every document relevant to the change. Ru
 ### Resting changes
 
 - Consult [REST_RULES.md](REST_RULES.md) before changing health or mana recovery, class resource recharge, encounter or wave recovery, campsites, inns or exploration rests. Update it with any explicitly requested rest changes.
+- Carry the resolved party HP and MP into the next wave. Apply [rest recovery](REST_RULES.md#4-health-recovery) once after victory progression, including for fallen allies.
+- Keep [intermission healing](COMBAT_RULES.md#encounter-completion-and-resting) separate from rest resolution. Reuse combat spell rolls and mana costs without advancing turns or spending AP.
 - Keep the temporary wave scheduler separate from permanent recovery rules. Preserve configurable settings and centralize formulas outside class files.
 - Never refill all resources automatically after every encounter or silently add passive HP or MP regeneration.
 

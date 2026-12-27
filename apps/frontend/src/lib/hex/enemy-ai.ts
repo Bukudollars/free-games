@@ -1,12 +1,24 @@
 import type { CombatManager, Command } from "./combat-manager";
 import { sight } from "./cover";
 import { distance } from "./hex-grid";
+import { isHealing } from "./spells";
 
 export function enemyAction(game: CombatManager): Command {
   const actor = game.active,
     target = game.targets()[0];
   if (game.potionHealingLimit && actor.hp <= actor.maxHP * game.config.enemyPotionThreshold)
     return { type: "potion" };
+  // Use the same AP, mana, equipment and targeting checks as player actions.
+  for (const type of actor.spellIds) {
+    if (!isHealing(type)) continue;
+    const ally = game.targets(type).find((u) => u.hp <= u.maxHP / 2);
+    if (ally) return { type, tile: ally.tile };
+  }
+  for (const type of [...actor.featIds, ...actor.spellIds]) {
+    if (isHealing(type)) continue;
+    const foe = game.targets(type)[0];
+    if (foe) return { type, tile: foe.tile };
+  }
   // Spend the last action on directional shelter when a heavily penalized
   // attack is unlikely to hit and a ranged opponent threatens this position.
   if (

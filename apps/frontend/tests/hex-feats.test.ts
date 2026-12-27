@@ -3,6 +3,7 @@ import { seededRandom } from "../src/lib/arena-mode";
 import { statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
+import { skirmishRules } from "./hex-fixture";
 
 it("grants the documented feats through leveling and leaves enemies without feats", () => {
   const game = new CombatManager(seededRandom(2));
@@ -14,12 +15,14 @@ it("grants the documented feats through leveling and leaves enemies without feat
       [],
       ["aimed"],
       [],
+      [],
+      [],
     ]);
   }
 });
 
 it("does not infer Aimed Shot from a longbow or allow a mismatched weapon feat", () => {
-  const config = structuredClone(rules);
+  const config = skirmishRules();
   config.classes.ranger.featIds = ["power"];
   const random = vi.fn(seededRandom(2));
   const game = new CombatManager(random, config);
@@ -35,7 +38,7 @@ it("does not infer Aimed Shot from a longbow or allow a mismatched weapon feat",
 });
 
 it("reuses a configured melee feat for a different compatible class without changing the default loadout", () => {
-  const config = structuredClone(rules);
+  const config = skirmishRules();
   config.classes.cleric.featIds = ["power"];
   Object.assign(config.feats.power, {
     name: "Heavy Strike",

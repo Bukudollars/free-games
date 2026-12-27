@@ -1,3 +1,4 @@
+import { roster } from "./encounters";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -103,13 +104,17 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     const { x, z } = grid.world(tile);
     return new Vector3(x, 0.05 * radius, z);
   }
-  const bases = game.units.map((unit) => {
+  // Reserve one independent rig per simultaneous instance, reusing it across waves.
+  const slots = [
+    ...new Map(
+      [...roster(config, 1), ...roster(config, 2)].map((slot) => [slot.instanceKey, slot]),
+    ).values(),
+  ];
+  const indices = new Map(slots.map((slot, i) => [slot.instanceKey, i]));
+  const pool = slots.map(({ spawn, instanceKey }) => {
     const base = CreateCylinder("Team", { height: 0.05, diameter: 1.14, tessellation: 24 }, scene);
-    base.material = paint(unit.player ? config.colors.player : config.colors.enemy);
-    return base;
-  });
-  const bodies = game.units.map((unit) => {
-    const body = new TransformNode(unit.name, scene);
+    base.material = paint(spawn.player ? config.colors.player : config.colors.enemy);
+    const body = new TransformNode(instanceKey, scene);
     body.scaling.setAll(radius);
     const pawn = CreateCylinder(
       "Pawn",
@@ -118,12 +123,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     );
     pawn.parent = body;
     pawn.position.y = 0.65;
-    pawn.material = bases[unit.id].material;
+    pawn.material = base.material;
     const head = CreateBox("Helmet", { size: 0.53 }, scene);
     head.parent = body;
     head.position.y = 1.45;
     head.material = paint("#dedfea");
-    const base = bases[unit.id];
     base.parent = body;
     return body;
   });
@@ -160,10 +164,23 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   tip.position.z = -0.5 * radius;
   tip.material = flash;
   arrow.setEnabled(false);
-  const controllers = bodies.map(() => new AnimationController());
+  const animations = pool.map(() => new AnimationController());
+  let bodies: TransformNode[] = [];
+  let controllers: AnimationController[] = [];
+  let portraits: (string | undefined)[] = [];
+  let portraitPool: (string | undefined)[] = [];
   function reset(state: CombatManager) {
     game = state;
     board = state.grid;
+    for (const body of pool) body.setEnabled(false);
+    const mapping = state.units.map((unit) => {
+      const index = indices.get(unit.instanceKey);
+      if (index === undefined) throw Error(`Missing encounter model for ${unit.name}`);
+      return index;
+    });
+    bodies = mapping.map((i) => pool[i]);
+    controllers = mapping.map((i) => animations[i]);
+    portraits = mapping.map((i) => portraitPool[i]);
     for (const unit of state.units) {
       const body = bodies[unit.id];
       body.position.copyFrom(position(unit.tile));
@@ -174,12 +191,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   }
   reset(game);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let portraits: (string | undefined)[] = [];
   const ready = (async () => {
     if (!fast) {
       const { loadModels } = await import("./models");
       if (scene.isDisposed) return;
-      const templates = await loadModels(scene, grid, bodies, controllers);
+      const templates = await loadModels(scene, grid, slots, pool, animations);
       if (scene.isDisposed) return;
       const shaft = templates.get("arrow")?.clone("KayKit arrow", arrow);
       if (shaft) {
@@ -197,9 +213,12 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     if (fast) scene.render();
     else {
       try {
-        portraits = capturePortraits(scene, canvas, bodies);
+        for (const body of pool) body.setEnabled(true);
+        portraitPool = capturePortraits(scene, canvas, pool, slots);
       } catch (error) {
         console.warn("Portraits unavailable", error);
+      } finally {
+        reset(game);
       }
       engine.runRenderLoop(() => scene.render());
     }
@@ -272,7 +291,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
               Math.atan2(origin.x - route[1].x, origin.z - route[1].z),
               elapsed / 180,
             );
-          animation.ranged("radiant", progress, true);
+          animation.ranged(
+            game.units[actor].model === "cleric" ? "radiant" : "bolt",
+            progress,
+            true,
+          );
           if (!impacted && progress >= 0.7) {
             impacted = true;
             onImpact(event);
@@ -290,7 +313,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
                 attack === "radiant" ? "#ffe379" : event.missiles ? "#a58cff" : "#ff5419",
               );
             animation.ranged(
-              attack,
+              attack === "radiant" && game.units[actor].model !== "cleric" ? "bolt" : attack,
               Math.min(1, shot ? Math.max(0, elapsed - 112) / 540 : elapsed / castTime),
               event.alternate,
             );

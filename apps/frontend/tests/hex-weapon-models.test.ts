@@ -10,6 +10,7 @@ import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { models } from "../src/lib/hex/kaykit";
 import { bindWeapons } from "../src/lib/hex/weapon-models";
+import { skirmishRules } from "./hex-fixture";
 
 it("keeps the Paladin body and helmet visible while swapping only the joint-bound weapons", () => {
   const engine = new NullEngine();
@@ -77,7 +78,7 @@ it("attaches reusable KayKit meshes at rig scale for both sets without modifying
       [2, ["longbow"], ["shortsword", "left-shortsword"]],
       [15, ["mace", "left-shield"], ["crossbow"]],
     ] as const) {
-      const game = new CombatManager(seededRandom(seed));
+      const game = new CombatManager(seededRandom(seed), skirmishRules());
       const actor = game.active;
       const body = new TransformNode(actor.name, scene);
       const mixamo = actor.name === "Fighter" || actor.name === "Cleric";

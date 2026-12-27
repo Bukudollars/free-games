@@ -1,10 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
+import { skirmishRules } from "./hex-fixture";
 
 function setup() {
   const random = vi.fn(seededRandom(1));
-  const game = new CombatManager(random);
+  const game = new CombatManager(random, skirmishRules());
   const [fighter, imp, brute, wizard, , cleric] = game.units;
   expect(game.active).toBe(wizard);
   random.mockClear().mockReturnValue(0);
@@ -46,7 +47,7 @@ it("validates every missile target and pays once for three independent hits", ()
   for (let i = 0; i < game.units.length; i++) game.execute({ type: "end" });
   expect(wizard.mp).toBe(15);
 });
-it("restores the new caster maxima at victory and never from an individual kill", () => {
+it("applies capped short-rest mana recovery at victory and never from an individual kill", () => {
   const { game, wizard, imp, brute, cleric, fighter } = setup();
   expect(fighter.maxMP).toBe(0);
   expect(cleric.maxMP).toBe(16);
@@ -58,12 +59,14 @@ it("restores the new caster maxima at victory and never from an individual kill"
   brute.tile.occupant = brute.id;
   brute.hp = 1;
   cleric.mp = 0;
+  cleric.channelDivinityCharges = 0;
   for (let i = 0; i < game.turns.order.length; i++) game.execute({ type: "end" });
   game.execute({ type: "missile", tile: brute.tile });
   expect(game.result).toBe("Victory");
-  expect(wizard).toMatchObject({ mp: 28, maxMP: 28 });
-  expect(cleric).toMatchObject({ mp: 25, maxMP: 25 });
-  expect(game.nextWave()?.units[wizard.id].mp).toBe(28);
+  expect(wizard).toMatchObject({ mp: 18, maxMP: 18 });
+  expect(cleric).toMatchObject({ mp: 8, maxMP: 16, channelDivinityCharges: 1 });
+  expect(game.nextWave()?.units[cleric.id].mp).toBe(8);
+  expect(game.nextWave()?.units[wizard.id].mp).toBe(18);
 });
 
 it("rejects full cover and plans a legal move before casting", () => {
@@ -84,7 +87,7 @@ it("rejects full cover and plans a legal move before casting", () => {
 
 function clericTurn() {
   const random = vi.fn(seededRandom(15));
-  const game = new CombatManager(random);
+  const game = new CombatManager(random, skirmishRules());
   const [fighter, imp, , , ranger, cleric] = game.units;
   expect(game.active).toBe(cleric);
   random.mockClear().mockReturnValue(0.5);

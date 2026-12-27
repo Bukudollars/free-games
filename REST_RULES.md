@@ -1,6 +1,6 @@
 # Resting and Resource Recovery System
 
-This is the authoritative Hex Tactics recovery specification. The prototype still uses legacy wave refills. Rest scheduling, resolution and presentation below are design requirements for future implementation.
+This is the authoritative Hex Tactics recovery specification. The prototype applies automatic short and long rests after successful waves. Permanent rest locations and persistent conditions remain planned.
 
 ## Table of Contents
 
@@ -156,7 +156,7 @@ A long rest restores eligible characters to their current maximum HP.
 - Resting does not automatically resurrect dead characters.
 - Defeated, unconscious, dying, and dead character recovery must follow the established defeat and revival mechanics.
 
-**Open decision.** Combat defines defeat at zero HP. Eligibility for recovery and the distinctions between defeated, unconscious, dying and dead characters still need a ruling. A level gain alone never revives a character.
+**Prototype ruling.** After victory, fallen party members recover from zero HP using the same allowance as surviving allies. They stay off the completed battlefield and return on the next deployment if they have positive HP. A level gain alone never revives a character.
 
 ## 5. Mana Recovery
 
@@ -516,6 +516,8 @@ Omit next-wave information after the final victory. Include the following detail
 Use actual recovery amounts after maximum resource limits have been applied.
 
 Do not display mana information for characters without mana.
+
+When another wave remains, keep the original gains visible alongside live party resources during [intermission healing](COMBAT_RULES.md#encounter-completion-and-resting). Healing uses the post-rest totals and never reapplies the rest.
 
 The temporary recovery interface should avoid unnecessary confirmation windows and excessive delays between waves.
 

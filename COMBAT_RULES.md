@@ -74,6 +74,7 @@ sight lines and degree calculations as attacks. Advanced tactical AI comparisons
 - [Combat Interface](#combat-interface)
   - [Weapon switching controls](#weapon-switching-controls)
 - [Damage Preview](#damage-preview)
+- [Monsters and Wave Formations](#monsters-and-wave-formations)
 - [Enemy AI](#enemy-ai)
 - [Architecture and Development Rules](#architecture-and-development-rules)
   - [Equipment data and responsibilities](#equipment-data-and-responsibilities)
@@ -237,12 +238,12 @@ Apply this proficiency schedule unless a class explicitly overrides it. Never ad
 
 ## Automatic Leveling
 
-- Heroes start each run at level 1. Up to the standard cap of level 20, award one level to every party member on each wave victory, including the final victory and fallen allies. Defeat and individual kills grant no levels.
+- Heroes start each run at level 1. Up to the standard cap of level 20, award one level to every party member after every second wave cleared (waves 2, 4, and so on), including fallen allies. Defeat and individual kills grant no levels.
 - Starting HP equals the maximum class hit die plus the Constitution modifier. [Fighter](classes/FIGHTER.md) starts at 10 + 3 = 13, Wizard at 6 + 1 = 7, Ranger at 10 + 2 = 12, and Cleric at 8 + 2 = 10.
 - Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Fighter uses 6, Wizard uses 4, [Ranger](classes/RANGER.md) uses 6, and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/classes.ts`.
-- Each victory automatically adds 2 to the hero's primary attack score up to 20 (Fighter STR, Wizard INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent victories raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
+- Each level-up automatically adds 2 to the hero's primary attack score up to 20 (Fighter STR, Wizard INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent level-ups raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
 - Recalculate attack, damage, and AC from the new modifiers. Use updated DEX for the next initiative roll. Apply the new CON modifier to the current level's HP gain and future gains only. Preserve current HP, MP and defeated status through leveling. Apply updated maxima before resting. Keep enemy scaling independent.
-- Show automatic gains on victory and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
+- Show automatic gains only on level-up victories and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
 - Keep leveling deterministic. No XP tracking, manual choices, or extra combat rolls are required.
 
 ## Encounter Completion and Resting
@@ -250,6 +251,8 @@ Apply this proficiency schedule unless a class explicitly overrides it. Never ad
 Finalize pending actions, outcomes, victory progression and expiring combat effects before requesting recovery. HP, MP and class resources persist until explicitly restored. Ending combat and starting the next encounter grant no healing or mana.
 
 The temporary development scheduler requests exactly one [rest](REST_RULES.md#8-temporary-wave-based-rest-system) per successful wave, including the final victory. By default, odd waves request a short rest and even waves a long rest. Wait for resolution before starting another wave. Only the resting system applies rest recovery.
+
+After recovery, if another wave remains, the party regroups for an intermission until the player chooses **Continue**. Living healers can cast known healing spells on themselves or other injured living party members. The group is together, so no movement, range or line-of-sight check applies outside combat. Pay the usual MP cost and use the normal healing roll and HP cap. Healing Word and Cure Wounds cost no charges. Intermission casts spend no AP, take no turn and never trigger another rest. Carry the resulting resources into the next wave. The [fallen ally rule](REST_RULES.md#4-health-recovery) applies before healing becomes available.
 
 Between-wave equipment management remains free. Preserve the active weapon set unless changed. Resting never replaces consumed items. Each character still receives normal AP at turn start independently of rests.
 
@@ -950,10 +953,27 @@ Highlight legal targets and update the preview immediately as position, target, 
 
 Keep valid 1 AP actions accessible after a damaging cantrip. End automatically at zero AP after resolution. Prevent duplicate inputs and unnecessary switch or confirmation prompts. Use the same simulation for preview and resolution independently of Babylon.js animations.
 
+## Monsters and Wave Formations
+
+Both waves deploy two Imps and two Brutes. Each monster occupies its own tile and rolls initiative independently.
+
+Define each monster once in [monsters.ts](apps/frontend/src/lib/hex/monsters.ts). Give it a name, model, base HP and six attributes. Specify natural armor, speed and maximum MP where needed. Apply Constitution to base HP before the existing second-wave multiplier. Natural armor adds to the normal AC calculation.
+
+An optional class supplies equipment, a casting attribute, class resources, spells and feats. The monster keeps its own stats, model and enemy allegiance. Explicit spell or feat ID lists replace the corresponding class defaults. An empty list clears that grant. Classless monsters can also use registered spells and feats. Provide a casting attribute for any spellcaster. Respect weapon compatibility and normal action costs.
+
+Edit [encounters.ts](apps/frontend/src/lib/hex/encounters.ts) to place monsters by registry ID, column and row. For example, a wave with two Imps and one Brute can use this formation.
+
+```ts
+formation(["imp", 8, 8], ["imp", 10, 4], ["brute", 10, 6]);
+```
+
+Use distinct walkable cells. Each occurrence rolls initiative and owns its tile, HP, MP, AP, charges, penalties, effects and animation state. Duplicate names receive numbers in placement order. Defeating one copy only releases its own tile. Only heroes gain victory levels and carry their selected equipment forward. Changing enemy counts or order must preserve hero identity.
+
 ## Enemy AI
 
 Apply the same validation, action costs, movement, penalties, LOS and cover
 rules to enemies. Never attack through full cover or grant hidden exceptions.
+Monsters use available healing spells on allies at or below half HP, then consider legal feats and offensive spells in definition order before basic attacks. Emergency potion use retains priority.
 Basic melee enemies approach the nearest reachable hostile and attack when
 legal. Support decisions that weigh the following factors.
 
@@ -1097,7 +1117,7 @@ When modifying combat-related code, cover the following cases.
 - Character death and tile release.
 - Enemy turn completion.
 - Victory and defeat conditions.
-- One level per victorious wave, class HP gains, carryover, and reset on replay.
+- One level per two victorious waves, class HP gains, carryover, and reset on replay.
 
 Require the following regression coverage as the corresponding rules are implemented.
 

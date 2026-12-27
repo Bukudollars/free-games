@@ -1,3 +1,5 @@
+import type { Slot } from "./encounters";
+import type { ModelId } from "./monsters";
 import "@babylonjs/loaders/glTF/2.0";
 import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -20,14 +22,15 @@ const assets = import.meta.glob<string>(
     eager: true,
   },
 );
-const rigs = [
-  { file: "Paladin", index: 0 },
-  { file: "Imp", index: 3 },
-  { file: "Puglin", index: 4 },
-  { file: "Wizard", index: 1 },
-  { file: "Scout", index: 2 },
-  { file: "Suzie", index: 5 },
-];
+// Animation library indices identify rigs, never combatant IDs.
+const rigs: Record<ModelId, { file: string; index: number }> = {
+  fighter: { file: "Paladin", index: 0 },
+  imp: { file: "Imp", index: 3 },
+  brute: { file: "Puglin", index: 4 },
+  wizard: { file: "Wizard", index: 1 },
+  ranger: { file: "Scout", index: 2 },
+  cleric: { file: "Suzie", index: 5 },
+};
 async function load(scene: Scene, name: string) {
   const url = assets[`../../models/${name}.glb`] ?? assets[`../../../assets/${name}.glb`];
   if (!url) throw Error(`${name} is not installed`);
@@ -60,6 +63,7 @@ async function terrain(scene: Scene, grid: HexGrid) {
 export async function loadModels(
   scene: Scene,
   grid: HexGrid,
+  slots: Slot[],
   bodies: TransformNode[],
   controllers: AnimationController[],
 ) {
@@ -69,7 +73,7 @@ export async function loadModels(
     terrain(scene, grid),
     ...bodies.map(async (body, i) => {
       const placeholder = body.getChildMeshes().filter((mesh) => mesh.name !== "Team");
-      const { file, index } = rigs[i];
+      const { file, index } = rigs[slots[i].model];
       const { meshes, animationGroups } = await load(scene, file);
       if (scene.isDisposed) return;
       const root = meshes[0];
@@ -104,6 +108,7 @@ export async function loadModels(
           `${animationMap.Attack1}_Rec`,
           `${animationMap.Attack2}_Rec`,
         );
+      if (file === "Imp" || file === "Puglin") clips.push(animationMap.Cast, animationMap.Shoot);
       if (file === "Suzie") clips.push("Pistol_Idle_Loop", animationMap.Shoot);
       const play = bind(
         root,
@@ -115,8 +120,8 @@ export async function loadModels(
       controllers[i] = new AnimationController(play);
       for (const mesh of meshes)
         if (mesh.material instanceof PBRMaterial)
-          mesh.material.directIntensity = i === 0 ? 3 : 1.55;
-      root.scaling.scaleInPlace(i === 2 ? 1.68 : 1.08);
+          mesh.material.directIntensity = index === 0 ? 3 : 1.55;
+      root.scaling.scaleInPlace(index === 4 ? 1.68 : 1.08);
       root.parent = body;
       root.rotate(Axis.Y, Math.PI);
       root.setEnabled(true);

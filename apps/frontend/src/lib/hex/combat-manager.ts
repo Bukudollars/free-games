@@ -4,7 +4,6 @@ import {
   type Character,
   character,
   combatProfile,
-  party,
   statsAtLevel,
 } from "./character";
 import {
@@ -17,9 +16,11 @@ import {
 } from "./combat-calculator";
 import { type Rules, rules } from "./config";
 import { eligible, protection, sight } from "./cover";
+import { roster, type Wave } from "./encounters";
 import { type SetId, validSet } from "./equipment";
-import { distance, HexGrid, type HexTile } from "./hex-grid";
+import { distance, HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
+import { RestManager, scheduledRest } from "./rest-manager";
 import { type HealingId, isHealing, type SpellId } from "./spells";
 import { TurnManager } from "./turn-manager";
 
@@ -81,6 +82,14 @@ export type Resolution =
   | { type: "defend" }
   | { type: "switch"; set: SetId; actor: number }
   | { type: "end" };
+function canHeal(caster: Character, target: Character) {
+  return target.player === caster.player && injured(target);
+}
+
+function injured(target: Character) {
+  return target.hp > 0 && target.hp < target.maxHP;
+}
+
 export class CombatManager {
   readonly grid: HexGrid;
   readonly paths: Pathfinder;
@@ -92,22 +101,38 @@ export class CombatManager {
   constructor(
     private random: Random = Math.random,
     readonly config: Rules = rules,
-    readonly wave: 1 | 2 = 1,
+    readonly wave: Wave = 1,
     previous: readonly Character[] = [],
   ) {
     const { columns, rows, radius, blocked } = config;
     this.grid = new HexGrid(columns, rows, radius);
     this.paths = new Pathfinder(this.grid);
     this.log.push(`Wave ${wave} of 2`);
-    this.units = party.map(({ cell, reinforcementCell }, id) => {
-      const [col, row] = wave === 2 && reinforcementCell ? reinforcementCell : cell;
+    for (const [column, row] of blocked) {
+      const tile = this.grid.cell(column, row);
+      if (tile) {
+        tile.blocked = true;
+        tile.terrain = config.terrain[`${column},${row}`];
+      }
+    }
+    const slots = roster(config, wave);
+    this.units = slots.map((slot, id) => {
+      const [col, row] = slot.spawn.cell;
       const spawn = this.grid.cell(col, row);
-      const tile =
-        spawn?.occupant === null ? spawn : this.grid.tiles.find((t) => t.occupant === null);
+      const tile = spawn && walkable(spawn) ? spawn : this.grid.tiles.find(walkable);
       if (!tile) throw Error("Each combatant needs a unique spawn tile.");
       tile.occupant = id;
       const roll = die(random, 20);
-      const unit = character(id, tile, roll, config, previous[id]?.level, previous[id]?.activeSet);
+      const hero = slot.spawn.player
+        ? previous.find((u) => u.instanceKey === slot.instanceKey)
+        : undefined;
+      const unit = character(id, tile, roll, config, hero?.level, hero?.activeSet, slot);
+      if (hero) {
+        unit.hp = hero.hp;
+        unit.mp = hero.mp;
+        unit.channelDivinityCharges = hero.channelDivinityCharges;
+        if (!unit.hp) tile.occupant = null;
+      }
       if (wave === 2 && !unit.player) {
         unit.maxHP = Math.ceil(unit.maxHP * config.reinforcementHpMultiplier);
         unit.hp = unit.maxHP;
@@ -117,15 +142,15 @@ export class CombatManager {
       );
       return unit;
     });
-    for (const [column, row] of blocked) {
-      const tile = this.grid.cell(column, row);
-      if (tile && tile.occupant === null) {
-        tile.blocked = true;
-        tile.terrain = config.terrain[`${column},${row}`];
-      }
-    }
-    this.turns = new TurnManager(this.units);
+    this.turns = new TurnManager(this.units.filter((unit) => unit.hp > 0));
     this.announce();
+  }
+  private readonly rest = new RestManager();
+  get recovery() {
+    return this.rest.summary;
+  }
+  get upcomingRest() {
+    return this.canAdvance ? scheduledRest(this.wave + 1, this.config.rest) : null;
   }
   get canAdvance() {
     return this.result === "Victory" && this.wave === 1;
@@ -136,19 +161,32 @@ export class CombatManager {
     next.log.unshift(...this.log);
     return next;
   }
+  get didLevelUp() {
+    return this.result === "Victory" && this.wave % this.config.wavesPerLevel === 0;
+  }
   private levelUpParty() {
+    const slots = roster(this.config, this.wave);
     // Include fallen allies without returning them to the finished encounter.
     for (const hero of this.units) {
       if (!hero.player) continue;
-      Object.assign(hero, statsAtLevel(hero.id, hero.level + 1, this.config, hero.activeSet));
-      if (hero.maxMP) {
-        hero.mp = hero.maxMP;
-        this.log.push(`${hero.name} mana restored · ${hero.mp}/${hero.maxMP} MP`);
-      }
+      Object.assign(
+        hero,
+        statsAtLevel(slots[hero.id], hero.level + 1, this.config, hero.activeSet),
+      );
       const { gain } = hero;
       const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
       this.log.push(
         `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})${change}`,
+      );
+    }
+  }
+  private rewardVictory() {
+    if (this.didLevelUp) this.levelUpParty();
+    const type = scheduledRest(this.wave, this.config.rest);
+    if (type) {
+      const summary = this.rest.resolve(type, this.wave, this.units, this.config);
+      this.log.push(
+        `${type === "short" ? "Short" : "Long"} rest · ${summary.members.map(({ name, hp, mp }) => `${name} +${hp.gain} HP${mp.max ? ` +${mp.gain} MP` : ""}`).join(" · ")}`,
       );
     }
   }
@@ -183,11 +221,7 @@ export class CombatManager {
         label: spell.name,
         cost: spell.ap,
         range: spell.range,
-        accepts:
-          spell.kind === "healing"
-            ? (target) =>
-                target.player === actor.player && target.hp > 0 && target.hp < target.maxHP
-            : hostile,
+        accepts: spell.kind === "healing" ? (target) => canHeal(actor, target) : hostile,
       });
     }
     for (const id of actor.featIds) {
@@ -208,11 +242,46 @@ export class CombatManager {
     if (this.result || actor.ap < this.config.coverCost || protection(actor)) return [];
     return this.grid.neighbors(actor.tile).filter(eligible);
   }
-  healingPreview(id: HealingId, target: Character) {
+  healingPreview(id: HealingId, target: Character, caster = this.active) {
     const spell = this.config.spells[id];
-    const bonus = this.active.castingModifier ?? 0;
+    const bonus = caster.castingModifier ?? 0;
     const missing = target.maxHP - target.hp;
     return { bonus, min: Math.min(missing, 1 + bonus), max: Math.min(missing, spell.die + bonus) };
+  }
+  // The party regroups between waves. No battlefield positions or turns apply.
+  get intermissionHealers() {
+    if (!this.canAdvance) return [];
+    return this.units.filter((u) => u.player && u.hp > 0 && u.spellIds.some(isHealing));
+  }
+  get intermissionTargets() {
+    return this.canAdvance ? this.units.filter((u) => u.player && injured(u)) : [];
+  }
+  healBetweenWaves(casterId: number, id: HealingId, targetId: number) {
+    const caster = this.intermissionHealers.find((u) => u.id === casterId);
+    const target = this.units[targetId];
+    if (
+      !caster ||
+      !isHealing(id) ||
+      !caster.spellIds.includes(id) ||
+      !target ||
+      !canHeal(caster, target) ||
+      caster.mp < this.config.spells[id].mp
+    )
+      return null;
+    return this.applyHealing(caster, id, target);
+  }
+  private applyHealing(unit: Character, id: HealingId, target: Character) {
+    const spell = this.config.spells[id];
+    const { bonus, max } = this.healingPreview(id, target, unit);
+    const roll = die(this.random, spell.die);
+    const healing = Math.min(max, roll + bonus);
+
+    unit.mp -= spell.mp;
+    target.hp += healing;
+    this.log.push(
+      `${unit.name} · ${spell.name} → ${target.name} · d${spell.die} (${roll}) + ${bonus} ${attributeNames[unit.castingAttribute ?? unit.primary]} · +${healing} HP (${target.hp}/${target.maxHP}) · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
+    );
+    return healing;
   }
   // Test melee contact separately from the shot's line to its selected target.
   threatPenalty(unit: Character, from = unit.tile) {
@@ -278,7 +347,13 @@ export class CombatManager {
   // Preview and commit share the same validation and derived values.
   switchPreview(id: number, set: SetId) {
     const unit = this.units[id];
-    if (!unit?.classId || unit.activeSet === set || (this.result && !this.canAdvance)) return null;
+    if (
+      !unit?.player ||
+      !unit.classId ||
+      unit.activeSet === set ||
+      (this.result && !this.canAdvance)
+    )
+      return null;
     const definition = this.config.classes[unit.classId];
     if (!validSet(definition.equipment, set, this.config.equipment)) return null;
     const cost = this.canAdvance ? 0 : this.config.switchCost;
@@ -497,14 +572,9 @@ export class CombatManager {
       unit.ap -= ability.cost;
       if (!isHealing(command.type)) unit.shelter = undefined;
       const cast = ability.spellId ? this.config.spells[ability.spellId] : undefined;
-      if (cast) unit.mp -= cast.mp;
+      if (cast && cast.kind !== "healing") unit.mp -= cast.mp;
       if (isHealing(command.type)) {
-        const spell = this.config.spells[command.type];
-        const { bonus, max } = this.healingPreview(command.type, target);
-        const roll = die(this.random, spell.die);
-        const healing = Math.min(max, roll + bonus);
-
-        target.hp += healing;
+        const healing = this.applyHealing(unit, command.type, target);
         event = {
           type: "heal",
           spellId: command.type,
@@ -514,9 +584,6 @@ export class CombatManager {
           to: target.tile,
           healing,
         };
-        this.log.push(
-          `${unit.name} · ${spell.name} → ${target.name} · d${spell.die} (${roll}) + ${bonus} ${attributeNames[unit.castingAttribute ?? unit.primary]} · +${healing} HP (${target.hp}/${target.maxHP}) · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
-        );
       } else if (command.type === "missile") {
         const spell = this.config.spells.missile;
 
@@ -587,7 +654,7 @@ export class CombatManager {
           member.defenseBonus = 0;
           member.shelter = undefined;
         }
-        if (this.result === "Victory") this.levelUpParty();
+        if (this.result === "Victory") this.rewardVictory();
       }
     }
     if (

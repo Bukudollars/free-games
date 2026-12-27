@@ -52,7 +52,7 @@ Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mast
 
 ## Progression and Verification
 
-Follow [automatic leveling](../COMBAT_RULES.md#automatic-leveling) with STR first, then CON. Add 6 plus the updated CON modifier on each victory.
+Follow [automatic leveling](../COMBAT_RULES.md#automatic-leveling) with STR first, then CON. Add 6 plus the updated CON modifier on each level-up.
 
 - At level 2, expect STR 20, 22 HP and +7 to hit.
 - At level 3, expect CON 18 and 32 HP.

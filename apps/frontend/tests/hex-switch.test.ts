@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { seededRandom } from "../src/lib/arena-mode";
 import { CombatManager } from "../src/lib/hex/combat-manager";
-import { rules } from "../src/lib/hex/config";
+import { skirmishRules } from "./hex-fixture";
 
 it("previews without mutation and switches shield, dice and reach without resetting attacks", () => {
   const rng = vi.fn(seededRandom(4480));
@@ -27,7 +27,7 @@ it("previews without mutation and switches shield, dice and reach without resett
   expect(rng).not.toHaveBeenCalled();
 });
 it("rejects incompatible, unavailable, out-of-turn, redundant and unaffordable changes", () => {
-  const config = structuredClone(rules);
+  const config = skirmishRules();
   const game = new CombatManager(seededRandom(4480), config);
   const hero = game.active;
   expect(game.switchPreview(4, 2)).toBeNull();
@@ -46,7 +46,7 @@ it("rejects incompatible, unavailable, out-of-turn, redundant and unaffordable c
 });
 it("preserves resources and learned spells in melee and ranged sets", () => {
   for (const seed of [1, 15]) {
-    const config = structuredClone(rules);
+    const config = skirmishRules();
     // An optional second weapon must not change known spells.
     config.classes.wizard.equipment.secondary = { weapon: "mace" };
     const game = new CombatManager(seededRandom(seed), config);

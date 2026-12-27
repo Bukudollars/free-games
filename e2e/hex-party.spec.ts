@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
 import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
+import { openSkirmish } from "./hex-skirmish";
 
 async function launch(page: Page, seed: number) {
-  await page.goto(`/?testMode=true&seed=${seed}`);
+  await openSkirmish(page, seed);
   const id = (key: string) => page.getByTestId(`hex-${key}`);
   await id("launch").click();
   await expect(id("unit-4")).toBeVisible();

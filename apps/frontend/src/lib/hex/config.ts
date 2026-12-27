@@ -1,7 +1,10 @@
 import { classes } from "./classes";
 import type { Terrain } from "./cover";
+import { waves } from "./encounters";
 import { equipment } from "./equipment";
 import { feats } from "./feats";
+import { monsters } from "./monsters";
+import { restDefaults } from "./rest-manager";
 import { spells } from "./spells";
 
 const low: Terrain = {
@@ -25,6 +28,10 @@ export const rules = {
   switchCost: 1,
   feats,
   classes,
+  waves,
+  wavesPerLevel: 2,
+  rest: restDefaults,
+  monsters,
   potionCost: 1,
   enemyPotionThreshold: 0.25,
   coverCost: 1,

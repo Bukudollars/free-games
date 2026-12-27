@@ -7,6 +7,7 @@ import { calculateAttack } from "../src/lib/hex/combat-calculator";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { distance, HexGrid, walkable } from "../src/lib/hex/hex-grid";
+import { skirmishRules } from "./hex-fixture";
 
 it("derives the four level-one profiles from their class sheets", () => {
   const game = new CombatManager(() => 0);
@@ -152,11 +153,7 @@ it("alternates attacks, exhausts AP and resets penalties next turn", () => {
     expect(game.log.some((line) => line.includes(`− ${penalty} =`))).toBe(true);
   }
   expect(game.active).toBe(imp);
-  game.execute({ type: "end" });
-  game.execute({ type: "end" });
-  game.execute({ type: "end" });
-  game.execute({ type: "end" });
-  game.execute({ type: "end" });
+  for (const _ of game.units.slice(1)) game.execute({ type: "end" });
   expect(game.active).toMatchObject({ id: 0, attacks: 0, ap: 3 });
 });
 
@@ -164,7 +161,7 @@ it.each([
   [1337, "Defeat"],
   [4480, "Victory"],
 ] as const)("resolves seed %i through %s and releases defeated tiles", (seed, result) => {
-  const game = new CombatManager(seededRandom(seed));
+  const game = new CombatManager(seededRandom(seed), skirmishRules());
   expect(game.units.map((u) => u.maxHP)).toEqual([13, 11, 20, 7, 12, 10]);
   const initial = game.units.map(({ attackBonus, ac, speed, damageBonus, attributes }) => ({
     attributes,
@@ -197,30 +194,22 @@ it.each([
   } else {
     expect(next).toBeTruthy();
     if (!next) throw Error("Second wave unavailable");
-    expect(game.units.map((u) => u.level)).toEqual([2, 1, 1, 2, 2, 2]);
-    expect(game.units.map((u) => u.maxHP)).toEqual([22, 11, 20, 12, 20, 17]);
+    expect(game.units.map((u) => u.level)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(game.units.map((u) => u.maxHP)).toEqual([13, 11, 20, 7, 12, 10]);
     expect(game.execute({ type: "end" })).toBeNull();
-    expect(game.log.filter((line) => line.includes("reached level 2"))).toHaveLength(4);
+    expect(game.log.filter((line) => line.includes("reached level"))).toHaveLength(0);
     expect(next.wave).toBe(2);
     expect(next.turns.round).toBe(1);
     expect(next.log.slice(0, game.log.length)).toEqual(game.log);
     for (const unit of next.units) {
       const base = initial[unit.id];
-      const bonus = unit.player && !unit.castingAttribute ? 1 : 0;
-      expect(unit).toMatchObject({
-        speed: base.speed,
-        attackBonus: base.attackBonus + bonus,
-        damageBonus: base.damageBonus + bonus,
-        ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
-      });
-      if (unit.player)
-        expect(unit.attributes[unit.primary]).toBe(base.attributes[unit.primary] + 2);
+      expect(unit).toMatchObject(base);
       expect(unit.attributes).not.toBe(game.units[unit.id].attributes);
-      expect(unit.level).toBe(unit.player ? 2 : 1);
+      expect(unit.level).toBe(1);
       if (unit.player) expect(unit.maxHP).toBe(game.units[unit.id].maxHP);
       expect(unit.tile.occupant).toBe(unit.id);
       expect(unit.tile.blocked).toBe(false);
-      expect(unit.hp).toBe(unit.maxHP);
+      expect(unit.hp).toBe(unit.player ? game.units[unit.id].hp : unit.maxHP);
       expect(unit.ap).toBe(unit === next.active ? 3 : 0);
       expect(unit.attacks).toBe(0);
     }
@@ -236,16 +225,22 @@ it.each([
       );
     }
     expect(next.result).toBe("Victory");
-    expect(next.units.map((u) => u.level)).toEqual([3, 1, 1, 3, 3, 3]);
-    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([32, 18, 29, 24]);
-    for (const hero of next.units.filter((u) => u.player)) {
-      expect(hero.attributes.constitution).toBe(
-        initial[hero.id].attributes.constitution +
-          (initial[hero.id].attributes[hero.primary] === 18 ? 2 : 0),
-      );
-      expect(hero.attributes[hero.primary]).toBe(20);
-      expect(hero.attackBonus).toBe(hero.castingAttribute ? initial[hero.id].attackBonus : 7);
-      if (hero.castingAttribute) expect(hero.spellAttackBonus).toBe(7);
+    expect(next.units.map((u) => u.level)).toEqual([2, 1, 1, 2, 2, 2]);
+    expect(next.log.filter((line) => line.includes("reached level 2"))).toHaveLength(4);
+    expect(next.units.filter((u) => u.player).map((u) => u.maxHP)).toEqual([22, 12, 20, 17]);
+    for (const unit of next.units.filter((u) => u.player)) {
+      const base = initial[unit.id];
+      expect(unit.hp).toBe(unit.maxHP);
+      expect(unit.mp).toBe(unit.maxMP);
+      const bonus = !unit.castingAttribute ? 1 : 0;
+      expect(unit).toMatchObject({
+        speed: base.speed,
+        attackBonus: base.attackBonus + bonus,
+        damageBonus: base.damageBonus + bonus,
+        ac: base.ac + (unit.primary === "dexterity" ? bonus : 0),
+      });
+
+      expect(unit.attributes[unit.primary]).toBe(base.attributes[unit.primary] + 2);
     }
     expect(next.nextWave()).toBeNull();
   }
@@ -296,7 +291,7 @@ it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
 });
 
 it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
-  const game = new CombatManager(seededRandom(15));
+  const game = new CombatManager(seededRandom(15), skirmishRules());
   const [, imp, brute, , , cleric] = game.units;
   expect(game.active).toBe(cleric);
   expect(cleric).toMatchObject({
@@ -358,7 +353,7 @@ it("caps attribute growth and keeps a new run independent of upgraded heroes", (
 });
 
 it("reserves every move and the attack before offering an approach", () => {
-  const game = new CombatManager(seededRandom(4480));
+  const game = new CombatManager(seededRandom(4480), skirmishRules());
   const fighter = game.active;
   const imp = game.units[1];
   const [plan] = game.tileActions(imp.tile);
@@ -432,7 +427,7 @@ it("requires the full defense cost and advances on the last AP", () => {
 
 it("equips the Cleric and uses Strength for mace strikes", () => {
   const random = vi.fn(seededRandom(15));
-  const game = new CombatManager(random);
+  const game = new CombatManager(random, skirmishRules());
   const cleric = game.active;
   expect(cleric).toMatchObject({
     attributes: {
@@ -533,7 +528,7 @@ it.each([0, 0.5, 0.99])(
 );
 
 it("plans Power Attack from an enemy or a chosen landing and reserves the full cost", () => {
-  const game = new CombatManager(seededRandom(10));
+  const game = new CombatManager(seededRandom(10), skirmishRules());
   while (!game.active.player) game.execute(enemyAction(game));
   const fighter = game.active;
   const brute = game.units[2];
@@ -592,7 +587,7 @@ it("reserves movement before Aimed Shot and rejects non-Rangers", () => {
 });
 
 it("uses configured class templates and keeps runtime attributes and grants independent", () => {
-  const config = structuredClone(new CombatManager(seededRandom(15)).config);
+  const config = skirmishRules();
   const template = config.classes.cleric;
   template.baseHP = 12;
   template.hpPerLevel = 7;
@@ -617,7 +612,7 @@ it("uses configured class templates and keeps runtime attributes and grants inde
 });
 
 it("advances proficiency independently of bolt dice for staff attacks and both casters", () => {
-  const game = new CombatManager(seededRandom(1));
+  const game = new CombatManager(seededRandom(1), skirmishRules());
   const [fighter, imp, , wizard, ranger, cleric] = game.units;
   for (let level = 1; level <= 20; level++) {
     const proficiencyBonus = 2 + Math.floor((level - 1) / 4);

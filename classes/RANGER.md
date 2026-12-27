@@ -52,7 +52,7 @@ Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mast
 
 ## Progression and Verification
 
-Follow [automatic leveling](../COMBAT_RULES.md#automatic-leveling) with DEX first, then CON. Add 6 plus the updated CON modifier on each victory.
+Follow [automatic leveling](../COMBAT_RULES.md#automatic-leveling) with DEX first, then CON. Add 6 plus the updated CON modifier on each level-up.
 
 - At level 2, expect DEX 20, 20 HP, AC 16, +5 initiative and +7 to hit before aiming.
 - At level 3, expect CON 16 and 29 HP.
