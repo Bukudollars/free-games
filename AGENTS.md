@@ -271,3 +271,300 @@ creation required by the Codex shell sandbox.
   Linux capabilities without explicit authorization.
 - Keep approval requests narrowly scoped to the required task.
 - Report sandbox failures separately from application failures.
+
+## Turn-Based Combat System
+
+This section is the authoritative design specification for Hex Tactics. Apply it to
+the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
+Arena is a separate encounter with its own rules.
+
+**Current implementation.** Hex Tactics supports Move, Basic Attack, and End Turn.
+The Ranger's Pistol Shot and the Mage's Magic Bolt are ranged basic attacks that
+cost 1 AP and use DEX and INT respectively. The spell actions below are planned.
+Each wave starts a new combat with a fresh initiative roll. A round is one pass
+through the initiative order within that combat.
+
+### Design Philosophy
+
+The game uses a custom turn-based tactical RPG combat system inspired by D&D 5e and Pathfinder 2e.
+
+- D&D 5e-style bounded accuracy and attribute modifiers.
+- Pathfinder 2e-style three-action economy.
+- Pathfinder 2e-style degrees of success.
+- Pathfinder 2e-style multiple attack penalties.
+- Tactical positioning using a hexagonal grid.
+- Gradual numerical progression.
+- Character customization through future feats and abilities.
+- These are design inspirations. Do not automatically introduce additional tabletop rules unless explicitly requested.
+
+### Core Attributes
+
+Every character has six core attributes.
+
+- STR — Strength
+- DEX — Dexterity
+- CON — Constitution
+- INT — Intelligence
+- WIS — Wisdom
+- CHA — Charisma
+
+Calculate each modifier with `Math.floor((attributeScore - 10) / 2)`.
+
+| Score | 8 | 10 | 12 | 14 | 16 | 18 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Modifier | -1 | +0 | +1 | +2 | +3 | +4 | +5 |
+
+### Derived Statistics
+
+Every character must support the following statistics.
+
+- Current HP
+- Maximum HP
+- Armor Class (AC)
+- Movement Speed
+- Initiative
+- Proficiency Bonus
+- Attack Bonus
+- Weapon Damage
+- Attack Range
+- Maximum Action Points
+- Remaining Action Points
+- Attacks Made This Turn
+
+Use bounded accuracy. Do not automatically add character level to attack rolls, defenses, or skill checks.
+
+Starting proficiency bonus is +2.
+
+### Hexagonal Grid
+
+- Use a horizontal, pointy-top hexagonal grid on the Babylon.js XZ plane.
+- Use axial coordinates `(q, r)` for logical positioning.
+- Each hex has six neighbor directions. Exclude neighbors outside the grid.
+- Default hex radius is 1 world unit.
+- Default test grid is 12x12.
+- Grid dimensions and hex size must be configurable.
+- Movement and attack ranges are measured in hexes.
+- Use hex distance for all gameplay ranges.
+- Use A* pathfinding.
+- Characters cannot move through blocked or occupied hexes.
+- Only one living character may occupy a hex.
+- Logical grid coordinates are authoritative.
+- World positions are derived from grid coordinates.
+
+### Initiative and Turn Order
+
+- Initiative = 1d20 + Dexterity modifier.
+- Roll initiative at the beginning of combat.
+- Characters act in descending initiative order.
+- Maintain initiative order throughout combat.
+- Each living character receives one turn per round.
+- Skip defeated characters.
+- Begin a new round after all eligible characters have acted.
+
+### Action Economy
+
+Each character receives 3 action points (AP) at the beginning of their turn.
+
+The table gives the default costs in AP.
+
+| Action | AP Cost |
+|--------|---------|
+| Move | 1 |
+| Basic Attack | 1 |
+| Raise Shield | 1 |
+| Drink Potion | 1 |
+| Power Attack | 2 |
+| Standard Spell | 2 |
+| Powerful Spell | 3 |
+| End Turn | 0 |
+
+- Characters may perform actions in any valid order.
+- Characters may repeat actions when sufficient AP remains.
+- Unused AP does not carry over.
+- Automatically end the turn when AP reaches zero and the current action finishes.
+- Players may voluntarily end their turn.
+- Invalid or cancelled actions do not consume AP.
+- Action costs must be configurable.
+- Shield, potion, power attack, and spell actions are reserved for future implementation.
+
+### Movement
+
+- Default movement speed is 6 hexes per Move action.
+- A Move action costs 1 AP regardless of distance traveled within the movement allowance.
+- Movement may be repeated if AP remains.
+- Validate the complete path before committing movement.
+- Preview reachable tiles and movement paths.
+- Rotate characters toward their movement direction.
+- Animate movement smoothly between hex centers.
+
+### Attack Rolls
+
+Resolve a default melee attack with `1d20 + STR modifier + proficiency bonus - multiple attack penalty`.
+
+- Compare the final result against the target's AC.
+- Default melee attack range is 1 hex.
+- Validate range, target, occupancy, and available AP before attacking.
+- Attack attributes must be configurable to support future ranged, finesse, and magical weapons.
+
+### Multiple Attack Penalty
+
+| Attack This Turn | Penalty |
+|------------------|---------|
+| First | 0 |
+| Second | -5 |
+| Third and subsequent | -10 |
+
+- Count all committed attacks, including misses.
+- Movement does not reset the penalty.
+- Reset the attack counter at the beginning of each character's turn.
+- Apply the penalty exactly once. The table shows signed adjustments. When subtracting the penalty in the attack formula, use its magnitude (0, 5, or 10).
+
+### Degrees of Success
+
+Use the final attack total to determine the initial degree of success.
+
+- Critical Success — `Result >= AC + 10`
+- Success — `Result >= AC and < AC + 10`
+- Failure — `Result > AC - 10 and < AC`
+- Critical Failure — `Result <= AC - 10`
+
+Apply natural dice adjustments to the initial degree.
+
+- Natural 20 improves the result by one degree.
+- Natural 1 reduces the result by one degree.
+- Clamp the result between Critical Failure and Critical Success.
+
+### Damage
+
+Default melee weapon damage is `1d8 + STR modifier`.
+
+- Successful attacks deal normal damage.
+- Critical successes deal double total damage.
+- Failures and critical failures deal no damage.
+- Minimum damage on a successful attack is 1.
+- Weapon damage dice must be configurable.
+- HP cannot fall below zero.
+- Defeated characters are removed from active combat and release their occupied hex.
+
+### Combat Presentation
+
+Use Babylon.js for 3D rendering and GLB character models.
+
+Support the animation mappings `Idle`, `Walk`, `Attack1`, `Attack2`, `Hit`, and `Death`.
+
+- Use Babylon.js `AnimationGroup` objects.
+- Alternate between available attack animations.
+- Rotate characters toward their attack target.
+- Prevent overlapping actions and duplicate input.
+- Gameplay calculations must remain independent of animation playback.
+- Missing animations must never prevent combat from progressing.
+
+### Grid Highlighting
+
+- White — Hovered hex.
+- Yellow — Selected character.
+- Blue — Reachable movement tiles.
+- Red — Valid attack targets.
+- Display a movement path preview before confirmation.
+- Right-click or Escape cancels the current selection.
+
+### Combat Interface
+
+The combat HUD should provide the following information and controls.
+
+- Active character name.
+- Current and maximum HP.
+- Three action point indicators.
+- Available actions.
+- Initiative order.
+- End Turn button.
+- Combat log.
+- Dice roll breakdowns.
+- Damage results.
+- Victory and defeat notifications.
+
+### Enemy AI
+
+- Enemy characters follow the same combat rules as players.
+- Enemies use the same action economy, movement, attack calculations, and penalties.
+- Basic melee enemies approach the nearest reachable hostile target.
+- Attack when within range.
+- End the turn when no useful legal action remains.
+- Prevent infinite AI decision loops.
+
+### Architecture and Development Rules
+
+Keep these responsibilities separate.
+
+| Component | Responsibility |
+| --- | --- |
+| `HexGrid` | Coordinate conversion, neighbors, and distances |
+| `HexTile` | Tile coordinates, blocking, and occupancy |
+| `Pathfinder` | Reachable tiles and legal routes |
+| `CombatManager` | Authoritative combat state, action validation, and outcomes |
+| `TurnManager` | Initiative order, rounds, and turn resets |
+| `Character` | Attributes and derived statistics |
+| `CombatCalculator` | Dice, attack penalties, degrees of success, and damage |
+| `AnimationController` | Animation mapping and playback |
+| `EnemyAI` | Selection of legal enemy actions |
+| `CombatUI` | Input, HUD, and combat feedback |
+
+Adapt these responsibilities to the existing project architecture without unnecessarily duplicating systems.
+
+- Keep combat logic independent of Babylon.js rendering.
+- Keep combat rules centralized and configurable.
+- Avoid hardcoded character-specific behavior.
+- Use a centralized dice rolling utility.
+- Support seeded randomness for deterministic testing.
+- Validate actions before modifying game state.
+- Maintain a single authoritative combat state.
+- Never use animation state as the source of truth for gameplay.
+- Design combat logic so it can be moved to an authoritative server in the future.
+- Do not introduce real-time combat mechanics, attack cooldowns, or stamina-based action systems unless explicitly requested.
+
+### Future Expansion
+
+Allow for the following additions without implementing them prematurely.
+
+- Character classes
+- Feats
+- Equipment
+- Expanded ranged combat beyond the current basic attacks
+- Spellcasting
+- Status effects
+- Reactions
+- Attacks of opportunity
+- Difficult terrain
+- Elevation
+- Cover
+- Area-of-effect abilities
+- Damage types and resistances
+- Multiplayer combat
+
+### Testing Requirements
+
+When modifying combat-related code, cover the following cases.
+
+- Hex coordinate conversion.
+- Hex distance and neighboring tiles.
+- Pathfinding around obstacles.
+- Occupied tile restrictions.
+- Action point consumption and reset.
+- Initiative and round progression.
+- Multiple attack penalties.
+- All four degrees of success.
+- Natural 1 and natural 20 adjustments.
+- Damage calculation.
+- Character death and tile release.
+- Enemy turn completion.
+- Victory and defeat conditions.
+
+### Change Management
+
+Treat these combat rules as the project's established design decisions.
+
+- Preserve these mechanics during refactoring.
+- Do not silently change combat formulas or balancing rules.
+- When the user explicitly changes a combat mechanic, update `AGENTS.md` alongside the implementation.
+- Clearly distinguish implemented features from planned features.
+- Do not assume that documenting a feature means it has already been implemented.
