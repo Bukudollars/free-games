@@ -278,7 +278,7 @@ This section is the authoritative design specification for Hex Tactics. Apply it
 the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI. Rune
 Arena is a separate encounter with its own rules.
 
-**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Defend, Drink Potion, and End Turn.
+**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Defend, Drink Potion, and End Turn.
 The Ranger's Pistol Shot, Mage's Magic Bolt, and Cleric's Holy Light are ranged
 basic attacks costing 1 AP. They use DEX, INT, and WIS respectively. Holy Light
 uses the six-hex bolt range and alternates Suzie's embedded `SpellCast` and
@@ -448,6 +448,7 @@ The table gives the default costs in AP.
 | Defend         | 1       |
 | Drink Potion   | 1       |
 | Power Attack   | 2       |
+| Aimed Shot     | 2       |
 | Standard Spell | 2       |
 | Powerful Spell | 3       |
 | End Turn       | 0       |
@@ -467,6 +468,11 @@ The table gives the default costs in AP.
   Stamina uses Constitution. Adapt the [Healing Potion](https://2e.aonprd.com/Equipment.aspx?ID=2943)
   with fixed healing of 5 + CON modifier (minimum 1), capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
+- Aimed Shot is a Ranger-only 2 AP pistol attack with +2 to hit, normal range
+  and damage, and one attack toward subsequent penalties, hit or miss. This
+  adapts [Hunter’s Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) from level 1.
+  Any hostile qualifies because hunted prey, cover and concealment are absent.
+  Move to Aimed Shot costs 3 AP for one move and one shot.
 - Power Attack costs 2 AP and requires melee range when the strike resolves. Adapt
   [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775) with one attack roll at
   the current penalty and one extra weapon die on a hit, without level scaling.

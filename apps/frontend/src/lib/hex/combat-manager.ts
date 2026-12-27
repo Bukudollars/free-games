@@ -7,13 +7,12 @@ import {
   party,
   statsAtLevel,
 } from "./character";
-import { calculateAttack, die, type Random } from "./combat-calculator";
+import { type Ability, calculateAttack, die, type Random } from "./combat-calculator";
 import { type Rules, rules } from "./config";
 import { distance, HexGrid, type HexTile } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { TurnManager } from "./turn-manager";
 
-type Ability = "attack" | "power";
 interface TargetedAbility {
   type: Ability;
   label: string;
@@ -143,6 +142,14 @@ export class CombatManager {
         type: "power",
         label: "Power Attack",
         cost: this.config.powerAttackCost,
+        range: actor.range,
+        accepts: hostile,
+      });
+    if (actor.attack === "shot")
+      abilities.push({
+        type: "aimed",
+        label: "Aimed Shot",
+        cost: this.config.aimedShotCost,
         range: actor.range,
         accepts: hostile,
       });
@@ -291,7 +298,7 @@ export class CombatManager {
       if (!ability) return null;
       const target = this.targets(command.type).find((u) => u.tile === command.tile);
       if (!target) return null;
-      const roll = calculateAttack(unit, target, this.config, this.random, power);
+      const roll = calculateAttack(unit, target, this.config, this.random, ability.type);
       unit.ap -= ability.cost;
       unit.attacks += power ? 2 : 1;
       target.hp = Math.max(0, target.hp - roll.damage);
@@ -310,7 +317,7 @@ export class CombatManager {
         ? ` · ${power ? "2" : ""}d${unit.weaponDie} (${roll.dice.join(" + ")}) + ${unit.damageBonus}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage`
         : " · miss";
       this.log.push(
-        `${unit.name}${power ? " · Power Attack" : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus} − ${roll.penalty} = ${roll.total} vs AC ${armorClass(target)} · ${roll.degree}${damage}`,
+        `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.attack === "melee" ? "" : ` · ${unit.attackName}`} → ${target.name} · d20 (${roll.roll}) + ${unit.attackBonus}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty} = ${roll.total} vs AC ${armorClass(target)} · ${roll.degree}${damage}`,
       );
       if (!target.hp) {
         target.tile.occupant = null;

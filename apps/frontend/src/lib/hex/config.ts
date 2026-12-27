@@ -7,6 +7,8 @@ export const rules = {
   moveCost: 1,
   attackCost: 1,
   powerAttackCost: 2,
+  aimedShotCost: 2,
+  aimedShotBonus: 2,
   potionCost: 1,
   potionBase: 5,
   enemyPotionThreshold: 0.25,

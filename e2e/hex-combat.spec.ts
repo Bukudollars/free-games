@@ -362,3 +362,18 @@ test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) =
   await expect(page.getByTestId("hex-log")).toContainText("Knight · Power Attack → Brute");
   await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/0 of 3 AP/);
 });
+
+test("Hex Tactics previews Ranger Aimed Shot and spends two AP", async ({ page }) => {
+  await page.goto("/?testMode=true&seed=2");
+  await page.getByTestId("hex-launch").click();
+  await page.getByTestId("hex-unit-2").click();
+  const shot = page.getByTestId("hex-action-aimed");
+  await shot.focus();
+  await expect(page.getByTestId("hex-dialog")).toContainText("Aimed Shot · +2 to hit · 2 AP");
+  const ranger = page.getByTestId("hex-unit-4");
+  await expect(ranger.locator("[data-cost=true]")).toHaveCount(2);
+  await page.keyboard.press("Enter");
+  await expect(ranger).toHaveAccessibleName(/1 of 3 AP/);
+  await expect(page.getByTestId("hex-log")).toContainText("Ranger · Aimed Shot → Brute");
+  await expect(page.getByTestId("hex-log")).toContainText("+ 2 (aim)");
+});

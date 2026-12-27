@@ -229,27 +229,29 @@ export function CombatUI({ close }: { close: () => void }) {
   const defenseHint = `Defend · +${game.config.defendBonus} AC until next turn · ${game.config.defendCost} AP`;
   const hint =
     result ??
-    (preview?.type === "power" || preview?.type === "approach-power"
-      ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
-      : preview?.type === "potion"
-        ? potionHint
-        : preview?.type === "defend"
-          ? defenseHint
-          : preview
-            ? `Confirm action · ${preview.cost} AP`
-            : busy
-              ? `${active.name} is acting…`
-              : mode === "move"
-                ? path.length
-                  ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
-                  : "Choose a blue hex to move"
-                : mode === "attack"
-                  ? targets.length
-                    ? active.attack !== "melee"
-                      ? `${active.attackName} · Range ${active.range} · Choose a red target`
-                      : "Choose a red target"
-                    : "No targets in range"
-                  : `Select the ${active.name} or choose an action`);
+    (preview?.type === "aimed" || preview?.type === "approach-aimed"
+      ? `${preview.label} · +${game.config.aimedShotBonus} to hit · ${preview.cost} AP`
+      : preview?.type === "power" || preview?.type === "approach-power"
+        ? `${preview.label} · 2d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`
+        : preview?.type === "potion"
+          ? potionHint
+          : preview?.type === "defend"
+            ? defenseHint
+            : preview
+              ? `Confirm action · ${preview.cost} AP`
+              : busy
+                ? `${active.name} is acting…`
+                : mode === "move"
+                  ? path.length
+                    ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+                    : "Choose a blue hex to move"
+                  : mode === "attack"
+                    ? targets.length
+                      ? active.attack !== "melee"
+                        ? `${active.attackName} · Range ${active.range} · Choose a red target`
+                        : "Choose a red target"
+                      : "No targets in range"
+                    : `Select the ${active.name} or choose an action`);
   return (
     <dialog
       {...dialogProps}
@@ -447,7 +449,10 @@ export function CombatUI({ close }: { close: () => void }) {
                   className="absolute z-20 flex max-h-full w-56 max-w-full -translate-x-1/2 -translate-y-1/2 flex-col gap-1 overflow-auto rounded-xl border bg-card p-1 shadow-xl"
                   style={{
                     left: `clamp(7rem, ${anchor.left * 100}%, 100% - 7rem)`,
-                    top: `clamp(4rem, ${anchor.top * 100}% + ${anchor.top < 0.5 ? 1 : -1} * ${choices.length * 1.15 + 1.5}rem, 100% - 4rem)`,
+                    top:
+                      choices.length > 3
+                        ? "50%"
+                        : `clamp(4rem, ${anchor.top * 100}% + ${anchor.top < 0.5 ? 1 : -1} * ${choices.length * 1.15 + 1.5}rem, 100% - 4rem)`,
                   }}
                 >
                   {choices.map((choice, index) => {

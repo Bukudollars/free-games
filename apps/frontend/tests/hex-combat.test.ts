@@ -408,3 +408,38 @@ it("plans Power Attack from an enemy or a chosen landing and reserves the full c
   expect(knight).toMatchObject({ ap: 0, attacks: 2 });
   expect(distance(knight.tile, brute.tile)).toBe(1);
 });
+
+it("Aimed Shot turns a near miss into a hit without changing pistol damage or later accuracy", () => {
+  const random = vi.fn(seededRandom(2));
+  const game = new CombatManager(random);
+  const ranger = game.active;
+  const brute = game.units[2];
+  const tile = brute.tile;
+  random.mockReturnValue(0.15);
+  expect(calculateAttack(ranger, brute, game.config, random).degree).toBe("Failure");
+  expect(game.execute({ type: "aimed", tile })).toMatchObject({
+    type: "attack",
+    damage: 2 + ranger.damageBonus,
+  });
+  expect(ranger).toMatchObject({ ap: 1, attacks: 1 });
+  expect(game.execute({ type: "aimed", tile })).toBeNull();
+  expect(game.tileActions(tile).map((a) => a.type)).toEqual(["attack"]);
+  expect(calculateAttack(ranger, brute, game.config, random)).toMatchObject({
+    penalty: 5,
+    aimBonus: 0,
+  });
+});
+
+it("reserves movement before Aimed Shot and rejects non-Rangers", () => {
+  const game = new CombatManager(seededRandom(2));
+  const target = game.units[1];
+  game.active.range = 4;
+  expect(game.execute({ type: "aimed", tile: target.tile })).toBeNull();
+  const plan = game.tileActions(target.tile).find((a) => a.type === "approach-aimed");
+  expect(plan?.cost).toBe(3);
+  expect(plan?.commands.map((c) => c.type)).toEqual(["move", "aimed"]);
+  game.active.ap = 2;
+  expect(game.tileActions(target.tile).some((a) => a.type === "approach-aimed")).toBe(false);
+  const other = new CombatManager(seededRandom(4480));
+  expect(other.tileActions(other.units[1].tile).some((a) => a.type.includes("aimed"))).toBe(false);
+});
