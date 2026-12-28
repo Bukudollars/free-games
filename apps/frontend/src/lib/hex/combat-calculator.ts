@@ -55,7 +55,7 @@ export function basicSave(
 }
 export function attackStats(
   attacker: Character,
-  target: Character,
+  target: Pick<Character, "ac" | "raisedShieldBonus" | "effects">,
   config: Rules,
   ability: Ability,
   bonus: number,
@@ -99,7 +99,7 @@ export function attackStats(
 }
 export function previewAttack(
   attacker: Character,
-  target: Character,
+  target: Pick<Character, "ac" | "raisedShieldBonus" | "effects" | "defenses">,
   config: Rules,
   ability: Ability,
   bonus: number,

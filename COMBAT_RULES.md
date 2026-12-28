@@ -1,6 +1,6 @@
 # Hex Tactics combat
 
-[Weapons](docs/rules/weapons.md) · [Attacks](docs/rules/attacks.md) · [Cover](docs/rules/cover.md) · [Combat UI](docs/rules/combat-ui.md) · [Encounters](docs/rules/encounters.md) · [Combat design](docs/rules/combat-design.md) · [Combat tests](docs/rules/combat-tests.md)
+[Weapons](docs/rules/weapons.md) · [Attacks](docs/rules/attacks.md) · [Cover](docs/rules/cover.md) · [Combat UI](docs/rules/combat-ui.md) · [Encounters](docs/rules/encounters.md) · [Enemy AI](docs/rules/enemy-ai.md) · [Combat design](docs/rules/combat-design.md) · [Combat tests](docs/rules/combat-tests.md)
 
 This document is the authoritative design specification for Hex Tactics. Apply it to
 the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI.
@@ -24,7 +24,7 @@ design, pending implementation. The Fighter has [reactions](#reactions). Feat se
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
 for full cover and grates for movement blocking without cover. Select an adjacent
 crate or the active unit to Take Cover. Target previews use the same logical
-sight lines and degree calculations as attacks. The [enemy AI](docs/rules/encounters.md#enemy-ai) selects tactics by Intelligence.
+sight lines and degree calculations as attacks. The [enemy AI](docs/rules/enemy-ai.md) selects tactics by Intelligence.
 
 ## Design Philosophy
 

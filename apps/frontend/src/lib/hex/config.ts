@@ -1,6 +1,7 @@
 import { classes } from "./classes";
 import type { Terrain } from "./cover";
 import { waves } from "./encounters";
+import { aiDefaults } from "./enemy-memory";
 import { equipment } from "./equipment";
 import { feats } from "./feats";
 import { monsters } from "./monsters";
@@ -18,6 +19,7 @@ const rock: Terrain = { cover: "heavy", height: 1.05 };
 const wall: Terrain = { cover: "full", height: 1.6 };
 const trench: Terrain = { cover: "none", height: 0.1 };
 export const rules = {
+  ai: aiDefaults,
   columns: 12,
   rows: 12,
   radius: 1,

@@ -1,6 +1,7 @@
 import type { Attributes, ClassId } from "./classes";
 import type { Rules } from "./config";
 import { roster, type Slot } from "./encounters";
+import { enemyMemory } from "./enemy-memory";
 import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
 import type { HexTile } from "./hex-grid";
 import type { Effects } from "./status-effects";
@@ -166,13 +167,14 @@ export function character(
     effects: {} as Effects,
     raisedShieldBonus: 0,
     attacks: 0,
-    recentAttacks: [] as { target: number; hit: boolean }[],
+    memory: enemyMemory(),
+    recentAttacks: [] as { target: number; hit: boolean; round: number }[],
     reactionAvailable: true,
     swings: 0,
   };
 }
 export type Character = ReturnType<typeof character>;
 
-export function armorClass(unit: Character) {
+export function armorClass(unit: Pick<Character, "ac" | "raisedShieldBonus" | "effects">) {
   return unit.ac + unit.raisedShieldBonus + (unit.effects.shieldOfFaith?.value ?? 0);
 }

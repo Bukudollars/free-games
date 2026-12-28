@@ -20,6 +20,7 @@ import { type Rules, rules } from "./config";
 import { coneTiles, eligible, protection, sight, visible } from "./cover";
 import { typedDamage } from "./damage";
 import { roster, type Wave } from "./encounters";
+import { observe } from "./enemy-memory";
 import { type SetId, validSet } from "./equipment";
 import { distance, HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
@@ -839,10 +840,12 @@ export class CombatManager {
         roll.damage -= prevented;
       }
     }
-    if (!unit.player) {
-      unit.recentAttacks.push({ target: target.id, hit: roll.dice.length > 0 });
-      if (unit.recentAttacks.length > 4) unit.recentAttacks.shift();
-    }
+    observe(unit, target, ability.type, roll.damage > 0, this.turns.round, this.config, {
+      hit: roll.dice.length > 0,
+      roll: roll.roll,
+      total: roll.total,
+      cover: line.bonus,
+    });
     const event: Resolution = {
       type: "attack",
       actor: unit.id,
@@ -1102,6 +1105,14 @@ export class CombatManager {
             const save = this.dexSave(victim, dc, total);
             const bonus = save.bonus;
             const damage = typedDamage(save.damage, spell.damage, victim.defenses);
+            observe(
+              unit,
+              victim,
+              spell.kind === "cone" ? "burningHands" : "sacredFlame",
+              damage > 0,
+              this.turns.round,
+              this.config,
+            );
             this.log.push(
               `${victim.name} · DEX save d20 (${save.roll}) + ${bonus}${save.extra ? ` (includes +${save.extra} magic)` : ""} vs DC ${dc} · ${save.degree} → ${damage} ${spell.damage} damage${victim.defenses[spell.damage] ? ` · ${victim.defenses[spell.damage]}` : ""}`,
             );
@@ -1137,6 +1148,7 @@ export class CombatManager {
             spell.damage,
             victim.defenses,
           );
+          observe(unit, victim, "missile", damage > 0, this.turns.round, this.config);
           this.log.push(
             `${unit.name} · ${spell.name} → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
           );

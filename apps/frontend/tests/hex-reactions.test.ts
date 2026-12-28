@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { formation } from "../src/lib/hex/encounters";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
+import { distance } from "../src/lib/hex/hex-grid";
 import { applyEffect } from "../src/lib/hex/status-effects";
 import { skirmishRules } from "./hex-fixture";
 
@@ -224,18 +225,25 @@ it.each([4, 7])("INT %i remembers only its last four attacks across turns", (sco
   imp.attackBonus = 100;
   game.execute(attack);
   expect(imp.recentAttacks).toHaveLength(4);
-  expect(imp.recentAttacks.at(-1)).toEqual({ target: fighter.id, hit: true });
+  expect(imp.recentAttacks.at(-1)).toMatchObject({ target: fighter.id, hit: true });
   expect(enemyAction(game)).toEqual(attack);
 });
 
 it("counts misses separately for each target and ignores memory at INT 3", () => {
   const { game, imp } = encounter();
   imp.range = 5;
-  const [first, second] = game.targets();
+  const [first, second] = game
+    .targets()
+    .sort((a, b) => distance(imp.tile, a.tile) - distance(imp.tile, b.tile));
   const attack = { type: "attack", tile: first.tile };
   imp.attributes.intelligence = 4;
-  const miss = { target: first.id, hit: false };
-  imp.recentAttacks = [miss, miss, { target: second.id, hit: false }, { ...miss, hit: true }];
+  const miss = { target: first.id, hit: false, round: game.turns.round };
+  imp.recentAttacks = [
+    miss,
+    miss,
+    { target: second.id, hit: false, round: game.turns.round },
+    { ...miss, hit: true },
+  ];
   expect(enemyAction(game)).toEqual(attack);
   imp.recentAttacks[3] = miss;
   expect(enemyAction(game)).toEqual({ type: "attack", tile: second.tile });
