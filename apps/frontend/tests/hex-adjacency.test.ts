@@ -132,3 +132,40 @@ it("combines a Wizard staff strike and Fire Bolt without changing equipment", ()
     attacks: 2,
   });
 });
+
+it("Flurry uses the shared attack count only for weapons against the Ranger's own prey", () => {
+  const { game, actor, imp, brute, random } = encounter();
+  game.execute({ type: "huntPrey", tile: brute.tile });
+  expect(game.preview(brute).stats?.penalty).toBe(0);
+  random.mockReturnValue(0);
+  game.execute({ type: "attack", tile: imp.tile });
+  expect(game.preview(imp).stats?.penalty).toBe(5);
+  expect(game.preview(brute, "fireBolt").stats?.penalty).toBe(5);
+  expect(game.preview(brute, "aimed").stats).toMatchObject({
+    penalty: 3,
+    aimBonus: 2,
+    adjacentPenalty: 2,
+    modifier: 3,
+  });
+  expect(actor.attacks).toBe(1);
+  random.mockReturnValue(0.51);
+  game.execute({ type: "attack", tile: brute.tile });
+  expect(game.log.join(" ")).toContain("− 3 − 2 (adjacent hostile) = 12 vs AC 12");
+  expect(brute.hp).toBeLessThan(brute.maxHP);
+});
+
+it("Flurry caps melee MAP at six and follows replacement prey without resetting attacks", () => {
+  const { game, actor, imp, brute } = encounter();
+  game.execute({ type: "switch", set: 2 });
+  actor.attacks = 2;
+  game.execute({ type: "huntPrey", tile: imp.tile });
+  expect(game.preview(imp).stats).toMatchObject({ penalty: 6, adjacentPenalty: 0 });
+  actor.attacks = 3;
+  expect(game.preview(imp).stats?.penalty).toBe(6);
+  actor.ap = 2;
+  game.execute({ type: "huntPrey", tile: brute.tile });
+  expect(actor.attacks).toBe(3);
+  expect(actor.preyId).toBe(brute.id);
+  expect(game.preview(imp).stats?.penalty).toBe(10);
+  expect(game.preview(brute).stats?.penalty).toBe(6);
+});

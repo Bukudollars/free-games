@@ -311,6 +311,12 @@ function Profile({
                 )}
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
+            {definition?.flurry && (
+              <Entry name="Flurry" cost="Passive">
+                Weapon attacks against your hunted prey use penalties of{" "}
+                {definition.flurry.map((value) => (value ? signed(-value) : "0")).join(" / ")}.
+              </Entry>
+            )}
             {unit.equipment?.shield && (
               <Entry name="Raise Shield" cost={`${config.raiseShieldCost} AP`}>
                 Raise your shield for +{config.raiseShieldBonus} AC until your next turn.

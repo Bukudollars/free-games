@@ -7,8 +7,13 @@ export type Ability = "attack" | FeatId | SpellId;
 export type Random = () => number;
 export const die = (random: Random, sides: number) => 1 + Math.floor(random() * sides);
 const degrees = ["Critical failure", "Failure", "Success", "Critical success"] as const;
-export function attackPenalty(unit: Character, config: Rules) {
-  return config.penalties[Math.min(unit.attacks, config.penalties.length - 1)];
+export function attackPenalty(unit: Character, config: Rules, weaponTargetId?: number) {
+  const flurry = unit.classId && config.classes[unit.classId].flurry;
+  const penalties =
+    flurry && weaponTargetId !== undefined && unit.preyId === weaponTargetId
+      ? flurry
+      : config.penalties;
+  return penalties[Math.min(unit.attacks, penalties.length - 1)];
 }
 // Determine the roll from the selected action, even when the caster holds a melee weapon.
 export function isRangedAttack(unit: Character, ability: Ability, config: Rules) {
@@ -24,8 +29,9 @@ export function totalAttackPenalty(
   ability: Ability,
   config: Rules,
   threatPenalty: number,
+  targetId?: number,
 ) {
-  const penalty = attackPenalty(unit, config);
+  const penalty = attackPenalty(unit, config, isSpell(ability) ? undefined : targetId);
   const adjacentPenalty = isRangedAttack(unit, ability, config) ? threatPenalty : 0;
   return { penalty, adjacentPenalty, total: penalty + adjacentPenalty };
 }
@@ -55,7 +61,7 @@ export function basicSave(
 }
 export function attackStats(
   attacker: Character,
-  target: Pick<Character, "ac" | "raisedShieldBonus" | "effects">,
+  target: Pick<Character, "id" | "ac" | "raisedShieldBonus" | "effects">,
   config: Rules,
   ability: Ability,
   bonus: number,
@@ -66,6 +72,7 @@ export function attackStats(
     ability,
     config,
     threatPenalty,
+    target.id,
   );
   const feat = isFeat(ability) ? config.feats[ability] : undefined;
   const aimBonus = feat?.accuracyBonus ?? 0;
@@ -99,7 +106,7 @@ export function attackStats(
 }
 export function previewAttack(
   attacker: Character,
-  target: Pick<Character, "ac" | "raisedShieldBonus" | "effects" | "defenses">,
+  target: Pick<Character, "id" | "ac" | "raisedShieldBonus" | "effects" | "defenses">,
   config: Rules,
   ability: Ability,
   bonus: number,

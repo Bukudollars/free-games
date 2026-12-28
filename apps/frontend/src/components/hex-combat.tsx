@@ -18,7 +18,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { boardLayout, type Mode, maxZoom } from "@/lib/hex/board";
 import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
-import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
+import { attackPenalty, isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import {
   CombatManager,
   type Command,
@@ -663,6 +663,7 @@ export function CombatUI({ close }: { close: () => void }) {
     game.config,
     threat,
   );
+  const preyPenalty = attackPenalty(active, game.config, active.preyId);
   const { sides, bonus } = game.config.equipment.healingPotion;
   const potionDice = `2d${sides}+${bonus}`;
   const potionHint = !active.potionCharges
@@ -1708,6 +1709,7 @@ export function CombatUI({ close }: { close: () => void }) {
           <div className="hidden text-xs text-muted-foreground min-[761px]:block [@media(max-height:540px)]:hidden">
             {active.attackLabel} {active.weaponDice}d{active.weaponDie} {signed(active.damageBonus)}{" "}
             · Multiple attacks −{penalty}
+            {preyPenalty !== penalty && ` · Flurry −${preyPenalty} vs prey`}
           </div>
           {order.map((u) =>
             statuses.get(u.id)?.map((e) => (

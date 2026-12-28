@@ -149,7 +149,7 @@ Use resolution and explicit attack traits to determine the multiple attack penal
 - Changing targets and non-attack spells preserve the counter. Off-turn reactions normally neither incur nor advance MAP. Multi-roll spells must specify counting explicitly. Empowerment leaves the original behavior intact.
 - The character shares one counter across weapons, sets and [applicable spell attacks](casting.md#multiple-attack-penalties). Movement, switching, draws, drops and retrievals neither advance nor reset it. Preserve existing spell exceptions, including saves, automatic hits and healing.
 - Reset the attack counter at the beginning of each character's turn.
-- Apply the penalty exactly once. The table shows signed adjustments. When subtracting the penalty in the attack formula, use its magnitude (0, 5, or 10).
+- Apply the penalty exactly once. The table shows signed adjustments. When subtracting the penalty in the attack formula, use its magnitude (normally 0, 5, or 10). Apply the [Flurry exception](../../classes/RANGER.md#hunting-specialization) to weapon attacks against the Ranger’s own hunted prey.
 
 Use the counter before each roll. Basic attacks consume one slot. The examples
 show signed adjustments in roll order, including ability accuracy and excluding

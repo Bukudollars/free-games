@@ -96,7 +96,10 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
       group: "weapon",
       ...hunt,
       targets,
-      detail: "Mark one visible enemy · Preserves attack penalty",
+      detail:
+        actor.classId && rules.classes[actor.classId].flurry
+          ? "Mark one visible enemy · Flurry reduces weapon attack penalties against it"
+          : "Mark one visible enemy · Preserves attack penalty",
       reason: targets.size ? undefined : "No visible enemy in range",
     });
   }

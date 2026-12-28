@@ -82,6 +82,7 @@ function sequence(
       const stats = previewAttack(
         attacker,
         {
+          id: target.id,
           ac: estimate.ac,
           raisedShieldBonus: 0,
           defenses: {},
@@ -106,7 +107,7 @@ function sequence(
       const impact =
         (count * ((cast?.die ?? actor.weaponDie) + 1)) / 2 + (cast ? 0 : actor.damageBonus);
       const penalty =
-        totalAttackPenalty(attacker, type, rules, threat).total +
+        totalAttackPenalty(attacker, type, rules, threat, target.id).total +
         line.bonus -
         (feat?.accuracyBonus ?? 0);
       value = (impact * protection(target, rules)) / (1 + ai.penaltyWeight * Math.max(0, penalty));
