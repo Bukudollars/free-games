@@ -71,6 +71,8 @@ Do not assign recovery behavior to future classes or abilities without an establ
 
 See the [Wizard](classes/WIZARD.md#wizard-resource-recovery) and [Cleric](classes/CLERIC.md#cleric-resource-recovery) for spell and ability details. The [Fighter](classes/FIGHTER.md) and [Ranger](classes/RANGER.md) use standard HP recovery without MP.
 
+The [Fighter’s Second Wind](classes/FIGHTER.md#baseline-abilities) uses short-rest recovery. Wave entry alone preserves its charge.
+
 ### Healing Potion
 
 Each hero starts a fresh run with one Healing Potion charge. Only a long rest refills it to one (`LONG_REST`). Short rests and wave entry preserve the remaining charge. Unused charges never accumulate. Combat and intermission share this charge. Drinking after a rest spends the charge for the next wave as well. Inventory consumables remain separate and do not restock.

@@ -156,7 +156,7 @@ export function CombatUI({ close }: { close: () => void }) {
   const [menu, setMenu] = useState<{
     tile: HexTile;
     index: number;
-    utility?: "potion" | "cover" | "raiseShield";
+    utility?: "secondWind" | "potion" | "cover" | "raiseShield";
   }>();
   const menuRef = useRef<HTMLFieldSetElement>(null);
   const menuKey = menu?.utility ?? menu?.tile.id;
@@ -585,7 +585,7 @@ export function CombatUI({ close }: { close: () => void }) {
       openWeapons();
       return;
     }
-    if (id === "potion" || id === "raiseShield" || id === "cover") {
+    if (id === "secondWind" || id === "potion" || id === "raiseShield" || id === "cover") {
       cancel();
       const tile = id === "cover" && shelters.length === 1 ? shelters[0] : active.tile;
       const index = game.tileActions(tile).findIndex((action) => action.type === id);
@@ -650,6 +650,8 @@ export function CombatUI({ close }: { close: () => void }) {
         return `${preview.label} · +${feat.accuracyBonus} to hit · ${preview.cost} AP`;
       if (feat?.extraWeaponDice)
         return `${preview.label} · ${active.weaponDice + feat.extraWeaponDice}d${active.weaponDie} + ${active.damageBonus} · ${preview.cost} AP`;
+      if (preview.type === "secondWind")
+        return `${preview.label} (up to ${game.secondWindLimit}) · ${preview.cost} AP`;
       if (preview.type === "potion") return potionHint;
       if (preview.type === "raiseShield") return raiseShieldHint;
       return `Confirm ${preview.label ?? preview.type} · ${preview.cost} AP${preview.mp ? ` · ${preview.mp} MP` : ""}`;
@@ -1409,25 +1411,28 @@ export function CombatUI({ close }: { close: () => void }) {
                         {view.recovery.type === "short" ? "Short" : "Long"} rest
                       </h4>
                       <ul className="mx-2 divide-y rounded-lg border bg-card px-2 text-left tabular-nums">
-                        {view.recovery.members.map(({ name, hp, mp, channel, potion }) => (
-                          <li key={name} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
-                            <strong className="w-12">{name}</strong>
-                            <span>
-                              HP {hp.before} → {hp.after}/{hp.max} (+{hp.gain})
-                            </span>
-                            {mp.max > 0 && (
+                        {view.recovery.members.map(
+                          ({ name, hp, mp, channel, potion, secondWind }) => (
+                            <li key={name} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
+                              <strong className="w-12">{name}</strong>
                               <span>
-                                MP {mp.before} → {mp.after}/{mp.max} (+{mp.gain})
+                                HP {hp.before} → {hp.after}/{hp.max} (+{hp.gain})
                               </span>
-                            )}
-                            {potion.gain > 0 && <div>Healing Potion +{potion.gain}</div>}
-                            {channel.gain > 0 && (
-                              <span>
-                                Channel Divinity {channel.before} → {channel.after}/{channel.max}
-                              </span>
-                            )}
-                          </li>
-                        ))}
+                              {mp.max > 0 && (
+                                <span>
+                                  MP {mp.before} → {mp.after}/{mp.max} (+{mp.gain})
+                                </span>
+                              )}
+                              {secondWind.gain > 0 && <div>Second Wind +{secondWind.gain}</div>}
+                              {potion.gain > 0 && <div>Healing Potion +{potion.gain}</div>}
+                              {channel.gain > 0 && (
+                                <span>
+                                  Channel Divinity {channel.before} → {channel.after}/{channel.max}
+                                </span>
+                              )}
+                            </li>
+                          ),
+                        )}
                       </ul>
                     </section>
                   )}
@@ -1488,7 +1493,8 @@ export function CombatUI({ close }: { close: () => void }) {
                 slots={slots}
                 selected={
                   preview?.ability ??
-                  (preview?.type === "raiseShield" ||
+                  (preview?.type === "secondWind" ||
+                  preview?.type === "raiseShield" ||
                   preview?.type === "cover" ||
                   preview?.type === "potion"
                     ? preview.type

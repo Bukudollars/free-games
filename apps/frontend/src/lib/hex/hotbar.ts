@@ -3,7 +3,8 @@ import type { CombatManager } from "./combat-manager";
 import type { HexTile } from "./hex-grid";
 import { isHealing, isSupport, spellDetail } from "./spells";
 
-export type SlotId = Ability | "move" | "switch" | "raiseShield" | "cover" | "potion";
+export type SlotId =
+  Ability | "move" | "switch" | "raiseShield" | "cover" | "potion" | "secondWind";
 export interface ActionSlot {
   id: SlotId;
   name: string;
@@ -159,5 +160,19 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
         ? "Already at full HP"
         : "Empty · Refills on long rest",
   });
+  if (actor.secondWind)
+    add({
+      id: "secondWind",
+      name: "Second Wind",
+      group: "utility",
+      ap: actor.secondWind.ap,
+      count: actor.secondWindCharges,
+      detail: `Restore 1d${actor.secondWind.die}+${actor.level} HP · Recharges on short or long rest`,
+      reason: game.secondWindLimit
+        ? undefined
+        : actor.secondWindCharges
+          ? "Already at full HP"
+          : "Spent · Rest to recharge",
+    });
   return slots;
 }

@@ -38,6 +38,7 @@ function plan(hero: Character, type: RestType, rules: Rules) {
     hp: recovery(hero.hp, hero.maxHP, rates.hp, rules.rest.minimum),
     mp: recovery(hero.mp, hero.maxMP, rates.mp, rules.rest.minimum),
     potion: recovery(hero.potionCharges, rules.maxPotionCharges, type === "long" ? 1 : 0, 1),
+    secondWind: recovery(hero.secondWindCharges, hero.secondWind?.charges ?? 0, 1, 1),
     channel: recovery(hero.channelDivinityCharges, charges, 1, 1),
   };
 }
@@ -63,12 +64,13 @@ export class RestManager {
     const party = units.filter((u) => u.player);
     const members = party.map((hero) => plan(hero, type, rules));
     for (const [i, hero] of party.entries()) {
-      const { hp, mp, channel, potion } = members[i];
+      const { hp, mp, channel, potion, secondWind } = members[i];
       hero.ap = hero.maxAP;
       hero.attacks = 0;
       hero.reactionAvailable = true;
       hero.hp = hp.after;
       hero.mp = mp.after;
+      hero.secondWindCharges = secondWind.after;
       hero.potionCharges = potion.after;
       hero.channelDivinityCharges = channel.after;
     }

@@ -81,6 +81,7 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     spellIds,
     castingAttribute,
     castingModifier,
+    secondWind: definition?.secondWind,
     maxAP: config.actions,
     initiativeBonus: dex,
     speed: monster?.speed ?? config.speed,
@@ -155,6 +156,7 @@ export function character(
     initiative: roll + stats.initiativeBonus,
     ap: 0,
     potionCharges: config.maxPotionCharges,
+    secondWindCharges: stats.secondWind?.charges ?? 0,
     channelDivinityCharges: stats.classId
       ? (config.classes[stats.classId].channelDivinityCharges ?? 0)
       : 0,

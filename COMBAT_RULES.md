@@ -5,7 +5,7 @@
 This document is the authoritative design specification for Hex Tactics. Apply it to
 the tactical simulation in `apps/frontend/src/lib/hex/` and its combat UI.
 
-**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Raise Shield, Take Cover, Drink Potion, and End Turn.
+**Current implementation.** Hex Tactics supports Move, Basic Attack, Power Attack, Aimed Shot, Second Wind, Raise Shield, Take Cover, Drink Potion, and End Turn.
 The Ranger's Longbow Shot costs 1 AP and uses DEX. The Cleric's basic Attack uses STR and the equipped mace (1d6 + STR modifier bludgeoning).
 See the playable [Wizard](classes/WIZARD.md) and [Cleric](classes/CLERIC.md) loadouts.
 The playable bolts scale by power tier. Proficiency follows the bounded accuracy table. Weapon Mastery and upcasting remain design targets.

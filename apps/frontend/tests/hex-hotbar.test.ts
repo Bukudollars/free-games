@@ -12,7 +12,11 @@ function setup(seed: number) {
   return { game, actor: game.active, random, slot };
 }
 it.each([
-  [4480, "fighter", ["move", "attack", "power", "switch", "raiseShield", "cover", "potion"]],
+  [
+    4480,
+    "fighter",
+    ["move", "attack", "power", "switch", "raiseShield", "cover", "potion", "secondWind"],
+  ],
   [
     1,
     "wizard",
@@ -99,4 +103,49 @@ it("shows mana and target restrictions and uses customized spell costs", () => {
   expect(slot("cure")?.targets?.has(actor.tile)).toBe(true);
   actor.ap = 1;
   expect(slot("cure")?.reason).toMatch(/Needs 2 AP/);
+});
+
+it("previews Second Wind without rolling and spends one charge independently of attacks and potions", () => {
+  const { game, actor, random, slot } = setup(4480);
+  const wind = { type: "secondWind" } as const;
+  expect(slot("secondWind")).toMatchObject({ ap: 1, count: 1, reason: "Already at full HP" });
+  expect(game.execute(wind)).toBeNull();
+  Object.assign(actor, { hp: 1, level: 3, attacks: 2, reactionAvailable: false });
+  expect(game.tileActions(actor.tile).find((a) => a.type === "secondWind")).toMatchObject({
+    cost: 1,
+    commands: [wind],
+  });
+  expect(slot("secondWind")?.reason).toBeUndefined();
+  expect(random).not.toHaveBeenCalled();
+  random.mockReturnValueOnce(0.5);
+  expect(game.execute(wind)).toMatchObject({ type: "heal", target: actor.id, healing: 9 });
+  expect(actor).toMatchObject({
+    ap: 2,
+    hp: 10,
+    attacks: 2,
+    reactionAvailable: false,
+    potionCharges: 1,
+    secondWindCharges: 0,
+  });
+  expect(game.execute(wind)).toBeNull();
+  expect(slot("secondWind")).toMatchObject({ count: 0, reason: "Spent · Rest to recharge" });
+  expect(random).toHaveBeenCalledTimes(1);
+});
+
+it("requires a living Fighter and enough AP, caps healing and ends the turn on the last AP", () => {
+  const { game, actor, random } = setup(4480);
+  const wind = { type: "secondWind" } as const;
+  actor.hp = 0;
+  expect(game.execute(wind)).toBeNull();
+  actor.hp = actor.maxHP - 1;
+  actor.ap = 0;
+  expect(game.execute(wind)).toBeNull();
+  expect(random).not.toHaveBeenCalled();
+  actor.ap = 1;
+  expect(game.execute(wind)).toMatchObject({ healing: 1 });
+  expect(actor.hp).toBe(actor.maxHP);
+  expect(game.active).not.toBe(actor);
+  game.active.hp--;
+  expect(game.execute(wind)).toBeNull();
+  expect(random).toHaveBeenCalledTimes(1);
 });

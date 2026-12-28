@@ -22,13 +22,13 @@ A martial specialist who fights with sword and shield, a two-handed melee weapon
 
 ## Baseline Abilities
 
-| Ability         | Cost     | Effect                                                                                                       |
-| --------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| Power Attack    | 2 AP     | [Melee attack rules](../docs/rules/attacks.md#power-attack)                                                  |
-| Aimed Shot      | 2 AP     | [Ranged attack rules](../docs/rules/attacks.md#aimed-shot)                                                   |
-| Reactive Strike | Reaction | Make one melee attack when an adjacent hostile leaves melee reach without safely disengaging.                |
-| Second Wind     | 1 AP     | Restore 1d10 + Fighter level HP. One use per [short or long rest](../REST_RULES.md#resource-recovery-table). |
-| Weapon Mastery  | Passive  | [Full progression](../COMBAT_RULES.md#weapon-mastery)                                                        |
+| Ability         | Cost     | Effect                                                                                                                                         |
+| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Power Attack    | 2 AP     | [Melee attack rules](../docs/rules/attacks.md#power-attack)                                                                                    |
+| Aimed Shot      | 2 AP     | [Ranged attack rules](../docs/rules/attacks.md#aimed-shot)                                                                                     |
+| Reactive Strike | Reaction | Make one melee attack when an adjacent hostile leaves melee reach without safely disengaging.                                                  |
+| Second Wind     | 1 AP     | Restore 1d10 + Fighter level HP to yourself, capped at missing HP. One use per [short or long rest](../REST_RULES.md#resource-recovery-table). |
+| Weapon Mastery  | Passive  | [Full progression](../COMBAT_RULES.md#weapon-mastery)                                                                                          |
 
 Reactive Strike and [Shield Block](../FEATS.md#initial-feats) share the same [reaction pool](../COMBAT_RULES.md#reactions).
 
@@ -55,4 +55,4 @@ Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 an
 
 The playable Fighter starts with 13 HP, chain mail, a longsword and shield (AC 18). The greatsword set leaves AC 16. Other gear includes two handaxes, an explorer’s pack and a [Healing Potion](../REST_RULES.md#healing-potion). The armored model grants no Paladin abilities.
 
-The playable Fighter has Power Attack, Reactive Strike and the Shield Block feat. [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises STR first, then CON. The [Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die, fixed HP gain and STR and CON save proficiencies. Equipment and save proficiencies are currently unenforced.
+The playable Fighter has Power Attack, Reactive Strike, Second Wind and the Shield Block feat. [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises STR first, then CON. The [Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die, fixed HP gain and STR and CON save proficiencies. Equipment and save proficiencies are currently unenforced.

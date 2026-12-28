@@ -24,6 +24,7 @@ export interface ClassDefinition {
   hpPerLevel: number;
   equipment: Loadout;
   castingAttribute?: keyof Attributes;
+  secondWind?: { ap: number; die: number; charges: number };
   channelDivinityCharges?: number;
   spellIds: SpellId[];
   featIds: FeatId[];
@@ -55,6 +56,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
     spellIds: [],
     featIds: ["power"],
     reactionIds: ["reactiveStrike", "shieldBlock"],
+    secondWind: { ap: 1, die: 10, charges: 1 },
   },
   wizard: {
     name: "Wizard",

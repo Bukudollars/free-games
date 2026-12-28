@@ -29,6 +29,7 @@ import {
   Sword,
   Swords,
   Wand,
+  Wind,
   X,
   Zap,
 } from "lucide-react";
@@ -62,6 +63,7 @@ const icons: Record<SlotId, LucideIcon> = {
   raiseShield: Shield,
   cover: ShieldHalf,
   potion: FlaskRound,
+  secondWind: Wind,
 };
 function weaponIcon(actor: Character) {
   if (actor.attack === "shot") return BowArrow;
@@ -146,7 +148,7 @@ export function HexHotbar({
                 data-group={slot.group}
                 aria-label={
                   slot.count !== undefined
-                    ? `${slot.name}, ${slot.count} remaining this wave`
+                    ? `${slot.name}, ${slot.count} remaining`
                     : slot.id === "attack" && actor.attack === "melee"
                       ? `${slot.name} · ${actor.mainHand}`
                       : slot.name

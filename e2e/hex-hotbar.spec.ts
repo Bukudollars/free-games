@@ -108,3 +108,29 @@ test("disabled slots explain requirements and keyboard shortcuts respect overlay
   await expect(id("raiseShield")).toHaveCount(0);
   await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
 });
+
+test("Fighter previews, cancels and confirms Second Wind after an enemy hit", async ({ page }) => {
+  await openSkirmish(page, 145);
+  await page.evaluate(async () => {
+    const source = "/tests/hex-fixture.ts";
+    const { installReactionEncounter } = await import(source);
+    installReactionEncounter();
+  });
+  await launchBattle(page);
+  await page.getByRole("button", { name: "Pass", exact: true }).click();
+  const wind = page.getByTestId("hex-secondWind");
+  const confirm = page.getByTestId("hex-action-secondWind");
+  const fighter = page.getByTestId("hex-unit-0");
+  await expect(wind).toBeEnabled();
+  await wind.click();
+  await expect(confirm).toContainText("1d10+1 HP");
+  await page.keyboard.press("Escape");
+  await expect(fighter).toHaveAccessibleName(/Fighter, 9 HP, 3 of 3 AP/);
+  await expect(wind).toHaveAccessibleName(/1 remaining/);
+  await page.keyboard.press("8");
+  await confirm.press("Enter");
+  await expect(fighter).toHaveAccessibleName(/Fighter, 13 HP, 2 of 3 AP/);
+  await expect(wind).toBeDisabled();
+  await expect(wind).toHaveAccessibleName(/0 remaining/);
+  await expect(page.getByTestId("hex-log")).toContainText("Fighter · Second Wind · +4 HP");
+});

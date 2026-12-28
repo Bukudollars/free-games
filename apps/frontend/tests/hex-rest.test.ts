@@ -60,6 +60,7 @@ it("carries resources through a victory and equipment changes without scheduled 
   for (let i = 0; i < game.units.length && game.active.id !== 0; i++) game.execute({ type: "end" });
   const [fighter, imp, wizard, , cleric] = game.units;
   fighter.hp = 1;
+  fighter.secondWindCharges = 0;
   wizard.mp = 2;
   cleric.channelDivinityCharges = 0;
   game.execute({ type: "attack", tile: imp.tile });
@@ -67,7 +68,7 @@ it("carries resources through a victory and equipment changes without scheduled 
   expect(game.recovery).toBeUndefined();
   expect(game.prepareSet(0, 2)).toBe(true);
   const next = game.nextWave();
-  expect(next?.units[0]).toMatchObject({ hp: 1, activeSet: 2 });
+  expect(next?.units[0]).toMatchObject({ hp: 1, activeSet: 2, secondWindCharges: 0 });
   expect(next?.units[3].mp).toBe(2);
   expect(next?.units[5].channelDivinityCharges).toBe(0);
 });
@@ -108,4 +109,14 @@ it("refills a spent potion once on long rest, with no second refill on wave entr
   fighter.hp--;
   expect(game.drinkBetweenWaves(fighter.id)).toBe(1);
   expect(game.nextWave()?.units[0].potionCharges).toBe(0);
+});
+
+it.each(["short", "long"] as const)("restores expended Second Wind on a %s rest", (type) => {
+  const game = new CombatManager(() => 0, skirmishRules());
+  const fighter = game.units[0];
+  fighter.secondWindCharges = 0;
+  const summary = new RestManager().resolve(type, 1, game.units, game.config);
+  expect(summary.members[0].secondWind).toEqual({ before: 0, after: 1, max: 1, gain: 1 });
+  expect(fighter.secondWindCharges).toBe(1);
+  expect(game.units.slice(1).every((u) => u.secondWindCharges === 0)).toBe(true);
 });

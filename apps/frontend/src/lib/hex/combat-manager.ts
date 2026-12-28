@@ -64,11 +64,20 @@ export type Command =
     }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
+  | { type: "secondWind" }
   | { type: "raiseShield" }
   | { type: "switch"; set: SetId }
   | { type: "end" };
 export interface TileAction {
-  type: "move" | "approach" | `approach-${Ability}` | Ability | "raiseShield" | "potion" | "cover";
+  type:
+    | "move"
+    | "approach"
+    | `approach-${Ability}`
+    | Ability
+    | "raiseShield"
+    | "potion"
+    | "secondWind"
+    | "cover";
   source?: HexTile;
   ability?: Ability;
   mp?: number;
@@ -83,7 +92,7 @@ export type Resolution =
   | { type: "blinkStep"; actor: number; from: HexTile; to: HexTile }
   | {
       type: "heal";
-      spellId: HealingId;
+      spellId?: HealingId;
       actor: number;
       target: number;
       from: HexTile;
@@ -165,6 +174,7 @@ export class CombatManager {
         unit.hp = hero.hp;
         unit.mp = Math.min(hero.mp, unit.maxMP);
         unit.potionCharges = hero.potionCharges;
+        unit.secondWindCharges = hero.secondWindCharges;
         unit.channelDivinityCharges = hero.channelDivinityCharges;
         if (!unit.hp) tile.occupant = null;
       }
@@ -248,7 +258,7 @@ export class CombatManager {
     if (type) {
       const summary = this.rest.resolve(type, this.wave, this.units, this.config);
       this.log.push(
-        `${type === "short" ? "Short" : "Long"} rest · ${summary.members.map(({ name, hp, mp, potion }) => `${name} +${hp.gain} HP${mp.max ? ` +${mp.gain} MP` : ""}${potion.gain ? " · Potion refilled" : ""}`).join(" · ")}`,
+        `${type === "short" ? "Short" : "Long"} rest · ${summary.members.map(({ name, hp, mp, potion, secondWind }) => `${name} +${hp.gain} HP${mp.max ? ` +${mp.gain} MP` : ""}${potion.gain ? " · Potion refilled" : ""}${secondWind.gain ? " · Second Wind restored" : ""}`).join(" · ")}`,
       );
     }
   }
@@ -562,6 +572,20 @@ export class CombatManager {
     const commands = complete ? [...this.movementCommands(path), cast] : [];
     return { path, cost, eligible, commands };
   }
+  get secondWindLimit() {
+    const unit = this.active;
+    const ability = unit.secondWind;
+    if (
+      this.opening ||
+      this.result ||
+      !ability ||
+      !injured(unit) ||
+      unit.secondWindCharges <= 0 ||
+      unit.ap < ability.ap
+    )
+      return 0;
+    return Math.min(unit.maxHP - unit.hp, ability.die + unit.level);
+  }
   private potionLimit(unit: Character) {
     if (unit.potionCharges <= 0 || !injured(unit)) return 0;
     const { sides, bonus } = this.config.equipment.healingPotion;
@@ -667,6 +691,14 @@ export class CombatManager {
           cost: this.config.potionCost,
           path: [],
           commands: [{ type: "potion" }],
+        });
+      if (actor.secondWind && this.secondWindLimit)
+        actions.push({
+          type: "secondWind",
+          label: `Second Wind · 1d${actor.secondWind.die}+${actor.level} HP`,
+          cost: actor.secondWind.ap,
+          path: [],
+          commands: [{ type: "secondWind" }],
         });
       choices.push(...actions, ...shelters);
     }
@@ -877,6 +909,19 @@ export class CombatManager {
       unit.shelter = { source: command.tile, position: from, terrain: command.tile.terrain };
       event = command;
       this.log.push(`${unit.name} takes cover · heavy protection across hex ${command.tile.id}.`);
+    } else if (command.type === "secondWind") {
+      const limit = this.secondWindLimit;
+      const ability = unit.secondWind;
+      if (!limit || !ability) return null;
+      const roll = die(this.random, ability.die);
+      const healing = Math.min(limit, roll + unit.level);
+      unit.ap -= ability.ap;
+      unit.secondWindCharges--;
+      unit.hp += healing;
+      this.log.push(
+        `${unit.name} · Second Wind · +${healing} HP (1d${ability.die} (${roll}) + ${unit.level} · ${unit.hp}/${unit.maxHP})`,
+      );
+      event = { type: "heal", actor: unit.id, target: unit.id, from, to: from, healing };
     } else if (command.type === "potion") {
       const limit = this.potionHealingLimit;
       if (!limit) return null;
@@ -1111,6 +1156,7 @@ export class CombatManager {
         (unit.ap < Math.min(moveCost, attackCost) &&
           !this.switchPreview(unit.id, unit.activeSet === 1 ? 2 : 1) &&
           !this.canRaiseShield &&
+          !this.secondWindLimit &&
           !this.potionHealingLimit &&
           !this.coverSources().length))
     ) {

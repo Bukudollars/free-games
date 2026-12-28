@@ -201,6 +201,15 @@ function Profile({
                 )}
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
+            {unit.secondWind && (
+              <Entry
+                name="Second Wind"
+                cost={`${unit.secondWind.ap} AP · ${unit.secondWindCharges}/${unit.secondWind.charges}`}
+              >
+                Restore 1d{unit.secondWind.die} + {unit.level} HP. Recharges on a short or long
+                rest.
+              </Entry>
+            )}
             {unit.equipment?.shield && (
               <Entry name="Raise Shield" cost={`${config.raiseShieldCost} AP`}>
                 Raise {unit.equipment.shield.name} for +{config.raiseShieldBonus} AC until your next

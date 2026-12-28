@@ -171,6 +171,7 @@ export function Intermission({
                           </>
                         )}
                         {gain.potion.gain > 0 && " · Potion refilled"}
+                        {gain.secondWind.gain > 0 && <> · Second Wind +{gain.secondWind.gain}</>}
                         {gain.channel.gain > 0 && <> · Channel Divinity +{gain.channel.gain}</>}
                       </div>
                     )}
