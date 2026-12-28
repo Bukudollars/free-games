@@ -29,7 +29,18 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(sheet).toContainText("Longbow");
   await member("Fighter").press("Space");
   await expect(sheet).toContainText("Power Attack");
-  await expect(sheet).toContainText("Dueling");
+  await expect(sheet).toContainText("Proficiency increases to +3 at level 5.");
+  const feats = sheet
+    .locator("section:has(> h4)")
+    .filter({ has: page.getByRole("heading", { name: "Feats", exact: true }) });
+  for (const name of [
+    "Dueling",
+    "Reactive Strike",
+    "Shield Block",
+    "Second Wind",
+    "Shield Proficiency",
+  ])
+    await expect(feats).toContainText(name);
   await expect(sheet).toContainText("Chain Mail");
   await member("Cleric").click();
   await expect(sheet).toContainText("Scale Mail");

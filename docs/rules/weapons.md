@@ -73,16 +73,16 @@ For example, a Fighter in chain mail switches from longsword and shield (AC 18) 
 
 ### Equipment requirements and spells
 
-| Ability             | Equipment Requirement                             |
-| ------------------- | ------------------------------------------------- |
-| Basic Melee Attack  | Eligible melee weapon or available unarmed attack |
-| Basic Ranged Attack | Eligible ranged weapon                            |
-| Power Attack        | Eligible melee weapon                             |
-| Aimed Shot          | Eligible ranged weapon                            |
-| Raise Shield        | Active shield                                     |
-| Shield Bash         | Active shield                                     |
-| Twin Strike         | Eligible dual-wielded weapons                     |
-| Weapon Enchantment  | Compatible active weapon                          |
+| Ability             | Equipment Requirement                                                |
+| ------------------- | -------------------------------------------------------------------- |
+| Basic Melee Attack  | Eligible melee weapon or available unarmed attack                    |
+| Basic Ranged Attack | Eligible ranged weapon                                               |
+| Power Attack        | Eligible melee weapon                                                |
+| Aimed Shot          | Eligible ranged weapon                                               |
+| Raise Shield        | Active shield and [Shield Proficiency](../../FEATS.md#initial-feats) |
+| Shield Bash         | Active shield                                                        |
+| Twin Strike         | Eligible dual-wielded weapons                                        |
+| Weapon Enchantment  | Compatible active weapon                                             |
 
 These are prerequisites, never automatic grants. Check class, learned feats, spell knowledge, proficiency requirements and all other restrictions for direct and move-to actions. Cancel invalid uncommitted previews without charging for them. Refresh actions, legal targets, range indicators, damage previews and animation choices.
 

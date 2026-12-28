@@ -3,7 +3,7 @@ import type { Terrain } from "./cover";
 import { waves } from "./encounters";
 import { aiDefaults } from "./enemy-memory";
 import { equipment } from "./equipment";
-import { feats } from "./feats";
+import { feats, selfFeats } from "./feats";
 import { monsters } from "./monsters";
 import { restDefaults } from "./rest-manager";
 import { spells } from "./spells";
@@ -29,6 +29,7 @@ export const rules = {
   attackCost: 1,
   switchCost: 1,
   feats,
+  selfFeats,
   classes,
   waves,
   wavesPerLevel: 2,

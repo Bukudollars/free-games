@@ -4,6 +4,7 @@ import { simulateCombat } from "../src/lib/hex/combat-runner";
 import { formation } from "../src/lib/hex/encounters";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { distance } from "../src/lib/hex/hex-grid";
+import { canReact } from "../src/lib/hex/reactions";
 import { applyEffect } from "../src/lib/hex/status-effects";
 import { skirmishRules } from "./hex-fixture";
 
@@ -19,6 +20,17 @@ function encounter(roll = 0.8, last = false) {
   const leave = { type: "move", tile: game.grid.tiles[60] } as const;
   return { fighter, imp, game, random, attack, leave };
 }
+
+it("requires each learned reaction feat independently of equipment", () => {
+  const { fighter } = encounter();
+  expect(fighter.reactionFeatIds).toEqual(["reactiveStrike", "shieldBlock"]);
+  fighter.reactionFeatIds = ["shieldBlock"];
+  expect(canReact(fighter, "reactiveStrike")).toBe(false);
+  expect(canReact(fighter, "shieldBlock")).toBe(true);
+  fighter.reactionFeatIds = ["reactiveStrike"];
+  expect(canReact(fighter, "reactiveStrike")).toBe(true);
+  expect(canReact(fighter, "shieldBlock")).toBe(false);
+});
 
 it("holds damage until an answer and spends a single shared reaction without AP", () => {
   const { fighter, game, random, attack, leave } = encounter();

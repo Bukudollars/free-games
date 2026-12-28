@@ -18,8 +18,8 @@ through the initiative order within that combat.
 
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
-game offers Raise Shield only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
-Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](docs/rules/attacks.md#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and proficiency checks are approved
+game offers Raise Shield only with Shield Proficiency and an equipped shield and limits Aimed Shot to the Ranger's longbow.
+Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](docs/rules/attacks.md#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and other proficiency checks are approved
 design, pending implementation. The Fighter has [reactions](#reactions). Feat selection is unavailable.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
 for full cover and grates for movement blocking without cover. Select an adjacent
@@ -143,7 +143,7 @@ Every character must support the following statistics.
 
 Use bounded accuracy. Do not automatically add character level to attack rolls, defenses, or skill checks.
 
-Starting proficiency bonus is +2.
+Starting proficiency bonus is +2. The character sheet shows the next [proficiency increase](#bounded-accuracy).
 
 ## Character Power Tiers
 
@@ -187,7 +187,7 @@ Both the [Fighter](classes/FIGHTER.md#baseline-abilities) and [Ranger](classes/R
 - Use fixed class HP gains plus the Constitution modifier, with a minimum gain of 1 max HP. Fighter uses 6, Wizard uses 4, [Ranger](classes/RANGER.md) uses 6, and [Cleric](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/cleric/) uses 5. Configure these values in `lib/hex/classes.ts`.
 - Each level-up automatically adds 2 to the hero's primary attack score up to 20 (Fighter STR, Wizard INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent level-ups raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
 - Recalculate attack, damage, and AC from the new modifiers. Use updated DEX for the next initiative roll. Apply the new CON modifier to the current level's HP gain and future gains only. Preserve current HP, MP and defeated status through leveling. Apply updated maxima before resting. Keep enemy scaling independent.
-- Show automatic gains only on level-up victories and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
+- Show automatic gains on level-up victories and in the combat log. Include the previous and new proficiency bonuses only when the bonus increases. Carry levels into the next wave. Restart and Play Again start a fresh run.
 - Stat gains are deterministic and require no XP tracking or extra rolls. Resolve [Fighter feat choices](classes/FIGHTER.md#feat-progression) separately.
 
 ## Encounter Completion and Resting
@@ -285,7 +285,7 @@ validation, targeting and turn management rules to every action.
 - Invalid or cancelled actions do not consume AP.
 - Action costs must be configurable.
 - All switch and configured draw rows are alternatives for a single [transition](docs/rules/weapons.md#switch-resolution). Never sum their costs. Drop and retrieval are separate interactions.
-- Raise Shield requires an active, usable shield. The Fighter and Cleric start with shields. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](docs/rules/weapons.md#active-equipment-and-shields) for the separate passive bonus.
+- Raise Shield requires the [Shield Proficiency feat](FEATS.md#initial-feats) and an active, usable shield. The Fighter and Cleric start with both. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](docs/rules/weapons.md#active-equipment-and-shields) for the separate passive bonus.
 - Drink Potion costs 1 AP. Each new combatant starts with one charge. Heroes carry their remaining charge between waves. Only a [long rest](REST_RULES.md#healing-potion) refills it, up to one. Inventory is unchanged.
   Roll 2d4+2 for the [Healing Potion](classes/CLERIC.md#starting-equipment) on confirmation, capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.

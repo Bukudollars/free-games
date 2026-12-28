@@ -105,6 +105,17 @@ it("shows mana and target restrictions and uses customized spell costs", () => {
   expect(slot("cure")?.reason).toMatch(/Needs 2 AP/);
 });
 
+it("requires the Second Wind feat even for a wounded Fighter", () => {
+  const config = skirmishRules();
+  config.classes.fighter.selfFeatIds = [];
+  const game = new CombatManager(seededRandom(4480), config);
+  expect(game.active.classId).toBe("fighter");
+  game.active.hp--;
+  expect(game.active.secondWindCharges).toBe(0);
+  expect(buildHotbar(game).some((slot) => slot.id === "secondWind")).toBe(false);
+  expect(game.execute({ type: "secondWind" })).toBeNull();
+});
+
 it("previews Second Wind without rolling and spends one charge independently of attacks and potions", () => {
   const { game, actor, random, slot } = setup(4480);
   const wind = { type: "secondWind" } as const;

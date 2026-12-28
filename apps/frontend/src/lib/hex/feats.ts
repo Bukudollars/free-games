@@ -35,7 +35,19 @@ export function isFeat(id?: string): id is FeatId {
   return id !== undefined && Object.hasOwn(feats, id);
 }
 
-export const dueling = {
-  name: "Dueling",
-  damageBonus: 2,
+export const passiveFeats = {
+  dueling: { name: "Dueling", damageBonus: 2 },
+  shieldProficiency: { name: "Shield Proficiency" },
 };
+export type PassiveFeatId = keyof typeof passiveFeats;
+
+export const reactionFeats = {
+  reactiveStrike: "Reactive Strike",
+  shieldBlock: "Shield Block",
+};
+export type ReactionFeatId = keyof typeof reactionFeats;
+
+export const selfFeats = {
+  secondWind: { name: "Second Wind", ap: 1, die: 10, charges: 1 },
+};
+export type SelfFeatId = keyof typeof selfFeats;

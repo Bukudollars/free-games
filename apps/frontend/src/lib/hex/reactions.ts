@@ -1,10 +1,5 @@
 import type { Character } from "./character";
-
-export const reactions = {
-  reactiveStrike: "Reactive Strike",
-  shieldBlock: "Shield Block",
-};
-export type ReactionId = keyof typeof reactions;
+import type { ReactionFeatId } from "./feats";
 
 export function reactionStatus(unit: Character) {
   if (!unit.hp) return "Defeated";
@@ -12,13 +7,13 @@ export function reactionStatus(unit: Character) {
   return unit.reactionAvailable ? "Ready" : "Spent";
 }
 
-export function equippedForReaction(unit: Character, id: ReactionId) {
+export function equippedForReaction(unit: Character, id: ReactionFeatId) {
   return id === "shieldBlock" ? !!unit.equipment?.shield : unit.attack === "melee";
 }
 
-export function canReact(unit: Character, id: ReactionId) {
+export function canReact(unit: Character, id: ReactionFeatId) {
   return (
-    unit.reactionIds.includes(id) &&
+    unit.reactionFeatIds.includes(id) &&
     reactionStatus(unit) === "Ready" &&
     equippedForReaction(unit, id)
   );

@@ -22,15 +22,15 @@ A martial specialist who fights with sword and shield, a two-handed melee weapon
 
 ## Baseline Abilities
 
-| Ability         | Cost     | Effect                                                                                                                                         |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Power Attack    | 2 AP     | [Melee attack rules](../docs/rules/attacks.md#power-attack)                                                                                    |
-| Aimed Shot      | 2 AP     | [Ranged attack rules](../docs/rules/attacks.md#aimed-shot)                                                                                     |
-| Reactive Strike | Reaction | Make one melee attack when an adjacent hostile leaves melee reach without safely disengaging.                                                  |
-| Second Wind     | 1 AP     | Restore 1d10 + Fighter level HP to yourself, capped at missing HP. One use per [short or long rest](../REST_RULES.md#resource-recovery-table). |
-| Weapon Mastery  | Passive  | [Full progression](../COMBAT_RULES.md#weapon-mastery)                                                                                          |
+| Ability        | Cost    | Effect                                                      |
+| -------------- | ------- | ----------------------------------------------------------- |
+| Power Attack   | 2 AP    | [Melee attack rules](../docs/rules/attacks.md#power-attack) |
+| Aimed Shot     | 2 AP    | [Ranged attack rules](../docs/rules/attacks.md#aimed-shot)  |
+| Weapon Mastery | Passive | [Full progression](../COMBAT_RULES.md#weapon-mastery)       |
 
-Reactive Strike and [Shield Block](../FEATS.md#initial-feats) share the same [reaction pool](../COMBAT_RULES.md#reactions).
+## Reaction Feats
+
+[Reactive Strike and Shield Block](../FEATS.md#initial-feats) share the same [reaction pool](../COMBAT_RULES.md#reactions).
 
 - Resolve [Reactive Strike](https://2e.aonprd.com/Actions.aspx?ID=2256) before the hostile steps out of reach during a Move. Use the active melee weapon and [off-turn MAP rules](../docs/rules/attacks.md#multiple-attack-penalty). The prompt shows hit and critical chances and normal damage range. Defeat stops movement. Blink Step and weapon switches do not trigger it.
 - Offer [Shield Block](https://2e.aonprd.com/Feats.aspx?ID=5212) after defenses and before HP loss, including against natural melee attacks. The active shield need not be raised. Damage cannot drop below zero.
@@ -45,7 +45,7 @@ Reactive Strike and [Shield Block](../FEATS.md#initial-feats) share the same [re
 
 ## Feat Progression
 
-Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 and one more at every even Fighter level. The builds above are suggestions.
+Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 and one more at every even Fighter level. Reactive Strike, Second Wind and Shield Proficiency are bonus level 1 feats and do not use either choice. The builds above list the two suggested choices.
 
 ## Current Level 1 Loadout
 
@@ -55,4 +55,4 @@ Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 an
 
 The playable Fighter starts with 13 HP, chain mail, a longsword and shield (AC 18). The greatsword set leaves AC 16. Other gear includes two handaxes, an explorer’s pack and a [Healing Potion](../REST_RULES.md#healing-potion). The armored model grants no Paladin abilities.
 
-The playable Fighter has Power Attack, Reactive Strike, Second Wind and the [Dueling and Shield Block feats](../FEATS.md#initial-feats). [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises STR first, then CON. The [Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die, fixed HP gain and STR and CON save proficiencies. Equipment and save proficiencies are currently unenforced.
+The playable Fighter has Power Attack and the [Dueling, Reactive Strike, Shield Block, Second Wind and Shield Proficiency feats](../FEATS.md#initial-feats). [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises STR first, then CON. The [Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die, fixed HP gain and STR and CON save proficiencies. Other equipment and save proficiencies are currently unenforced.

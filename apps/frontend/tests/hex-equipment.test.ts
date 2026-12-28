@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { armorClass, statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
+import { buildHotbar } from "../src/lib/hex/hotbar";
 import { seededRandom } from "../src/lib/hex/test-mode";
 
 it("resolves starting weapons and supplies independently of spell attacks", () => {
@@ -55,21 +56,26 @@ it("derives attacks and defenses from shared items without granting feats", () =
   expect(statsAtLevel(4, 1, rules).weaponDie).toBe(8);
 });
 
-it("grants Raise Shield from the equipped shield independently of class", () => {
-  const config = structuredClone(rules);
-  delete config.classes.fighter.equipment.shield;
-  config.classes.wizard.equipment.shield = "shield";
-  const game = new CombatManager(seededRandom(4480), config);
-  for (let i = 0; i < game.units.length; i++) {
-    const actor = game.active;
-    const eligible = actor.classId === "wizard" || actor.classId === "cleric";
-    expect(game.canRaiseShield).toBe(eligible);
-    expect(game.tileActions(actor.tile).some((a) => a.type === "raiseShield")).toBe(eligible);
-    const before = armorClass(actor);
-    const result = game.execute({ type: "raiseShield" });
-    expect(result).toEqual(eligible ? { type: "raiseShield" } : null);
-    expect(actor.ap).toBe(eligible ? 2 : 3);
-    expect(armorClass(actor)).toBe(before + (eligible ? 2 : 0));
-    game.execute({ type: "end" });
-  }
-});
+it.each([false, true])(
+  "requires an equipped shield and Shield Proficiency (Wizard trained: %s)",
+  (trained) => {
+    const config = structuredClone(rules);
+    delete config.classes.fighter.equipment.shield;
+    config.classes.wizard.equipment.shield = "shield";
+    if (trained) config.classes.wizard.passiveFeatIds = ["shieldProficiency"];
+    const game = new CombatManager(seededRandom(4480), config);
+    for (let i = 0; i < game.units.length; i++) {
+      const actor = game.active;
+      const eligible = (trained && actor.classId === "wizard") || actor.classId === "cleric";
+      expect(buildHotbar(game).some((slot) => slot.id === "raiseShield")).toBe(eligible);
+      expect(game.canRaiseShield).toBe(eligible);
+      expect(game.tileActions(actor.tile).some((a) => a.type === "raiseShield")).toBe(eligible);
+      const before = armorClass(actor);
+      const result = game.execute({ type: "raiseShield" });
+      expect(result).toEqual(eligible ? { type: "raiseShield" } : null);
+      expect(actor.ap).toBe(eligible ? 2 : 3);
+      expect(armorClass(actor)).toBe(before + (eligible ? 2 : 0));
+      game.execute({ type: "end" });
+    }
+  },
+);

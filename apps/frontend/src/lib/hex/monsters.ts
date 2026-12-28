@@ -1,7 +1,6 @@
 import type { Attributes, ClassId } from "./classes";
 import type { Defenses } from "./damage";
-import type { FeatId } from "./feats";
-import type { ReactionId } from "./reactions";
+import type { FeatId, ReactionFeatId } from "./feats";
 import type { SpellId } from "./spells";
 
 export type ModelId = ClassId | "imp" | "brute";
@@ -20,7 +19,7 @@ export interface MonsterDefinition {
   maxMP?: number;
   spellIds?: SpellId[];
   featIds?: FeatId[];
-  reactionIds?: ReactionId[];
+  reactionFeatIds?: ReactionFeatId[];
 }
 
 const definitions = {

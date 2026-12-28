@@ -124,7 +124,7 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
       reason: next ? undefined : "No valid alternate set",
     });
   }
-  if (actor.equipment?.shield)
+  if (actor.raiseShieldUnlocked)
     add({
       id: "raiseShield",
       name: "Raise Shield",
@@ -163,7 +163,7 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
   if (actor.secondWind)
     add({
       id: "secondWind",
-      name: "Second Wind",
+      name: actor.secondWind.name,
       group: "utility",
       ap: actor.secondWind.ap,
       count: actor.secondWindCharges,

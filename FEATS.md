@@ -16,6 +16,9 @@ See [Fighter progression](classes/FIGHTER.md#feat-progression) and [Ranger-exclu
 | Dueling               | Passive      | Fighter, Ranger | +2 damage with a one-handed melee weapon when not dual-wielding. Shields permitted.                           |
 | Great Weapon Fighting | Passive      | Fighter         | Once per base damage die of a two-handed melee weapon, reroll a 1 or 2. Keep the new result.                  |
 | Archery               | Passive      | Fighter, Ranger | +2 ranged weapon attack accuracy.                                                                             |
+| Reactive Strike       | Reaction     | Fighter         | Make a melee attack before an adjacent hostile moves out of reach without safely disengaging.                 |
+| Second Wind           | 1 AP         | Fighter         | Restore 1d10 + Fighter level HP to yourself, up to maximum HP. Once per short or long rest.                   |
+| Shield Proficiency    | Passive      | Fighter, Cleric | Unlocks [Raise Shield](COMBAT_RULES.md#action-economy) while a shield is equipped.                            |
 | Shield Block          | Reaction     | Fighter         | Reduce incoming physical damage by 1d6 + proficiency bonus. Requires an active shield.                        |
 | Shield Bash           | 1 AP         | Fighter         | Melee attack dealing 1d4 + STR bludgeoning damage. Knock target prone on critical success. Requires shield.   |
 | Sudden Charge         | 2 AP         | Fighter         | Move up to twice movement speed and perform one melee attack.                                                 |

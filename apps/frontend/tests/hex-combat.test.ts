@@ -3,6 +3,7 @@ import { boardLayout } from "../src/lib/hex/board";
 import { modifier, statsAtLevel } from "../src/lib/hex/character";
 import { calculateAttack } from "../src/lib/hex/combat-calculator";
 import { CombatManager } from "../src/lib/hex/combat-manager";
+import { formation } from "../src/lib/hex/encounters";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { distance, HexGrid, walkable } from "../src/lib/hex/hex-grid";
 import { seededRandom } from "../src/lib/hex/test-mode";
@@ -623,6 +624,11 @@ it("advances proficiency independently of bolt dice for staff attacks and both c
     for (const hero of [fighter, ranger, wizard, cleric]) {
       const profile = statsAtLevel(hero.id, level, game.config);
       expect(profile.proficiencyBonus).toBe(proficiencyBonus);
+      expect(profile.proficiencyGain).toEqual(
+        [5, 9, 13, 17].includes(level)
+          ? { before: proficiencyBonus - 1, after: proficiencyBonus }
+          : null,
+      );
       if (hero === fighter || hero === ranger) {
         expect(profile.attackBonus).toBe(
           proficiencyBonus + modifier(profile.attributes[profile.primary]),
@@ -640,4 +646,35 @@ it("advances proficiency independently of bolt dice for staff attacks and both c
     expect(wizard).toMatchObject({ attackBonus: proficiencyBonus - 1, weaponDice: 1 });
     expect(game.preview(imp, "fireBolt").stats).toMatchObject({ min: dice, max: 6 * dice });
   }
+});
+
+it("applies level 5 proficiency on victory and carries it through switching and wave entry", () => {
+  const config = skirmishRules();
+  config.wavesPerLevel = 1;
+  config.waves[1] = formation(["imp", 1, 5]);
+  const previous = new CombatManager(() => 0.999, config).units;
+  for (const hero of previous.filter((unit) => unit.player)) hero.level = 4;
+  const game = new CombatManager(() => 0.999, config, 1, previous);
+  for (let i = 0; i < game.units.length && game.active.id !== 0; i++) game.execute({ type: "end" });
+  const [fighter, imp, wizard] = game.units;
+  const { attackBonus, damageBonus, ac } = fighter;
+  expect(wizard.spellSaveDC).toBe(15);
+  game.execute({ type: "attack", tile: imp.tile });
+  expect(game.result).toBe("Victory");
+  expect(fighter).toMatchObject({
+    level: 5,
+    proficiencyBonus: 3,
+    attackBonus: attackBonus + 1,
+    damageBonus,
+    ac,
+  });
+  expect(wizard.spellSaveDC).toBe(16);
+  expect(game.log.filter((line) => line.includes("Proficiency +2 → +3"))).toHaveLength(4);
+  expect(game.prepareSet(0, 2)).toBe(true);
+  expect(game.nextWave()?.units[0]).toMatchObject({
+    activeSet: 2,
+    level: 5,
+    proficiencyBonus: 3,
+    attackBonus: attackBonus + 1,
+  });
 });

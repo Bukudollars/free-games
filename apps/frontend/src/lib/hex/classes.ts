@@ -1,7 +1,6 @@
 import type { Defenses } from "./damage";
 import type { Loadout } from "./equipment";
-import type { FeatId } from "./feats";
-import type { ReactionId } from "./reactions";
+import type { FeatId, PassiveFeatId, ReactionFeatId, SelfFeatId } from "./feats";
 import type { SpellId } from "./spells";
 
 export type Attributes = {
@@ -24,12 +23,12 @@ export interface ClassDefinition {
   hpPerLevel: number;
   equipment: Loadout;
   castingAttribute?: keyof Attributes;
-  secondWind?: { ap: number; die: number; charges: number };
+  selfFeatIds?: SelfFeatId[];
   channelDivinityCharges?: number;
   spellIds: SpellId[];
   featIds: FeatId[];
-  passiveFeatIds?: "dueling"[];
-  reactionIds?: ReactionId[];
+  passiveFeatIds?: PassiveFeatId[];
+  reactionFeatIds?: ReactionFeatId[];
 }
 
 // Stable IDs identify class templates. Position, initiative and current resources belong to the encounter.
@@ -56,9 +55,9 @@ export const classes: Record<ClassId, ClassDefinition> = {
     },
     spellIds: [],
     featIds: ["power"],
-    passiveFeatIds: ["dueling"],
-    reactionIds: ["reactiveStrike", "shieldBlock"],
-    secondWind: { ap: 1, die: 10, charges: 1 },
+    passiveFeatIds: ["dueling", "shieldProficiency"],
+    reactionFeatIds: ["reactiveStrike", "shieldBlock"],
+    selfFeatIds: ["secondWind"],
   },
   wizard: {
     name: "Wizard",
@@ -145,5 +144,6 @@ export const classes: Record<ClassId, ClassDefinition> = {
       "inflictWounds",
     ],
     featIds: [],
+    passiveFeatIds: ["shieldProficiency"],
   },
 };

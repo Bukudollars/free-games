@@ -1,12 +1,18 @@
 import { Backpack, Sparkles, Swords, UsersRound, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { armorClass, attributeNames, type Character, modifier } from "@/lib/hex/character";
+import {
+  armorClass,
+  attributeNames,
+  type Character,
+  modifier,
+  proficiencyAtLevel,
+} from "@/lib/hex/character";
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import type { Rules } from "@/lib/hex/config";
 import { protection } from "@/lib/hex/cover";
-import { dueling } from "@/lib/hex/feats";
+import { passiveFeats, reactionFeats } from "@/lib/hex/feats";
 import { activeLimit } from "@/lib/hex/preparation";
-import { equippedForReaction, reactionStatus, reactions } from "@/lib/hex/reactions";
+import { equippedForReaction, reactionStatus } from "@/lib/hex/reactions";
 import { type SpellId, spellDetail } from "@/lib/hex/spells";
 import type { statusDetails } from "@/lib/hex/status-effects";
 import { Button } from "./ui/button";
@@ -182,6 +188,7 @@ function Profile({
   weapons?: () => void;
 }) {
   const definition = unit.classId && config.classes[unit.classId];
+  const nextProficiencyLevel = config.proficiencyIncreases.find((level) => level > unit.level);
   const { penalty, total: basicPenalty } = totalAttackPenalty(unit, "attack", config, threat);
   return (
     <>
@@ -208,14 +215,9 @@ function Profile({
             )
           )}
         </div>
-        {unit.reactionIds.length > 0 && (
+        {unit.reactionFeatIds.length > 0 && (
           <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
             <strong>Reaction · {reactionStatus(unit)}</strong>
-            <div className="text-xs text-muted-foreground">
-              {unit.reactionIds
-                .map((id) => reactions[id] + (equippedForReaction(unit, id) ? "" : " (unequipped)"))
-                .join(" · ")}
-            </div>
           </div>
         )}
         {!prepare && (
@@ -259,6 +261,12 @@ function Profile({
             </div>
           ))}
         </dl>
+        {nextProficiencyLevel !== undefined && (
+          <p className="text-xs text-muted-foreground">
+            Proficiency increases to {signed(proficiencyAtLevel(nextProficiencyLevel, config))} at
+            level {nextProficiencyLevel}.
+          </p>
+        )}
         <dl className="grid grid-cols-3 gap-1.5 @lg:grid-cols-6">
           {scores.map((key) => (
             <div
@@ -298,36 +306,58 @@ function Profile({
                 )}
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
+            {unit.raiseShieldUnlocked && (
+              <Entry name="Raise Shield" cost={`${config.raiseShieldCost} AP`}>
+                Raise your shield for +{config.raiseShieldBonus} AC until your next turn.
+              </Entry>
+            )}
+          </section>
+          <section className="rounded-xl border bg-card p-3 space-y-1.5">
+            <h4 className="font-semibold">Feats</h4>
+            {!unit.featIds.length &&
+              !unit.reactionFeatIds.length &&
+              !unit.hasShieldProficiency &&
+              !unit.hasDueling &&
+              !unit.secondWind && (
+                <p className="text-xs text-muted-foreground">No feats learned.</p>
+              )}
             {unit.secondWind && (
               <Entry
-                name="Second Wind"
+                name={unit.secondWind.name}
                 cost={`${unit.secondWind.ap} AP · ${unit.secondWindCharges}/${unit.secondWind.charges}`}
               >
                 Restore 1d{unit.secondWind.die} + {unit.level} HP. Recharges on a short or long
                 rest.
               </Entry>
             )}
-            {unit.equipment?.shield && (
-              <Entry name="Raise Shield" cost={`${config.raiseShieldCost} AP`}>
-                Raise {unit.equipment.shield.name} for +{config.raiseShieldBonus} AC until your next
-                turn.
+            {unit.hasShieldProficiency && (
+              <Entry
+                name={passiveFeats.shieldProficiency.name}
+                cost={unit.raiseShieldUnlocked ? "Passive · Active" : "Passive · Inactive"}
+              >
+                Unlocks Raise Shield while a shield is equipped.
               </Entry>
-            )}
-          </section>
-          <section className="rounded-xl border bg-card p-3 space-y-1.5">
-            <h4 className="font-semibold">Feats</h4>
-            {!unit.featIds.length && !unit.hasDueling && (
-              <p className="text-xs text-muted-foreground">No feats learned.</p>
             )}
             {unit.hasDueling && (
               <Entry
-                name={dueling.name}
+                name={passiveFeats.dueling.name}
                 cost={unit.duelingActive ? "Passive · Active" : "Passive · Inactive"}
               >
-                +{dueling.damageBonus} damage with a one-handed melee weapon and no second weapon.
-                Shields allowed.
+                +{passiveFeats.dueling.damageBonus} damage with a one-handed melee weapon and no
+                second weapon. Shields allowed.
               </Entry>
             )}
+            {unit.reactionFeatIds.map((id) => (
+              <Entry
+                key={id}
+                name={reactionFeats[id]}
+                cost={equippedForReaction(unit, id) ? "Reaction" : "Reaction · Unequipped"}
+              >
+                {id === "shieldBlock"
+                  ? `Reduce incoming physical damage by 1d${config.shieldBlockDie} + ${unit.proficiencyBonus}. Requires a shield.`
+                  : "Make a melee attack before an adjacent enemy moves out of reach."}
+              </Entry>
+            ))}
             {unit.featIds.map((id) => {
               const feat = config.feats[id];
               if (feat.weapon !== unit.attack)

@@ -28,10 +28,10 @@ import {
 } from "@/lib/hex/combat-manager";
 import { runCombat } from "@/lib/hex/combat-runner";
 import { protection } from "@/lib/hex/cover";
-import { isFeat } from "@/lib/hex/feats";
+import { isFeat, reactionFeats } from "@/lib/hex/feats";
 import { directions, distance, type HexTile } from "@/lib/hex/hex-grid";
 import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
-import { type ReactionPrompt, reactions } from "@/lib/hex/reactions";
+import type { ReactionPrompt } from "@/lib/hex/reactions";
 import type { HexScene } from "@/lib/hex/scene";
 import { type Element, elements, isHealing, isSupport, spellDetail } from "@/lib/hex/spells";
 import { statusDetails } from "@/lib/hex/status-effects";
@@ -76,7 +76,7 @@ function ReactionDialog({ prompt, answer }: Decision) {
         {reactor.name} · {reactor.hp}/{reactor.maxHP} HP · 1 reaction
       </p>
       <h2 id="reaction-title" className="my-2 text-lg font-bold">
-        {reactions[id]}
+        {reactionFeats[id]}
       </h2>
       <p id="reaction-detail" className="text-sm">
         {prompt.id === "shieldBlock" ? (
@@ -101,7 +101,7 @@ function ReactionDialog({ prompt, answer }: Decision) {
         <Button variant="outline" onClick={() => answer(false)}>
           Pass
         </Button>
-        <Button onClick={() => answer(true)}>Use {reactions[id]}</Button>
+        <Button onClick={() => answer(true)}>Use {reactionFeats[id]}</Button>
       </div>
     </dialog>
   );
@@ -135,7 +135,13 @@ function snapshot(game: CombatManager) {
     rewards: game.didLevelUp
       ? game.units
           .filter((u) => u.player)
-          .map(({ name, level, hpPerLevel, gain }) => ({ name, level, hpPerLevel, gain }))
+          .map(({ name, level, hpPerLevel, gain, proficiencyGain }) => ({
+            name,
+            level,
+            hpPerLevel,
+            gain,
+            proficiencyGain,
+          }))
       : [],
     log: game.messages
       .slice()
@@ -1493,6 +1499,12 @@ export function CombatUI({ close }: { close: () => void }) {
                           <li key={hero.name}>
                             {hero.name}
                             <strong className="block">+{hero.hpPerLevel} max HP</strong>
+                            {hero.proficiencyGain && (
+                              <span className="block">
+                                Proficiency +{hero.proficiencyGain.before} → +
+                                {hero.proficiencyGain.after}
+                              </span>
+                            )}
                             {hero.gain && (
                               <span className="block whitespace-nowrap">
                                 {attributeNames[hero.gain.stat]} {hero.gain.before} →{" "}

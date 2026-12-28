@@ -287,11 +287,14 @@ export class CombatManager {
         { spellIds: hero.spellIds },
       );
       hero.mp = Math.min(hero.mp, hero.maxMP);
-      const { gain } = hero;
+      const { gain, proficiencyGain } = hero;
+      const proficiency = proficiencyGain
+        ? ` · Proficiency +${proficiencyGain.before} → +${proficiencyGain.after}`
+        : "";
       const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
       this.record(
         "levelUp",
-        `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})${change}`,
+        `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})${change}${proficiency}`,
       );
     }
   }
@@ -701,7 +704,7 @@ export class CombatManager {
   get canRaiseShield() {
     return (
       !this.result &&
-      !!this.active.equipment?.shield &&
+      this.active.raiseShieldUnlocked &&
       !this.active.raisedShieldBonus &&
       this.active.ap >= this.config.raiseShieldCost
     );

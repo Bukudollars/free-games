@@ -3,11 +3,15 @@ import type { Rules } from "./config";
 import { roster, type Slot } from "./encounters";
 import type { EnemyMemory } from "./enemy-memory";
 import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
-import { dueling } from "./feats";
+import { passiveFeats } from "./feats";
 import type { HexTile } from "./hex-grid";
 import type { Effects } from "./status-effects";
 
 export const modifier = (score: number) => Math.floor((score - 10) / 2);
+
+export function proficiencyAtLevel(level: number, config: Rules) {
+  return config.proficiency + config.proficiencyIncreases.filter((start) => level >= start).length;
+}
 
 export const attributeNames = {
   strength: "STR",
@@ -73,17 +77,23 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     level,
     primary,
     gain,
+    proficiencyGain:
+      level > 1 && config.proficiencyIncreases.includes(level)
+        ? { before: proficiencyAtLevel(level - 1, config), after: profile.proficiencyBonus }
+        : null,
     hpPerLevel: hpGain(),
     maxHP,
     ...profile,
     featIds: (monster?.featIds ?? definition?.featIds ?? []).slice(),
-    reactionIds: (monster?.reactionIds ?? definition?.reactionIds ?? []).slice(),
+    reactionFeatIds: (monster?.reactionFeatIds ?? definition?.reactionFeatIds ?? []).slice(),
     defenses: { ...definition?.defenses, ...monster?.defenses },
     knownSpellIds: [...spellIds],
     spellIds,
     castingAttribute,
     castingModifier,
-    secondWind: definition?.secondWind,
+    secondWind: definition?.selfFeatIds?.includes("secondWind")
+      ? config.selfFeats.secondWind
+      : undefined,
     maxAP: config.actions,
     initiativeBonus: dex,
     speed: monster?.speed ?? config.speed,
@@ -104,8 +114,7 @@ export function combatProfile(
   level: number,
   naturalArmor = 0,
 ) {
-  const proficiencyBonus =
-    config.proficiency + config.proficiencyIncreases.filter((start) => level >= start).length;
+  const proficiencyBonus = proficiencyAtLevel(level, config);
   const powerTier = config.powerTierStarts.filter((start) => level >= start).length;
   const cantripDice = powerTier + 1;
   const equipment = definition && resolveEquipment(definition.equipment, config.equipment, set);
@@ -118,6 +127,7 @@ export function combatProfile(
 
   const dex = modifier(attributes.dexterity);
   const attackPower = modifier(attributes[attackAttribute]);
+  const hasShieldProficiency = definition?.passiveFeatIds?.includes("shieldProficiency") ?? false;
   const hasDueling = definition?.passiveFeatIds?.includes("dueling") ?? false;
   const duelingActive =
     hasDueling && weapon?.kind === "melee" && weapon.hands !== 2 && !equipment?.offHand;
@@ -137,9 +147,11 @@ export function combatProfile(
     attackName: label,
     range,
     attackBonus: attackPower + proficiencyBonus,
+    hasShieldProficiency,
+    raiseShieldUnlocked: hasShieldProficiency && !!equipment?.shield,
     hasDueling,
     duelingActive,
-    damageBonus: attackPower + (duelingActive ? dueling.damageBonus : 0),
+    damageBonus: attackPower + (duelingActive ? passiveFeats.dueling.damageBonus : 0),
   };
 }
 export function character(
