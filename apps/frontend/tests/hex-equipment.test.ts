@@ -59,18 +59,28 @@ it("derives attacks and defenses from shared items without granting feats", () =
 it("keeps class shield training independent of feats and active equipment", () => {
   const config = structuredClone(rules);
   config.classes.fighter.passiveFeatIds = [];
-  expect(statsAtLevel(0, 1, config).raiseShieldUnlocked).toBe(true);
-  expect(statsAtLevel(3, 1, config).hasShieldProficiency).toBe(false);
-  expect(statsAtLevel(4, 1, config)).toMatchObject({
-    hasShieldProficiency: true,
-    raiseShieldUnlocked: false,
-  });
+  expect(statsAtLevel(0, 1, config).equipment?.shield).toBeDefined();
+  expect(config.classes.wizard.shieldProficient).toBe(false);
+  expect(config.classes.ranger.shieldProficient).toBe(true);
+  expect(statsAtLevel(4, 1, config).equipment?.shield).toBeUndefined();
   config.classes.ranger.equipment = { weapon: "shortsword", shield: "shield" };
-  expect(statsAtLevel(4, 1, config).raiseShieldUnlocked).toBe(true);
+  expect(statsAtLevel(4, 1, config).equipment?.shield).toBeDefined();
+});
+
+it("removes Raise Shield immediately when the active shield is lost", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const fighter = game.active;
+  if (!fighter.equipment?.shield) throw Error("Expected a shield");
+  expect(game.canRaiseShield).toBe(true);
+  fighter.equipment.shield = undefined;
+  expect(buildHotbar(game).some((slot) => slot.id === "raiseShield")).toBe(false);
+  expect(game.canRaiseShield).toBe(false);
+  expect(game.execute({ type: "raiseShield" })).toBeNull();
+  expect(fighter.ap).toBe(3);
 });
 
 it.each([false, true])(
-  "requires an equipped shield and Shield Proficiency (Wizard trained: %s)",
+  "offers Raise Shield only for an equipped shield (Wizard trained: %s)",
   (trained) => {
     const config = structuredClone(rules);
     delete config.classes.fighter.equipment.shield;

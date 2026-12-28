@@ -103,5 +103,7 @@ it.each(["armor", "shield"])("rejects untrained %s during preparation and combat
   game.beginBattle();
   expect(game.switchPreview(wizard.id, 2)).toBeNull();
   expect(game.execute({ type: "switch", set: 2 })).toBeNull();
-  expect(wizard).toMatchObject({ activeSet: 1, ac: 11, ap: 3, raiseShieldUnlocked: false });
+  expect(wizard).toMatchObject({ activeSet: 1, ac: 11, ap: 3 });
+  expect(wizard.equipment?.shield).toBeUndefined();
+  expect(game.canRaiseShield).toBe(false);
 });

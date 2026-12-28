@@ -704,7 +704,7 @@ export class CombatManager {
   get canRaiseShield() {
     return (
       !this.result &&
-      this.active.raiseShieldUnlocked &&
+      !!this.active.equipment?.shield &&
       !this.active.raisedShieldBonus &&
       this.active.ap >= this.config.raiseShieldCost
     );

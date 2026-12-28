@@ -87,7 +87,7 @@ export function WeaponSets({
           const { weapon, shield, offHand } = profile.equipment;
           const Icon = profile.attack === "shot" ? BowArrow : Swords;
           const abilities = [
-            profile.raiseShieldUnlocked && "Raise Shield",
+            shield && "Raise Shield",
             ...profile.featIds
               .filter((id) => game.config.feats[id].weapon === profile.attack)
               .map((id) => game.config.feats[id].name),

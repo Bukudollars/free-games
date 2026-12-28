@@ -40,6 +40,8 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(proficiencies).toContainText("Simple, Martial");
   await expect(proficiencies).toContainText("light, medium, heavy");
   await expect(proficiencies).toContainText("Proficient");
+  await expect(proficiencies).not.toContainText("Raise Shield");
+  await expect(sheet).toContainText("Raise Shield");
   await expect(sheet).toContainText("Chain Mail");
   await expect(sheet).toContainText("Weapon proficiency +2");
   await member("Cleric").click();

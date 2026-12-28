@@ -310,7 +310,7 @@ function Profile({
                 )}
               Attacks this turn {unit.attacks} · Penalty {penalty ? signed(-penalty) : 0}
             </p>
-            {unit.raiseShieldUnlocked && (
+            {unit.equipment?.shield && (
               <Entry name="Raise Shield" cost={`${config.raiseShieldCost} AP`}>
                 Raise your shield for +{config.raiseShieldBonus} AC until your next turn.
               </Entry>
@@ -338,13 +338,8 @@ function Profile({
               <dt className="text-muted-foreground">Armor</dt>
               <dd className="capitalize">{definition?.armorProficiencies.join(", ") || "None"}</dd>
               <dt className="text-muted-foreground">Shields</dt>
-              <dd>{unit.hasShieldProficiency ? "Proficient" : "Not proficient"}</dd>
+              <dd>{definition?.shieldProficient ? "Proficient" : "Not proficient"}</dd>
             </dl>
-            {unit.hasShieldProficiency && (
-              <p className="text-xs text-muted-foreground">
-                Allows Raise Shield while a shield is equipped.
-              </p>
-            )}
             {nextProficiencyLevel !== undefined && (
               <p className="text-xs text-muted-foreground">
                 Proficiency increases to {signed(proficiencyAtLevel(nextProficiencyLevel, config))}{" "}

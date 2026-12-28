@@ -124,7 +124,7 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
       reason: next ? undefined : "No valid alternate set",
     });
   }
-  if (actor.raiseShieldUnlocked)
+  if (actor.equipment?.shield)
     add({
       id: "raiseShield",
       name: "Raise Shield",

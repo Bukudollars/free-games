@@ -71,7 +71,7 @@ The Proficiencies card in Party details shows weapon, armor and shield training.
 
 Using the [armor categories](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/equipment/), leather is light, scale mail is medium and chain mail is heavy. Fighters can wear all three types. Rangers and Clerics can wear light and medium armor. Wizards cannot wear armor.
 
-Fighters, Rangers and Clerics are proficient with shields. Wizards are not. Shield proficiency comes from the class and unlocks Raise Shield while a shield is equipped. [Shield Block](../../FEATS.md#initial-feats) remains a separate reaction feat.
+Fighters, Rangers and Clerics are proficient with shields. Wizards are not. [Shield Block](../../FEATS.md#initial-feats) remains a separate reaction feat.
 
 An active usable shield adds its passive AC bonus once. Losing it immediately removes that bonus, ends Raise Shield and other effects requiring it, and disables dependent actions. Equipping it applies passive AC and enables eligible actions without raising it, replaying benefits, refunding actions or restoring expired effects.
 
@@ -85,7 +85,7 @@ For example, a Fighter in chain mail switches from longsword and shield (AC 18) 
 | Basic Ranged Attack | Eligible ranged weapon                            |
 | Power Attack        | Eligible melee weapon                             |
 | Aimed Shot          | Eligible ranged weapon                            |
-| Raise Shield        | Active shield and shield proficiency              |
+| Raise Shield        | Active shield                                     |
 | Shield Bash         | Active shield                                     |
 | Twin Strike         | Eligible dual-wielded weapons                     |
 | Weapon Enchantment  | Compatible active weapon                          |
