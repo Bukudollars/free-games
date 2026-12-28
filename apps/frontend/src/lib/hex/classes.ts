@@ -24,6 +24,7 @@ export interface ClassDefinition extends EquipmentTraining {
   hpPerLevel: number;
   equipment: Loadout;
   castingAttribute?: keyof Attributes;
+  spellcastingProficient: boolean;
   selfFeatIds?: SelfFeatId[];
   channelDivinityCharges?: number;
   spellIds: SpellId[];
@@ -36,6 +37,7 @@ export interface ClassDefinition extends EquipmentTraining {
 export const classes: Record<ClassId, ClassDefinition> = {
   fighter: {
     name: "Fighter",
+    spellcastingProficient: false,
     saveProficiencies: ["strength", "constitution"],
     armorProficiencies: ["light", "medium", "heavy"],
     shieldProficient: true,
@@ -66,6 +68,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   wizard: {
     name: "Wizard",
+    spellcastingProficient: true,
     saveProficiencies: ["intelligence", "wisdom"],
     armorProficiencies: [],
     shieldProficient: false,
@@ -99,6 +102,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   ranger: {
     name: "Ranger",
+    spellcastingProficient: false,
     saveProficiencies: ["strength", "dexterity"],
     armorProficiencies: ["light", "medium"],
     shieldProficient: true,
@@ -125,6 +129,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   cleric: {
     name: "Cleric",
+    spellcastingProficient: true,
     saveProficiencies: ["wisdom", "charisma"],
     armorProficiencies: ["light", "medium"],
     shieldProficient: true,

@@ -336,6 +336,12 @@ function Profile({
                   })
                   .join(", ") || "None"}
               </dd>
+              <dt className="text-muted-foreground">Spellcasting</dt>
+              <dd>
+                {unit.castingAttribute
+                  ? `${attributeNames[unit.castingAttribute]} · ${unit.spellcastingProficient ? "Proficient" : "Not proficient"}`
+                  : "None"}
+              </dd>
               <dt className="text-muted-foreground">Saving throws</dt>
               <dd>
                 {unit.saveProficiencies

@@ -43,11 +43,17 @@ Use the permanent attribute score for maximum MP. Class level and spell level ar
 
 `Spellcasting Modifier = floor((Spellcasting Attribute - 10) / 2)`
 
-`Spell Attack Bonus = Spellcasting Modifier + Proficiency Bonus + applicable spell accuracy bonuses`
+### Spellcasting Proficiency
+
+The Wizard and Cleric are proficient spellcasters. The current Fighter and Ranger have no spellcasting. A monster inherits its class training unless its template explicitly overrides it. Classless monsters default to untrained.
+
+Add the [character proficiency bonus](COMBAT_RULES.md#bounded-accuracy) once to spell attacks and spell save DCs for trained casters. Untrained casters use zero for this contribution. Training is independent of weapon and saving throw proficiencies. It does not grant spells or change MP, healing or damage rolls.
+
+`Spell Attack Bonus = Spellcasting Modifier + Spellcasting Proficiency Bonus + applicable spell accuracy bonuses`
 
 `Spell Attack Roll = 1d20 + Spell Attack Bonus - Multiple Attack Penalty - Adjacent Hostile Penalty + other applicable modifiers`
 
-`Spell Save DC = 8 + Spellcasting Modifier + Proficiency Bonus + applicable DC bonuses`
+`Spell Save DC = 8 + Spellcasting Modifier + Spellcasting Proficiency Bonus + applicable DC bonuses`
 
 ## Mana System
 

@@ -38,6 +38,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(feats).not.toContainText("Shield Proficiency");
   const proficiencies = sheet.getByRole("region", { name: "Proficiencies" });
   await expect(proficiencies).toContainText("Simple, Martial");
+  await expect(proficiencies.locator("dt:text-is('Spellcasting') + dd")).toHaveText("None");
   await expect(proficiencies).toContainText("STR +6, CON +5");
   await expect(proficiencies).toContainText("light, medium, heavy");
   await expect(proficiencies).toContainText("Proficient");
@@ -46,11 +47,13 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(sheet).toContainText("Chain Mail");
   await expect(sheet).toContainText("Weapon proficiency +2");
   await member("Cleric").click();
+  await expect(proficiencies).toContainText("WIS · Proficient");
   await expect(sheet).toContainText("Scale Mail");
   await expect(sheet).toContainText("Cure Wounds");
   await expect(sheet).toContainText("Channel Divinity 1/1");
   await member("Wizard").click();
   await expect(proficiencies).toContainText("Quarterstaff, Light Crossbow");
+  await expect(proficiencies).toContainText("INT · Proficient");
   await expect(proficiencies).toContainText("Not proficient");
   await expect(proficiencies).toContainText("None");
   await expect(sheet).toContainText("Magic Missile");

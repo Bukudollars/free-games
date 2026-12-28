@@ -34,7 +34,7 @@ The playable Wizard starts with 7 HP (6 + 1 CON), AC 11, +1 initiative, 6 hexes 
 
 ## Spellcasting and Progression
 
-Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT and Wizard level. Apply [automatic leveling](../COMBAT_RULES.md#automatic-leveling) to attributes and HP. Use the updated INT modifier for the entire MP calculation before [rest recovery](../REST_RULES.md#mana-recovery).
+The Wizard has [spellcasting proficiency](../MAGIC_RULES.md#spellcasting-proficiency). Use the [standard mana progression](../MAGIC_RULES.md#mana-progression) with INT and Wizard level. Apply [automatic leveling](../COMBAT_RULES.md#automatic-leveling) to attributes and HP. Use the updated INT modifier for the entire MP calculation before [rest recovery](../REST_RULES.md#mana-recovery).
 
 Start with three cantrips and six level 1 spells. Learn two more spells per additional Wizard level and one more cantrip at each of levels 4 and 10. Follow the [full-caster progression](../MAGIC_RULES.md#spell-progression-table). Choose two active rank-1 spells at level 1 during [preparation](../MAGIC_RULES.md#preparation). Prepare up to three cantrips separately, rising to four at level 4 and five at level 10. Empowered Spell is a class ability outside these counts.
 

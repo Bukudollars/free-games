@@ -16,6 +16,7 @@ export interface MonsterDefinition {
   naturalArmor?: number;
   speed?: number;
   castingAttribute?: keyof Attributes;
+  spellcastingProficient?: boolean;
   maxMP?: number;
   spellIds?: SpellId[];
   featIds?: FeatId[];

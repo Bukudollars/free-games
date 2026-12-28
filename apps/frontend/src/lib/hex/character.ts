@@ -63,8 +63,12 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
   if (spellIds.length && !castingAttribute) throw Error(`${name} needs a casting attribute`);
   const castingModifier = castingAttribute ? modifier(attributes[castingAttribute]) : undefined;
   const profile = combatProfile(attributes, definition, config, set, level, monster?.naturalArmor);
-  const spellAttackBonus =
-    castingModifier === undefined ? undefined : castingModifier + profile.proficiencyBonus;
+  const spellcastingProficient =
+    monster?.spellcastingProficient ?? definition?.spellcastingProficient ?? false;
+  const spellcastingBonus =
+    castingModifier === undefined
+      ? undefined
+      : castingModifier + (spellcastingProficient ? profile.proficiencyBonus : 0);
   const dex = modifier(attributes.dexterity);
 
   return {
@@ -99,8 +103,9 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     initiativeBonus: dex,
     speed: monster?.speed ?? config.speed,
 
-    spellAttackBonus,
-    spellSaveDC: spellAttackBonus === undefined ? undefined : 8 + spellAttackBonus,
+    spellcastingProficient,
+    spellAttackBonus: spellcastingBonus,
+    spellSaveDC: spellcastingBonus === undefined ? undefined : 8 + spellcastingBonus,
     maxMP:
       monster?.maxMP ??
       (castingModifier === undefined ? 0 : baseMaximumMana(level, castingModifier, config.mana)),

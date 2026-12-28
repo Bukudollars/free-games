@@ -96,7 +96,7 @@ Use [spellcasting attributes](../MAGIC_RULES.md#spellcasting-attributes), [stand
 
 ### Spell Knowledge and Progression
 
-- Wisdom is the spellcasting attribute.
+- The Cleric has [spellcasting proficiency](../MAGIC_RULES.md#spellcasting-proficiency) and uses Wisdom.
 - Start with three known cantrips.
 - Start with six known level 1 spells.
 - Learn two additional spells per Cleric level after level 1.

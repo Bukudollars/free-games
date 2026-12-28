@@ -197,3 +197,22 @@ it.each([
     }
   },
 );
+
+it("lets a monster override inherited spellcasting training without changing its class", () => {
+  const config = structuredClone(rules);
+  const imp = config.monsters.imp;
+  imp.classId = "wizard";
+  const caster = () => new CombatManager(seededRandom(1), config).units[1];
+  expect(caster()).toMatchObject({
+    spellcastingProficient: true,
+    spellAttackBonus: 1,
+    spellSaveDC: 9,
+  });
+  imp.spellcastingProficient = false;
+  expect(caster()).toMatchObject({
+    spellcastingProficient: false,
+    spellAttackBonus: -1,
+    spellSaveDC: 7,
+  });
+  expect(config.classes.wizard.spellcastingProficient).toBe(true);
+});

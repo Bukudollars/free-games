@@ -700,3 +700,45 @@ it("adds level proficiency once to trained saves only", () => {
     }
   }
 });
+
+it("applies spellcasting training to spell attacks and DCs independently of other proficiencies", () => {
+  const config = skirmishRules();
+  for (const id of [0, 4]) {
+    expect(statsAtLevel(id, 1, config)).toMatchObject({
+      spellcastingProficient: false,
+      spellAttackBonus: undefined,
+      spellSaveDC: undefined,
+    });
+  }
+  for (const [id, classId] of [
+    [3, "wizard"],
+    [5, "cleric"],
+  ] as const) {
+    const trained = statsAtLevel(id, 9, config);
+    expect(trained.spellcastingProficient).toBe(true);
+    config.classes[classId].spellcastingProficient = false;
+    const untrained = statsAtLevel(id, 9, config);
+    expect(untrained).toMatchObject({
+      spellAttackBonus: 5,
+      spellSaveDC: 13,
+      attackBonus: trained.attackBonus,
+      maxMP: trained.maxMP,
+      spellIds: trained.spellIds,
+      saveProficiencies: trained.saveProficiencies,
+    });
+    expect(trained).toMatchObject({ spellAttackBonus: 9, spellSaveDC: 17 });
+  }
+});
+
+it("keeps the casting modifier for healing and excludes proficiency from spell damage", () => {
+  const config = skirmishRules();
+  config.classes.cleric.spellcastingProficient = false;
+  const game = new CombatManager(seededRandom(15), config);
+  const fighter = game.units[0];
+  fighter.hp = 1;
+  expect(game.healingPreview("heal", fighter).bonus).toBe(3);
+  expect(game.preview(game.units[1], "divine").stats).toMatchObject({
+    attackBonus: 3,
+    damageBonus: 0,
+  });
+});
