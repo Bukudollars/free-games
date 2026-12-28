@@ -3,6 +3,7 @@ import type { Rules } from "./config";
 import { roster, type Slot } from "./encounters";
 import type { EnemyMemory } from "./enemy-memory";
 import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
+import { dueling } from "./feats";
 import type { HexTile } from "./hex-grid";
 import type { Effects } from "./status-effects";
 
@@ -117,6 +118,9 @@ export function combatProfile(
 
   const dex = modifier(attributes.dexterity);
   const attackPower = modifier(attributes[attackAttribute]);
+  const hasDueling = definition?.passiveFeatIds?.includes("dueling") ?? false;
+  const duelingActive =
+    hasDueling && weapon?.kind === "melee" && weapon.hands !== 2 && !equipment?.offHand;
   return {
     equipment,
     activeSet: set,
@@ -133,7 +137,9 @@ export function combatProfile(
     attackName: label,
     range,
     attackBonus: attackPower + proficiencyBonus,
-    damageBonus: attackPower,
+    hasDueling,
+    duelingActive,
+    damageBonus: attackPower + (duelingActive ? dueling.damageBonus : 0),
   };
 }
 export function character(

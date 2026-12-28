@@ -34,3 +34,8 @@ export type FeatId = keyof typeof feats;
 export function isFeat(id?: string): id is FeatId {
   return id !== undefined && Object.hasOwn(feats, id);
 }
+
+export const dueling = {
+  name: "Dueling",
+  damageBonus: 2,
+};

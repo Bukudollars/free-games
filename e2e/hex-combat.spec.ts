@@ -74,7 +74,7 @@ async function reachIntermission(page: Page) {
   await page.getByTestId("hex-unit-1").click();
   await page.getByTestId("hex-action-attack").click();
   const impacts = page.getByTestId("hex-impact");
-  await expect(impacts).toHaveText(["HIT −5", "MISS"]);
+  await expect(impacts).toHaveText(["HIT −7", "MISS"]);
   await expect(dialog.getByRole("heading", { name: "Wizard" })).toBeVisible();
   await expect(fighter.locator(filled)).toHaveCount(0);
   await expect(turn).toContainText("Wizard");

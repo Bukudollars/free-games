@@ -55,7 +55,7 @@ it("Reactive Strike ignores MAP, stops a defeated mover and starts the next turn
   const move = game.resolve(leave);
   expect(move.next().value).toMatchObject({ id: "reactiveStrike" });
   expect(imp.tile).toBe(start);
-  expect(move.next(true).value).toMatchObject({ type: "attack", damage: 8, dead: true });
+  expect(move.next(true).value).toMatchObject({ type: "attack", damage: 10, dead: true });
   expect(move.next(false).done).toBe(true);
   expect(start.occupant).toBeNull();
   expect(leave.tile.occupant).toBeNull();

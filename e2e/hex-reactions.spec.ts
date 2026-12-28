@@ -34,7 +34,7 @@ test("Reactive Strike interrupts an Imp moving toward the Wizard", async ({ page
   });
   await launchBattle(page);
   const prompt = page.getByRole("dialog", { name: "Reactive Strike" });
-  await expect(prompt).toContainText("75% hit · 25% critical · 5–12 damage");
+  await expect(prompt).toContainText("75% hit · 25% critical · 7–14 damage");
   await prompt.getByRole("button", { name: "Use Reactive Strike" }).click();
   await expect(page.getByTestId("hex-log")).toContainText("Fighter · Reactive Strike → Imp");
   await expect(page.getByTestId("hex-unit-1")).toHaveCount(0);

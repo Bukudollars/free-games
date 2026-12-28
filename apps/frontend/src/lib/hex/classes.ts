@@ -28,6 +28,7 @@ export interface ClassDefinition {
   channelDivinityCharges?: number;
   spellIds: SpellId[];
   featIds: FeatId[];
+  passiveFeatIds?: "dueling"[];
   reactionIds?: ReactionId[];
 }
 
@@ -55,6 +56,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
     },
     spellIds: [],
     featIds: ["power"],
+    passiveFeatIds: ["dueling"],
     reactionIds: ["reactiveStrike", "shieldBlock"],
     secondWind: { ap: 1, die: 10, charges: 1 },
   },

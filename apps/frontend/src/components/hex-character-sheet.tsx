@@ -4,6 +4,7 @@ import { armorClass, attributeNames, type Character, modifier } from "@/lib/hex/
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import type { Rules } from "@/lib/hex/config";
 import { protection } from "@/lib/hex/cover";
+import { dueling } from "@/lib/hex/feats";
 import { activeLimit } from "@/lib/hex/preparation";
 import { equippedForReaction, reactionStatus, reactions } from "@/lib/hex/reactions";
 import { type SpellId, spellDetail } from "@/lib/hex/spells";
@@ -315,8 +316,17 @@ function Profile({
           </section>
           <section className="rounded-xl border bg-card p-3 space-y-1.5">
             <h4 className="font-semibold">Feats</h4>
-            {!unit.featIds.length && (
+            {!unit.featIds.length && !unit.hasDueling && (
               <p className="text-xs text-muted-foreground">No feats learned.</p>
+            )}
+            {unit.hasDueling && (
+              <Entry
+                name={dueling.name}
+                cost={unit.duelingActive ? "Passive · Active" : "Passive · Inactive"}
+              >
+                +{dueling.damageBonus} damage with a one-handed melee weapon and no second weapon.
+                Shields allowed.
+              </Entry>
             )}
             {unit.featIds.map((id) => {
               const feat = config.feats[id];

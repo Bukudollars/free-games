@@ -67,3 +67,17 @@ it("reuses a configured melee feat for a different compatible class without chan
   expect(game.log.join(" ")).toContain("Heavy Strike");
   expect(rules.classes.cleric.featIds).toEqual([]);
 });
+
+it("applies Dueling once with a shield or empty hand and excludes other weapon sets", () => {
+  const config = structuredClone(rules);
+  const fighter = config.classes.fighter;
+  expect(statsAtLevel(0, 1, config)).toMatchObject({ damageBonus: 6, attackBonus: 6 });
+  expect(statsAtLevel(0, 1, config, 2).damageBonus).toBe(4);
+  delete fighter.equipment.shield;
+  expect(statsAtLevel(0, 1, config).damageBonus).toBe(6);
+  fighter.passiveFeatIds = [];
+  expect(statsAtLevel(0, 1, config).damageBonus).toBe(4);
+  config.classes.ranger.passiveFeatIds = ["dueling"];
+  expect(statsAtLevel(4, 1, config).damageBonus).toBe(4);
+  expect(statsAtLevel(4, 1, config, 2).damageBonus).toBe(4);
+});

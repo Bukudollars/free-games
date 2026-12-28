@@ -29,6 +29,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(sheet).toContainText("Longbow");
   await member("Fighter").press("Space");
   await expect(sheet).toContainText("Power Attack");
+  await expect(sheet).toContainText("Dueling");
   await expect(sheet).toContainText("Chain Mail");
   await member("Cleric").click();
   await expect(sheet).toContainText("Scale Mail");

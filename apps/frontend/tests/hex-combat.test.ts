@@ -19,7 +19,7 @@ it("derives the four level-one profiles from their class sheets", () => {
       ac: 18,
       initiativeBonus: 3,
       attackBonus: 6,
-      damageBonus: 4,
+      damageBonus: 6,
       weaponDie: 8,
       range: 1,
       maxMP: 0,
