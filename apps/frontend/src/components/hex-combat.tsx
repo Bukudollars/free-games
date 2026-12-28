@@ -247,6 +247,10 @@ export function CombatUI({ close }: { close: () => void }) {
       const action = center && game.conePlan(center, tile);
       return action ? [action] : [];
     }
+    if (aiming && mode === "huntPrey") {
+      const plan = game.huntPlan(tile);
+      return plan ? [plan] : [];
+    }
     if (aiming && mode === "blinkStep") {
       const spell = game.config.spells.blinkStep;
       return selected?.targets?.has(tile)
@@ -294,7 +298,7 @@ export function CombatUI({ close }: { close: () => void }) {
   const cursor = canAct && !menu ? hover : undefined;
   const approach =
     cursor && !allocation && (aiming || foe)
-      ? boardActions(cursor).find((action) => action.ability)
+      ? boardActions(cursor).find((action) => action.ability || action.type === "huntPrey")
       : undefined;
   const route =
     cursor && !allocation && !aiming && !cursor.blocked && cursor.occupant === null
@@ -314,13 +318,16 @@ export function CombatUI({ close }: { close: () => void }) {
       ? game.targets("bless", origin).filter((u) => u !== preview.target)
       : [];
   const aim =
-    foe &&
-    game.preview(
-      foe,
-      allocation ? "missile" : (preview?.ability ?? (mode && mode !== "move" ? mode : "attack")),
-      origin,
-      element,
-    );
+    foe && mode !== "huntPrey"
+      ? game.preview(
+          foe,
+          allocation
+            ? "missile"
+            : (preview?.ability ?? (mode && mode !== "move" ? mode : "attack")),
+          origin,
+          element,
+        )
+      : undefined;
   const stats = aim?.stats;
   const focus = direction ?? preview?.source ?? approach?.target?.tile ?? foe?.tile;
   const lineStart = layout.project(origin);
@@ -376,6 +383,7 @@ export function CombatUI({ close }: { close: () => void }) {
         .join(" · ");
     if (aiming && mode === "blinkStep")
       return tile.occupant !== null ? "Occupied" : "Choose a visible open hex within range";
+    if (aiming && mode === "huntPrey") return "Choose a visible enemy within range";
     if (aiming && isSupport(mode))
       return unit?.player && unit !== active
         ? "Effect unavailable or out of reach"
@@ -1024,6 +1032,7 @@ export function CombatUI({ close }: { close: () => void }) {
               {status === "ready" &&
                 order.map((u) => {
                   if (moving === u.id) return null;
+                  const hunter = game.units.find((unit) => unit.preyId === u.id);
                   const effects = statuses.get(u.id) ?? [];
                   const eligible = !!missileTarget(u.tile);
                   const assigned =
@@ -1036,7 +1045,7 @@ export function CombatUI({ close }: { close: () => void }) {
                       key={u.id}
                       data-testid={`hex-unit-${u.id}`}
                       disabled={panOnly || busy || !!result || (!!allocation && !eligible)}
-                      aria-label={`${u.name}, ${eligible ? `${assigned} missiles assigned, ` : ""}${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.raisedShieldBonus ? ", shield raised" : ""}${protection(u) ? ", taking cover" : ""}`}
+                      aria-label={`${u.name}, ${hunter ? `hunted by ${hunter.name}, ` : ""}${eligible ? `${assigned} missiles assigned, ` : ""}${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.raisedShieldBonus ? ", shield raised" : ""}${protection(u) ? ", taking cover" : ""}`}
                       aria-description={
                         [
                           targetCost ? `Valid ${selected?.name} target · ${targetCost} AP` : "",
@@ -1061,6 +1070,9 @@ export function CombatUI({ close }: { close: () => void }) {
                       className="absolute min-w-[min(6.5cqw,1.5rem)] -translate-x-1/2 rounded bg-background/95 px-[clamp(1px,3cqw_-_8px,4px)] text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
                       style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
                     >
+                      {hunter && (
+                        <span className="text-amber-600 dark:text-amber-300">◎ Prey </span>
+                      )}
                       {targetCost && (
                         <span
                           aria-hidden="true"

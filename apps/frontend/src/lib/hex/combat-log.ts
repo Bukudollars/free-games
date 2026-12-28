@@ -27,6 +27,7 @@ export type MessageKind =
   | "shieldBlock"
   | "end"
   | "cover"
+  | "huntPrey"
   | "secondWind"
   | "raiseShield"
   | "teleport"

@@ -249,6 +249,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     if (
       event.type === "cover" ||
       event.type === "end" ||
+      event.type === "huntPrey" ||
       event.type === "raiseShield" ||
       event.type === "potion"
     )

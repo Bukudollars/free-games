@@ -64,6 +64,7 @@ export type Command =
       extra?: HexTile[];
       direction?: HexTile;
     }
+  | { type: "huntPrey"; tile: HexTile }
   | { type: "cover"; tile: HexTile }
   | { type: "potion" }
   | { type: "secondWind" }
@@ -73,6 +74,7 @@ export type Command =
 export interface TileAction {
   type:
     | "move"
+    | "huntPrey"
     | "approach"
     | `approach-${Ability}`
     | Ability
@@ -90,6 +92,7 @@ export interface TileAction {
   commands: Command[];
 }
 export type Resolution =
+  | { type: "huntPrey"; actor: number; target: number }
   | { type: "support"; actor: number; target: number; spellId: SpellId; from: HexTile; to: HexTile }
   | { type: "blinkStep"; actor: number; from: HexTile; to: HexTile }
   | {
@@ -714,6 +717,35 @@ export class CombatManager {
       this.active.ap >= this.config.raiseShieldCost
     );
   }
+  get huntPrey() {
+    const id = this.active.classId;
+    return id ? this.config.classes[id].huntPrey : undefined;
+  }
+  huntPlan(tile: HexTile): (TileAction & { target: Character }) | undefined {
+    const hunter = this.active;
+    const hunt = this.huntPrey;
+    const target = tile.occupant === null ? undefined : this.units[tile.occupant];
+    if (
+      this.result ||
+      !hunt ||
+      hunter.ap < hunt.ap ||
+      !target ||
+      target.tile !== tile ||
+      !target.hp ||
+      target.player === hunter.player ||
+      distance(hunter.tile, tile) > hunt.range ||
+      !visible(this.grid, hunter.tile, tile)
+    )
+      return;
+    return {
+      type: "huntPrey",
+      label: "Hunt Prey",
+      cost: hunt.ap,
+      path: [],
+      target,
+      commands: [{ type: "huntPrey", tile }],
+    };
+  }
   tileActions(tile: HexTile): TileAction[] {
     const actor = this.active;
     if (this.result || !actor.player || this.grid.tiles[tile.id] !== tile) return [];
@@ -828,6 +860,7 @@ export class CombatManager {
     target.tile.occupant = null;
     target.shelter = undefined;
     target.ap = 0;
+    for (const hunter of this.units) if (hunter.preyId === target.id) hunter.preyId = undefined;
     this.turns.remove(target);
     this.record("defeat", `${target.name} defeated.`);
   }
@@ -964,6 +997,13 @@ export class CombatManager {
     } else if (command.type === "switch") {
       if (!this.equip(unit.id, command.set)) return null;
       event = { ...command, actor: unit.id };
+    } else if (command.type === "huntPrey") {
+      const plan = this.huntPlan(command.tile);
+      if (!plan) return null;
+      unit.ap -= plan.cost;
+      unit.preyId = plan.target.id;
+      event = { type: "huntPrey", actor: unit.id, target: plan.target.id };
+      this.record("huntPrey", `${unit.name} · Hunt Prey · ${plan.target.name}`);
     } else if (command.type === "cover") {
       if (!this.coverSources().includes(command.tile)) return null;
       unit.ap -= this.config.coverCost;
@@ -1242,6 +1282,7 @@ export class CombatManager {
       this.record("result", this.result);
       for (const member of this.units) {
         clearEffects(member);
+        member.preyId = undefined;
         member.raisedShieldBonus = 0;
         member.shelter = undefined;
       }

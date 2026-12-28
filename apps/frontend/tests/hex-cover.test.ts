@@ -147,3 +147,20 @@ it("uses the last enemy AP to shelter from an incoming shot instead of a low-odd
   game.execute(enemyAction(game));
   expect(sight(game.grid, ranger, imp, game.config, "aimed").bonus).toBe(4);
 });
+
+it("rechecks Hunt Prey sight on confirmation and clears the mark on defeat", () => {
+  const { game, ranger, brute, middle, rng } = lane();
+  const command = { type: "huntPrey", tile: brute.tile } as const;
+  expect(game.huntPlan(brute.tile)?.cost).toBe(1);
+  middle.terrain = game.config.terrain["2,8"];
+  expect(game.execute(command)).toBeNull();
+  expect(ranger.ap).toBe(3);
+  middle.terrain = undefined;
+  expect(game.execute(command)).toBeTruthy();
+  expect(ranger.preyId).toBe(brute.id);
+  brute.hp = 1;
+  rng.mockReturnValue(0.99);
+  game.execute({ type: "attack", tile: brute.tile });
+  expect(brute.hp).toBe(0);
+  expect(ranger.preyId).toBeUndefined();
+});

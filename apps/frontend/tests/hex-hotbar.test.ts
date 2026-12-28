@@ -32,7 +32,7 @@ it.each([
       "potion",
     ],
   ],
-  [2, "ranger", ["move", "attack", "aimed", "switch", "cover", "potion"]],
+  [2, "ranger", ["move", "attack", "aimed", "huntPrey", "switch", "cover", "potion"]],
   [
     15,
     "cleric",

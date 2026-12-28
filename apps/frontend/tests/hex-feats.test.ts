@@ -81,3 +81,24 @@ it("applies Dueling once with a shield or empty hand and excludes other weapon s
   expect(statsAtLevel(4, 1, config).damageBonus).toBe(4);
   expect(statsAtLevel(4, 1, config, 2).damageBonus).toBe(4);
 });
+
+it("Hunt Prey spends only AP and rechecks range and hostility before replacing prey", () => {
+  const config = skirmishRules();
+  const random = vi.fn(seededRandom(2));
+  const game = new CombatManager(random, config);
+  const ranger = game.active;
+  const first = game.units[2];
+  const next = game.units[1];
+  const hunt = (tile: typeof first.tile) => game.execute({ type: "huntPrey", tile });
+  ranger.attacks = 1;
+  random.mockClear();
+  expect(hunt(first.tile)).toMatchObject({ type: "huntPrey", target: first.id });
+  expect(hunt(game.units[0].tile)).toBeNull();
+  config.classes.ranger.huntPrey = { ap: 1, range: 0 };
+  expect(hunt(next.tile)).toBeNull();
+  expect(ranger).toMatchObject({ ap: 2, mp: 0, attacks: 1, preyId: first.id });
+  config.classes.ranger.huntPrey.range = 12;
+  expect(hunt(next.tile)).toMatchObject({ target: next.id });
+  expect(ranger.preyId).toBe(next.id);
+  expect(random).not.toHaveBeenCalled();
+});

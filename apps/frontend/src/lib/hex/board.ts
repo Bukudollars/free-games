@@ -1,6 +1,6 @@
 import type { Ability } from "./combat-calculator";
 import type { HexGrid, HexTile } from "./hex-grid";
-export type Mode = "move" | Ability | null;
+export type Mode = "move" | "huntPrey" | Ability | null;
 export interface Highlights {
   selected?: HexTile;
   moves: Map<HexTile, number>;

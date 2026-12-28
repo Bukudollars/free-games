@@ -26,6 +26,7 @@ export interface ClassDefinition extends EquipmentTraining {
   castingAttribute?: keyof Attributes;
   spellcastingProficient: boolean;
   selfFeatIds?: SelfFeatId[];
+  huntPrey?: { ap: number; range: number };
   channelDivinityCharges?: number;
   spellIds: SpellId[];
   featIds: FeatId[];
@@ -102,6 +103,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   ranger: {
     name: "Ranger",
+    huntPrey: { ap: 1, range: 12 },
     spellcastingProficient: false,
     saveProficiencies: ["strength", "dexterity"],
     armorProficiencies: ["light", "medium"],

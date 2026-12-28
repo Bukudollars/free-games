@@ -4,7 +4,7 @@ import type { HexTile } from "./hex-grid";
 import { isHealing, isSupport, spellDetail } from "./spells";
 
 export type SlotId =
-  Ability | "move" | "switch" | "raiseShield" | "cover" | "potion" | "secondWind";
+  Ability | "huntPrey" | "move" | "switch" | "raiseShield" | "cover" | "potion" | "secondWind";
 export interface ActionSlot {
   id: SlotId;
   name: string;
@@ -81,6 +81,23 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
       detail: feat.extraWeaponDice
         ? `+${feat.extraWeaponDice} weapon die · Counts as ${feat.attackSteps} attacks`
         : `+${feat.accuracyBonus} to hit${feat.ignoresPartialCover ? " · Ignores partial cover" : ""}`,
+    });
+  }
+  const hunt = game.huntPrey;
+  if (hunt) {
+    const targets = new Map<HexTile, number>();
+    for (const unit of game.turns.order) {
+      const plan = game.huntPlan(unit.tile);
+      if (plan) targets.set(unit.tile, plan.cost);
+    }
+    add({
+      id: "huntPrey",
+      name: "Hunt Prey",
+      group: "weapon",
+      ...hunt,
+      targets,
+      detail: "Mark one visible enemy · Preserves attack penalty",
+      reason: targets.size ? undefined : "No visible enemy in range",
     });
   }
   for (const id of actor.spellIds) {
