@@ -31,6 +31,13 @@ Consult FEATS.md for shared feats and the relevant class file for class abilitie
 
 Follow explicit user instructions, then applicable class exceptions, rest rules, shared magic rules, general combat and external guidance, in that order. Preserve established mechanics and balance. Update affected docs for requested gameplay changes. For new or ambiguous mechanics follow [research requirements](COMBAT_RULES.md#research-requirements) and [reference assignments](COMBAT_RULES.md#external-rules-references).
 
+## E2E testing in the dev container
+
+Run Playwright with X11 to avoid WebGL startup failures in headless Chromium under Wayland. Scope the workaround to each command.
+
+- For [E2E tests](docs/testing.md#end-to-end-tests-with-playwright), run `env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 pnpm test:e2e`. Append any test filters as usual.
+- For full validation, run `env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 pnpm validate:full`.
+
 ## Completion
 
-From the root, run `pnpm exec biome check --write <changed source paths>` and review fixes. Run `pnpm validate` (check, build, typecheck, tests). For user flows, integrations or E2E changes run `pnpm validate:full` which includes validation and Playwright. Never suppress failures. Review the Git diff and report changes, files, checks, blockers and assumptions.
+From the root, run `pnpm exec biome check --write <changed source paths>` and review fixes. Run `pnpm validate` (check, build, typecheck, tests). For user flows, integrations or E2E changes use the [full validation command above](#e2e-testing-in-the-dev-container) to include Playwright. Never suppress failures. Review the Git diff and report changes, files, checks, blockers and assumptions.
