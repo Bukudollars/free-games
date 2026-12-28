@@ -67,22 +67,24 @@ Dropping and retrieving depend on future battlefield item support.
 
 Only usable items in the active set contribute hand equipment bonuses unless an item explicitly permits an inactive effect. Never stack bonuses from both sets. Equipped armor remains independent. Recalculate damage dice and type, attack and damage attributes, proficiency and attack bonus, range, reach, AC, shield benefits, traits, critical effects, magical effects, resistances, available abilities and spells, and animation mappings immediately on change.
 
+Party details lists weapon and shield training under Proficiencies. Fighters, Rangers and Clerics are proficient with shields. Wizards are not. Shield proficiency comes from the class and unlocks Raise Shield while a shield is equipped. [Shield Block](../../FEATS.md#initial-feats) remains a separate reaction feat.
+
 An active usable shield adds its passive AC bonus once. Losing it immediately removes that bonus, ends Raise Shield and other effects requiring it, and disables dependent actions. Equipping it applies passive AC and enables eligible actions without raising it, replaying benefits, refunding actions or restoring expired effects.
 
 For example, a Fighter in chain mail switches from longsword and shield (AC 18) to greatsword (AC 16) for 1 AP. Use greatsword damage and refresh legal abilities. Switching back restores only the passive +2 AC.
 
 ### Equipment requirements and spells
 
-| Ability             | Equipment Requirement                                                |
-| ------------------- | -------------------------------------------------------------------- |
-| Basic Melee Attack  | Eligible melee weapon or available unarmed attack                    |
-| Basic Ranged Attack | Eligible ranged weapon                                               |
-| Power Attack        | Eligible melee weapon                                                |
-| Aimed Shot          | Eligible ranged weapon                                               |
-| Raise Shield        | Active shield and [Shield Proficiency](../../FEATS.md#initial-feats) |
-| Shield Bash         | Active shield                                                        |
-| Twin Strike         | Eligible dual-wielded weapons                                        |
-| Weapon Enchantment  | Compatible active weapon                                             |
+| Ability             | Equipment Requirement                             |
+| ------------------- | ------------------------------------------------- |
+| Basic Melee Attack  | Eligible melee weapon or available unarmed attack |
+| Basic Ranged Attack | Eligible ranged weapon                            |
+| Power Attack        | Eligible melee weapon                             |
+| Aimed Shot          | Eligible ranged weapon                            |
+| Raise Shield        | Active shield and shield proficiency              |
+| Shield Bash         | Active shield                                     |
+| Twin Strike         | Eligible dual-wielded weapons                     |
+| Weapon Enchantment  | Compatible active weapon                          |
 
 These are prerequisites, never automatic grants. Check class, learned feats, spell knowledge, proficiency requirements and all other restrictions for direct and move-to actions. Cancel invalid uncommitted previews without charging for them. Refresh actions, legal targets, range indicators, damage previews and animation choices.
 

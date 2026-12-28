@@ -23,6 +23,7 @@ export interface ClassDefinition {
   hpPerLevel: number;
   equipment: Loadout;
   weaponProficiencies: WeaponProficiency[];
+  shieldProficient: boolean;
   castingAttribute?: keyof Attributes;
   selfFeatIds?: SelfFeatId[];
   channelDivinityCharges?: number;
@@ -36,6 +37,7 @@ export interface ClassDefinition {
 export const classes: Record<ClassId, ClassDefinition> = {
   fighter: {
     name: "Fighter",
+    shieldProficient: true,
     weaponProficiencies: ["simple", "martial"],
     primary: "strength",
     hpPerLevel: 6,
@@ -57,12 +59,13 @@ export const classes: Record<ClassId, ClassDefinition> = {
     },
     spellIds: [],
     featIds: ["power"],
-    passiveFeatIds: ["dueling", "shieldProficiency"],
+    passiveFeatIds: ["dueling"],
     reactionFeatIds: ["reactiveStrike", "shieldBlock"],
     selfFeatIds: ["secondWind"],
   },
   wizard: {
     name: "Wizard",
+    shieldProficient: false,
     weaponProficiencies: ["quarterstaff", "crossbow"],
     primary: "intelligence",
     hpPerLevel: 4,
@@ -93,6 +96,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   ranger: {
     name: "Ranger",
+    shieldProficient: true,
     weaponProficiencies: ["simple", "martial"],
     primary: "dexterity",
     hpPerLevel: 6,
@@ -116,6 +120,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   cleric: {
     name: "Cleric",
+    shieldProficient: true,
     weaponProficiencies: ["simple"],
     primary: "wisdom",
     hpPerLevel: 5,
@@ -149,6 +154,5 @@ export const classes: Record<ClassId, ClassDefinition> = {
       "inflictWounds",
     ],
     featIds: [],
-    passiveFeatIds: ["shieldProficiency"],
   },
 };

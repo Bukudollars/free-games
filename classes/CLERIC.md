@@ -88,7 +88,7 @@ These are default starting attributes and must remain configurable.
 
 The secondary set uses a light crossbow (1d8 + DEX piercing, range 8) without the shield, for AC 14. Switching preserves divine spells.
 
-Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`. The Cleric starts with [Shield Proficiency](../FEATS.md#initial-feats). With a shield equipped, the Cleric can use [Raise Shield](../COMBAT_RULES.md#action-economy) for 1 AP, temporarily raising AC to 18.
+Default starting AC is `14 + 0 (DEX) + 2 (shield) = 16`. The Cleric is [proficient with shields](../docs/rules/weapons.md#active-equipment-and-shields). With a shield equipped, the Cleric can use [Raise Shield](../COMBAT_RULES.md#action-economy) for 1 AP, temporarily raising AC to 18.
 
 ## Divine Spellcasting
 

@@ -56,13 +56,26 @@ it("derives attacks and defenses from shared items without granting feats", () =
   expect(statsAtLevel(4, 1, rules).weaponDie).toBe(8);
 });
 
+it("keeps class shield training independent of feats and active equipment", () => {
+  const config = structuredClone(rules);
+  config.classes.fighter.passiveFeatIds = [];
+  expect(statsAtLevel(0, 1, config).raiseShieldUnlocked).toBe(true);
+  expect(statsAtLevel(3, 1, config).hasShieldProficiency).toBe(false);
+  expect(statsAtLevel(4, 1, config)).toMatchObject({
+    hasShieldProficiency: true,
+    raiseShieldUnlocked: false,
+  });
+  config.classes.ranger.equipment = { weapon: "shortsword", shield: "shield" };
+  expect(statsAtLevel(4, 1, config).raiseShieldUnlocked).toBe(true);
+});
+
 it.each([false, true])(
   "requires an equipped shield and Shield Proficiency (Wizard trained: %s)",
   (trained) => {
     const config = structuredClone(rules);
     delete config.classes.fighter.equipment.shield;
     config.classes.wizard.equipment.shield = "shield";
-    if (trained) config.classes.wizard.passiveFeatIds = ["shieldProficiency"];
+    config.classes.wizard.shieldProficient = trained;
     const game = new CombatManager(seededRandom(4480), config);
     for (let i = 0; i < game.units.length; i++) {
       const actor = game.active;

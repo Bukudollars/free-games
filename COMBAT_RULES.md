@@ -18,7 +18,7 @@ through the initiative order within that combat.
 
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
-game offers Raise Shield only with Shield Proficiency and an equipped shield and limits Aimed Shot to the Ranger's longbow.
+game offers Raise Shield only with shield proficiency and an equipped shield and limits Aimed Shot to the Ranger's longbow.
 Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](docs/rules/attacks.md#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and armor proficiency checks are approved
 design, pending implementation. The Fighter has [reactions](#reactions). Feat selection is unavailable.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
@@ -285,7 +285,7 @@ validation, targeting and turn management rules to every action.
 - Invalid or cancelled actions do not consume AP.
 - Action costs must be configurable.
 - All switch and configured draw rows are alternatives for a single [transition](docs/rules/weapons.md#switch-resolution). Never sum their costs. Drop and retrieval are separate interactions.
-- Raise Shield requires the [Shield Proficiency feat](FEATS.md#initial-feats) and an active, usable shield. The Fighter and Cleric start with both. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](docs/rules/weapons.md#active-equipment-and-shields) for the separate passive bonus.
+- Raise Shield requires [class shield proficiency](docs/rules/weapons.md#active-equipment-and-shields) and an active, usable shield. The Fighter and Cleric start with both. It grants a temporary +2 AC until the start of the defender’s next turn or earlier loss of that shield. It cannot stack with itself and leaves attack penalties unchanged. This adapts the timing of [Raise a Shield](https://2e.aonprd.com/Actions.aspx?ID=2316) with a fixed configurable bonus. See [shield effects](docs/rules/weapons.md#active-equipment-and-shields) for the separate passive bonus.
 - Drink Potion costs 1 AP. Each new combatant starts with one charge. Heroes carry their remaining charge between waves. Only a [long rest](REST_RULES.md#healing-potion) refills it, up to one. Inventory is unchanged.
   Roll 2d4+2 for the [Healing Potion](classes/CLERIC.md#starting-equipment) on confirmation, capped at missing HP.
   Only injured living characters can drink. Enemies drink at or below 25% HP.

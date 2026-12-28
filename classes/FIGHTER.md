@@ -45,7 +45,7 @@ A martial specialist who fights with sword and shield, a two-handed melee weapon
 
 ## Feat Progression
 
-Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 and one more at every even Fighter level. Reactive Strike, Second Wind and Shield Proficiency are bonus level 1 feats and do not use either choice. The builds above list the two suggested choices.
+Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 and one more at every even Fighter level. Reactive Strike and Second Wind are bonus level 1 feats and do not use either choice. The builds above list the two suggested choices.
 
 ## Current Level 1 Loadout
 
@@ -55,4 +55,4 @@ Choose any two [eligible Fighter feats](../FEATS.md#initial-feats) at level 1 an
 
 The playable Fighter starts with 13 HP, chain mail, a longsword and shield (AC 18). The greatsword set leaves AC 16. Other gear includes two handaxes, an explorer’s pack and a [Healing Potion](../REST_RULES.md#healing-potion). The armored model grants no Paladin abilities.
 
-The playable Fighter has Power Attack and the [Dueling, Reactive Strike, Shield Block, Second Wind and Shield Proficiency feats](../FEATS.md#initial-feats). [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises STR first, then CON. The [Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die, fixed HP gain and STR and CON save proficiencies. [Weapon proficiency](../docs/rules/attacks.md#weapon-proficiency) applies to attacks. Armor and save proficiencies remain unenforced.
+The playable Fighter has Power Attack and the [Dueling, Reactive Strike, Shield Block and Second Wind feats](../FEATS.md#initial-feats). [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises STR first, then CON. The [Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFighter/) supplies the hit die, fixed HP gain and STR and CON save proficiencies. [Weapon proficiency](../docs/rules/attacks.md#weapon-proficiency) applies to attacks. Armor and save proficiencies remain unenforced.

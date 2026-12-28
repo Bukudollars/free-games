@@ -129,7 +129,7 @@ export function combatProfile(
 
   const dex = modifier(attributes.dexterity);
   const attackPower = modifier(attributes[attackAttribute]);
-  const hasShieldProficiency = definition?.passiveFeatIds?.includes("shieldProficiency") ?? false;
+  const hasShieldProficiency = definition?.shieldProficient ?? false;
   const hasDueling = definition?.passiveFeatIds?.includes("dueling") ?? false;
   const duelingActive =
     hasDueling && weapon?.kind === "melee" && weapon.hands !== 2 && !equipment?.offHand;

@@ -1,4 +1,4 @@
-import { Backpack, Sparkles, Swords, UsersRound, X } from "lucide-react";
+import { Backpack, BadgeCheck, Sparkles, Swords, UsersRound, X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import {
   armorClass,
@@ -271,12 +271,6 @@ function Profile({
             </div>
           ))}
         </dl>
-        {nextProficiencyLevel !== undefined && (
-          <p className="text-xs text-muted-foreground">
-            Proficiency increases to {signed(proficiencyAtLevel(nextProficiencyLevel, config))} at
-            level {nextProficiencyLevel}.
-          </p>
-        )}
         <dl className="grid grid-cols-3 gap-1.5 @lg:grid-cols-6">
           {scores.map((key) => (
             <div
@@ -322,11 +316,44 @@ function Profile({
               </Entry>
             )}
           </section>
+          <section aria-label="Proficiencies" className="rounded-xl border bg-card p-3 space-y-2">
+            <h4 className="flex items-center gap-2 font-semibold">
+              <BadgeCheck className="size-4 text-primary" />
+              Proficiencies
+              <span className="ml-auto text-primary tabular-nums">
+                {signed(unit.proficiencyBonus)}
+              </span>
+            </h4>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+              <dt className="text-muted-foreground">Weapons</dt>
+              <dd>
+                {definition?.weaponProficiencies
+                  .map((grant) => {
+                    if (grant === "simple") return "Simple";
+                    if (grant === "martial") return "Martial";
+                    return config.equipment.weapons[grant].name;
+                  })
+                  .join(", ") || "None"}
+              </dd>
+              <dt className="text-muted-foreground">Shields</dt>
+              <dd>{unit.hasShieldProficiency ? "Proficient" : "Not proficient"}</dd>
+            </dl>
+            {unit.hasShieldProficiency && (
+              <p className="text-xs text-muted-foreground">
+                Allows Raise Shield while a shield is equipped.
+              </p>
+            )}
+            {nextProficiencyLevel !== undefined && (
+              <p className="text-xs text-muted-foreground">
+                Proficiency increases to {signed(proficiencyAtLevel(nextProficiencyLevel, config))}{" "}
+                at level {nextProficiencyLevel}.
+              </p>
+            )}
+          </section>
           <section className="rounded-xl border bg-card p-3 space-y-1.5">
             <h4 className="font-semibold">Feats</h4>
             {!unit.featIds.length &&
               !unit.reactionFeatIds.length &&
-              !unit.hasShieldProficiency &&
               !unit.hasDueling &&
               !unit.secondWind && (
                 <p className="text-xs text-muted-foreground">No feats learned.</p>
@@ -338,14 +365,6 @@ function Profile({
               >
                 Restore 1d{unit.secondWind.die} + {unit.level} HP. Recharges on a short or long
                 rest.
-              </Entry>
-            )}
-            {unit.hasShieldProficiency && (
-              <Entry
-                name={passiveFeats.shieldProficiency.name}
-                cost={unit.raiseShieldUnlocked ? "Passive · Active" : "Passive · Inactive"}
-              >
-                Unlocks Raise Shield while a shield is equipped.
               </Entry>
             )}
             {unit.hasDueling && (
@@ -393,18 +412,6 @@ function Profile({
               Equipment
             </h4>
             <div className="text-xs leading-5 text-muted-foreground">
-              {definition && (
-                <p>
-                  Trained weapons ·{" "}
-                  {definition.weaponProficiencies
-                    .map((grant) => {
-                      if (grant === "simple") return "Simple";
-                      if (grant === "martial") return "Martial";
-                      return config.equipment.weapons[grant].name;
-                    })
-                    .join(", ") || "None"}
-                </p>
-              )}
               <Equipment unit={unit} config={config} />
             </div>
             {definition?.equipment.secondary && (

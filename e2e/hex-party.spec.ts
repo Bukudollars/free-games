@@ -33,14 +33,12 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   const feats = sheet
     .locator("section:has(> h4)")
     .filter({ has: page.getByRole("heading", { name: "Feats", exact: true }) });
-  for (const name of [
-    "Dueling",
-    "Reactive Strike",
-    "Shield Block",
-    "Second Wind",
-    "Shield Proficiency",
-  ])
+  for (const name of ["Dueling", "Reactive Strike", "Shield Block", "Second Wind"])
     await expect(feats).toContainText(name);
+  await expect(feats).not.toContainText("Shield Proficiency");
+  const proficiencies = sheet.getByRole("region", { name: "Proficiencies" });
+  await expect(proficiencies).toContainText("Simple, Martial");
+  await expect(proficiencies).toContainText("Proficient");
   await expect(sheet).toContainText("Chain Mail");
   await expect(sheet).toContainText("Weapon proficiency +2");
   await member("Cleric").click();
@@ -48,6 +46,8 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(sheet).toContainText("Cure Wounds");
   await expect(sheet).toContainText("Channel Divinity 1/1");
   await member("Wizard").click();
+  await expect(proficiencies).toContainText("Quarterstaff, Light Crossbow");
+  await expect(proficiencies).toContainText("Not proficient");
   await expect(sheet).toContainText("Magic Missile");
   await expect(sheet).toContainText("Quarterstaff");
   await expect(sheet).toContainText("10/10");
@@ -83,7 +83,9 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
   await expect(sheet).toContainText("9/9");
   await page.keyboard.press("PageDown");
   await expect
-    .poll(() => sheet.getByRole("region").evaluate((el) => el.scrollTop))
+    .poll(() =>
+      sheet.getByRole("region", { name: "Cleric character sheet" }).evaluate((el) => el.scrollTop),
+    )
     .toBeGreaterThan(0);
   await close.click();
   await expect(id("healing-word")).toHaveAttribute("aria-pressed", "true");
@@ -107,7 +109,11 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
     await expect(close).toBeInViewport();
     await expect(member("Cleric")).toBeInViewport();
     await expect
-      .poll(() => sheet.getByRole("region").evaluate((el) => el.scrollWidth === el.clientWidth))
+      .poll(() =>
+        sheet
+          .getByRole("region", { name: "Cleric character sheet" })
+          .evaluate((el) => el.scrollWidth === el.clientWidth),
+      )
       .toBe(true);
     await member("Wizard").click();
     await expect(sheet).toContainText("Fire Bolt");
