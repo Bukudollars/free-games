@@ -726,6 +726,28 @@ export function CombatUI({ close }: { close: () => void }) {
         : `Choose a blue hex to move · Range ${active.speed}`;
     return "Choose an action or select a tile";
   }
+  const partyPanel = {
+    effects: statuses.get(inspected.id) ?? [],
+    party: view.party,
+    selected: inspected,
+    threat: view.threats[inspected.id],
+    actingId: result || view.preparing ? undefined : active.id,
+    portrait,
+    config: game.config,
+    select: inspect,
+    prepare: view.preparing
+      ? (id: Parameters<typeof game.prepareSpell>[1], checked: boolean) => {
+          if (game.prepareSpell(inspected.id, id, checked)) setView(snapshot(game));
+        }
+      : undefined,
+    weapons:
+      !busy &&
+      !allocation &&
+      (view.preparing ||
+        (canAct && inspected.id === active.id && active.ap >= game.config.switchCost))
+        ? () => setWeaponId(inspected.id)
+        : undefined,
+  };
   return (
     <dialog
       {...dialogProps}
@@ -889,23 +911,13 @@ export function CombatUI({ close }: { close: () => void }) {
               if (game.prepareSet(weaponUnit.id, set)) setView(snapshot(game));
             } else if (canAct && active.id === weaponUnit.id) {
               setWeaponId(undefined);
+              setPartyOpen(false);
               void resolve({ type: "switch", set });
             }
           }}
         />
       )}
-      {partyOpen && (
-        <CharacterSheet
-          party={view.party}
-          selected={inspected}
-          threat={view.threats[inspected.id]}
-          actingId={result ? undefined : active.id}
-          portrait={portrait}
-          config={game.config}
-          select={inspect}
-          close={() => setPartyOpen(false)}
-        />
-      )}
+      {partyOpen && <CharacterSheet {...partyPanel} close={() => setPartyOpen(false)} />}
       <div className="hex-layout" data-preparing={view.preparing || undefined}>
         <section className="hex-play relative">
           {view.preparing && (
@@ -913,7 +925,7 @@ export function CombatUI({ close }: { close: () => void }) {
               game={game}
               ready={status === "ready" && !busy}
               refresh={() => setView(snapshot(game))}
-              prepare={openWeapons}
+              panel={partyPanel}
               advance={() => resetBattle(true)}
             />
           )}

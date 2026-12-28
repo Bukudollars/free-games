@@ -126,3 +126,24 @@ test("Opening the party sheet keeps the selected movement route", async ({ page 
   await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
   await expect(id("log")).toContainText("Fighter moved 6 hexes");
 });
+
+test("party portraits share character blocks and respect live switch costs", async ({ page }) => {
+  await openSkirmish(page, 2);
+  await page.getByTestId("hex-launch").click();
+  const prep = page.getByRole("region", { name: "Intermission" });
+  await prep.getByRole("button", { name: "Wizard", exact: true }).click();
+  await expect(prep.getByRole("checkbox", { name: "Fire Bolt" })).toBeChecked();
+  await prep.getByRole("button", { name: "Ranger", exact: true }).click();
+  await expect(prep.getByRole("button", { name: "Weapon sets · Free" })).toBeEnabled();
+  await page.getByTestId("hex-start-wave").click();
+  await page.getByTestId("hex-party").click();
+  const sheet = page.getByTestId("hex-character-sheet");
+  for (const name of ["Stats", "Feats", "Spells", "Equipment"])
+    await expect(sheet.getByRole("heading", { name, exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Fighter", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Weapon sets · 1 AP" })).toBeDisabled();
+  await sheet.getByRole("button", { name: "Ranger", exact: true }).click();
+  await sheet.getByRole("button", { name: "Weapon sets · 1 AP" }).click();
+  await page.getByTestId("hex-set-2").click();
+  await expect(page.getByTestId("hex-unit-4")).toHaveAccessibleName(/2 of 3 AP/);
+});

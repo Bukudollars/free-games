@@ -47,6 +47,16 @@ for (const [seed, spell, name, cost, mp, ally, approach] of [
       await target.focus();
       await expect(id("status-details")).toContainText(`${name} from Cleric`);
       await expect(target).toHaveAccessibleDescription(new RegExp(`${name} from Cleric`));
+      await id("party").click();
+      const sheet = id("character-sheet");
+      await expect(sheet).toContainText(`${name} · Active`);
+      if (mp) await expect(sheet).toContainText("Cure Wounds · Inactive");
+      await sheet.getByRole("button", { name: "Fighter", exact: true }).click();
+      await expect(sheet).toContainText(`Buff · ${name} from Cleric`);
+      await expect(sheet).toContainText(
+        spell === "resistance" ? "on the next save" : "3 turns left",
+      );
+      await page.keyboard.press("Escape");
     }
     if (cost < 3) {
       await expect(actor).toHaveAccessibleName(new RegExp(`${3 - cost} of 3 AP`));

@@ -77,7 +77,22 @@ it("rejects invalid, dead, full, hostile and unknown targets or casters without 
 
 function openPanel(game: CombatManager) {
   const advance = vi.fn();
-  render(<Intermission game={game} refresh={vi.fn()} prepare={vi.fn()} advance={advance} />);
+  render(
+    <Intermission
+      game={game}
+      refresh={vi.fn()}
+      panel={{
+        effects: [],
+        party: game.units.filter((u) => u.player),
+        selected: game.units[0],
+        config: game.config,
+        threat: 0,
+        portrait: () => null,
+        select: vi.fn(),
+      }}
+      advance={advance}
+    />,
+  );
   return { advance, user: userEvent.setup() };
 }
 
@@ -193,5 +208,5 @@ it("directs a living healer with inactive healing spells to preparation", () => 
   game.prepareSpell(cleric.id, "heal", false);
   game.prepareSpell(cleric.id, "cure", false);
   openPanel(game);
-  expect(screen.getByText("Choose a healing spell in Active spells.")).toBeVisible();
+  expect(screen.getByText("Choose a healing spell in Party.")).toBeVisible();
 });

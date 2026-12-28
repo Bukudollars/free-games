@@ -89,6 +89,8 @@ test("disabled slots explain requirements and keyboard shortcuts respect overlay
   const id = (key: string) => page.getByTestId(`hex-${key}`);
   await launchBattle(page);
   await expect(id("move")).toBeEnabled();
+  // Start battle can leave the pointer over the potion slot before keyboard navigation.
+  await page.mouse.move(0, 0);
   await id("power").focus();
   await expect(page.getByRole("tooltip")).toContainText("No enemy");
   await page.keyboard.press("ArrowRight");

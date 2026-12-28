@@ -1,8 +1,9 @@
-import { ArrowRight, BookOpen, FlaskRound, HeartPulse, Swords } from "lucide-react";
+import { ArrowRight, FlaskRound, HeartPulse, UsersRound } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { CombatManager } from "@/lib/hex/combat-manager";
-import { activeLimit } from "@/lib/hex/preparation";
-import { type HealingId, isHealing, spellDetail } from "@/lib/hex/spells";
+import { type HealingId, isHealing } from "@/lib/hex/spells";
+import { PartyPanel } from "./hex-character-sheet";
 import { Button } from "./ui/button";
 
 const field =
@@ -11,17 +12,17 @@ const field =
 export function Intermission({
   game,
   refresh,
-  prepare,
+  panel,
   advance,
   ready = true,
 }: {
   game: CombatManager;
   refresh: () => void;
-  prepare: () => void;
+  panel: ComponentProps<typeof PartyPanel>;
   advance: () => void;
   ready?: boolean;
 }) {
-  const [page, setPage] = useState<"party" | "spells">("party");
+  const [recoveryOpen, setRecoveryOpen] = useState(game.canAdvance);
   const opening = !game.canAdvance;
   const healerSelect = useRef<HTMLSelectElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,7 +48,7 @@ export function Intermission({
   const preview = target && id && game.healingPreview(id, target, healer);
   const reason = !healer
     ? game.units.some((unit) => unit.player && unit.hp > 0 && unit.knownSpellIds.some(isHealing))
-      ? "Choose a healing spell in Active spells."
+      ? "Choose a healing spell in Party."
       : "No living healer available."
     : !targets.length
       ? "No injured living allies."
@@ -65,7 +66,6 @@ export function Intermission({
     refresh();
   }
   const party = game.units.filter((u) => u.player);
-  const casters = party.filter((u) => u.spellIds.length > 0);
   return (
     <section
       aria-label="Intermission"
@@ -76,115 +76,95 @@ export function Intermission({
           <h3 ref={heading} tabIndex={-1} className="font-bold outline-none @md:text-lg">
             Prepare for wave {opening ? game.wave : game.wave + 1}
           </h3>
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant={page === "party" ? "default" : "outline"}
-              aria-pressed={page === "party"}
-              onClick={() => setPage("party")}
-            >
-              <HeartPulse />
-              Party
+          {!opening && (
+            <Button variant="outline" size="sm" onClick={() => setRecoveryOpen(!recoveryOpen)}>
+              {recoveryOpen ? (
+                <>
+                  <UsersRound />
+                  Party
+                </>
+              ) : (
+                <>
+                  <HeartPulse />
+                  Recovery
+                </>
+              )}
             </Button>
-            <Button
-              size="sm"
-              variant={page === "spells" ? "default" : "outline"}
-              aria-pressed={page === "spells"}
-              onClick={() => setPage("spells")}
-              disabled={!casters.length}
-            >
-              <BookOpen />
-              Active spells
-            </Button>
-          </div>
+          )}
         </div>
       </div>
-      <div
-        hidden={page !== "party"}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 @xl:p-5"
-      >
-        <div className="mx-auto flex max-w-2xl flex-col gap-3">
-          <div data-testid="hex-rest">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
-              <h4 className="font-semibold">
-                {opening ? (
-                  "Starting party"
-                ) : (
-                  <>
-                    Wave {game.wave} complete ·{" "}
-                    {recovery
-                      ? recovery.type === "short"
-                        ? "Short rest"
-                        : "Long rest"
-                      : "No scheduled rest"}
-                  </>
+      {!recoveryOpen ? (
+        <PartyPanel {...panel} />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 @xl:p-5">
+          <div className="mx-auto flex max-w-2xl flex-col gap-3">
+            <div data-testid="hex-rest">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+                <h4 className="font-semibold">
+                  Wave {game.wave} complete ·{" "}
+                  {recovery
+                    ? recovery.type === "short"
+                      ? "Short rest"
+                      : "Long rest"
+                    : "No scheduled rest"}
+                </h4>
+                {healer && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      healerSelect.current?.focus({ preventScroll: true });
+                      healerSelect.current?.closest("fieldset")?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    Heal party
+                  </Button>
                 )}
-              </h4>
-              {healer && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    healerSelect.current?.focus({ preventScroll: true });
-                    healerSelect.current?.closest("fieldset")?.scrollIntoView({ block: "start" });
-                  }}
-                >
-                  Heal party
-                </Button>
-              )}
-            </div>
-            <ul className="grid gap-2 @md:grid-cols-2">
-              {party.map((unit, i) => {
-                const gain = recovery?.members[i];
-                const potion = game.preparationPotion(unit.id);
-                const returned = gain?.hp.before === 0 && unit.hp > 0;
-                return (
-                  <li key={unit.id} className="rounded-lg border bg-card p-2 tabular-nums">
-                    <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <strong>{unit.name}</strong>
-                      <span className="text-xs text-muted-foreground">
-                        {!unit.hp
-                          ? "Fallen · unavailable"
-                          : returned
-                            ? "Recovered · returns next wave"
-                            : unit.hp === unit.maxHP
-                              ? "Healthy"
-                              : "Injured"}
-                      </span>
-                    </div>
-                    <div className="font-medium">
-                      HP {unit.hp}/{unit.maxHP}
-                      {unit.maxMP > 0 && (
-                        <>
-                          {" "}
-                          · MP {unit.mp}/{unit.maxMP}
-                        </>
-                      )}
-                    </div>
-                    {gain && (
-                      <div className="text-xs text-muted-foreground">
-                        Rest · HP {gain.hp.before} → {gain.hp.after}/{gain.hp.max} (+{gain.hp.gain})
-                        {gain.mp.max > 0 && (
+              </div>
+              <ul className="grid gap-2 @md:grid-cols-2">
+                {party.map((unit, i) => {
+                  const gain = recovery?.members[i];
+                  const potion = game.preparationPotion(unit.id);
+                  const returned = gain?.hp.before === 0 && unit.hp > 0;
+                  return (
+                    <li key={unit.id} className="rounded-lg border bg-card p-2 tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                        <strong>{unit.name}</strong>
+                        <span className="text-xs text-muted-foreground">
+                          {!unit.hp
+                            ? "Fallen · unavailable"
+                            : returned
+                              ? "Recovered · returns next wave"
+                              : unit.hp === unit.maxHP
+                                ? "Healthy"
+                                : "Injured"}
+                        </span>
+                      </div>
+                      <div className="font-medium">
+                        HP {unit.hp}/{unit.maxHP}
+                        {unit.maxMP > 0 && (
                           <>
                             {" "}
-                            · MP {gain.mp.before} → {gain.mp.after}/{gain.mp.max} (+{gain.mp.gain})
+                            · MP {unit.mp}/{unit.maxMP}
                           </>
                         )}
-                        {gain.potion.gain > 0 && " · Potion refilled"}
-                        {gain.secondWind.gain > 0 && <> · Second Wind +{gain.secondWind.gain}</>}
-                        {gain.channel.gain > 0 && <> · Channel Divinity +{gain.channel.gain}</>}
                       </div>
-                    )}
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {unit.mainHand}
-                      {unit.equipment?.shield && " + Shield"}
-                    </div>
-                    {unit.knownSpellIds.length > 0 && (
-                      <div className="mt-1 text-xs">
-                        Active · {unit.spellIds.map((key) => spells[key].name).join(", ") || "None"}
-                      </div>
-                    )}
-                    {!opening && (
+                      {gain && (
+                        <div className="text-xs text-muted-foreground">
+                          Rest · HP {gain.hp.before} → {gain.hp.after}/{gain.hp.max} (+
+                          {gain.hp.gain})
+                          {gain.mp.max > 0 && (
+                            <>
+                              {" "}
+                              · MP {gain.mp.before} → {gain.mp.after}/{gain.mp.max} (+{gain.mp.gain}
+                              )
+                            </>
+                          )}
+                          {gain.potion.gain > 0 && " · Potion refilled"}
+                          {gain.secondWind.gain > 0 && <> · Second Wind +{gain.secondWind.gain}</>}
+                          {gain.channel.gain > 0 && <> · Channel Divinity +{gain.channel.gain}</>}
+                        </div>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"
@@ -205,26 +185,18 @@ export function Intermission({
                             ? `Drink · +${potion.min}${potion.min !== potion.max ? `–${potion.max}` : ""} HP`
                             : "Potion ×1"}
                       </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {opening ? (
-              <p className="mt-3 text-muted-foreground">
-                Change weapon sets and active spells for free before combat.
-              </p>
-            ) : (
+                    </li>
+                  );
+                })}
+              </ul>
               <p className="mt-2 text-xs text-muted-foreground">
                 Drink for 0 AP. Potions refill only on a long rest. Drinking now uses your charge
                 for the next wave.
               </p>
-            )}
-            <p role="status" className="text-xs font-medium text-primary not-empty:mt-2">
-              {message}
-            </p>
-          </div>
-          {!opening && (
+              <p role="status" className="text-xs font-medium text-primary not-empty:mt-2">
+                {message}
+              </p>
+            </div>
             <fieldset className="min-w-0 rounded-xl border bg-muted/40 p-3">
               <legend className="flex items-center gap-2 px-1 font-semibold">
                 <HeartPulse className="size-4 text-primary" />
@@ -311,12 +283,7 @@ export function Intermission({
                 </Button>
               </div>
             </fieldset>
-          )}
-        </div>
-      </div>
-      {page === "spells" && (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 @xl:p-5">
-          <ActiveSpells game={game} refresh={refresh} />
+          </div>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-center gap-2 border-t bg-card p-2">
@@ -324,91 +291,10 @@ export function Intermission({
           Wave {opening ? game.wave : game.wave + 1}
           {game.upcomingRest && ` · Next rest: ${game.upcomingRest}`}
         </span>
-        <Button size="sm" variant="outline" data-testid="hex-prepare" onClick={prepare}>
-          <Swords /> Weapon sets · Free
-        </Button>
         <Button size="sm" data-testid="hex-start-wave" disabled={!ready} onClick={advance}>
           {!ready ? "Loading…" : opening ? "Start battle" : "Continue"} <ArrowRight />
         </Button>
       </div>
     </section>
-  );
-}
-
-function ActiveSpells({ game, refresh }: { game: CombatManager; refresh: () => void }) {
-  const { spells } = game.config;
-  return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Select spells for the next battle. Uncheck an active spell to free a space in its rank.
-        Cantrips have their own limit and cost 0 MP to cast.
-      </p>
-      {game.units
-        .filter((unit) => unit.player && unit.knownSpellIds.length)
-        .map((unit) => {
-          const ranks = [...new Set(unit.knownSpellIds.map((key) => spells[key].level))].sort(
-            (a, b) => a - b,
-          );
-          return (
-            <section
-              key={unit.instanceKey}
-              aria-label={unit.name}
-              className="rounded-xl border bg-card p-3"
-            >
-              <h4 className="flex justify-between gap-2 font-bold">
-                {unit.name}
-                <span className="text-xs text-muted-foreground">
-                  Level {unit.level} · {unit.mp}/{unit.maxMP} MP
-                </span>
-              </h4>
-              {ranks.map((rank) => {
-                const count = unit.spellIds.filter((key) => spells[key].level === rank).length;
-                const limit = activeLimit(unit, rank);
-                return (
-                  <fieldset key={rank} className="mt-3 min-w-0">
-                    <legend aria-live="polite" className="mb-2 font-semibold">
-                      {rank === 0 ? "Cantrips" : `Rank ${rank}`} · {count}/{limit} active
-                    </legend>
-                    <div className="grid gap-2 @md:grid-cols-2">
-                      {unit.knownSpellIds
-                        .filter((key) => spells[key].level === rank)
-                        .map((key) => {
-                          const spell = spells[key],
-                            checked = unit.spellIds.includes(key);
-                          return (
-                            <label
-                              key={key}
-                              className="flex cursor-pointer items-start gap-2 rounded-lg border p-2 has-checked:border-primary has-checked:bg-primary/10 has-disabled:cursor-default has-focus-visible:ring-2 has-focus-visible:ring-primary"
-                            >
-                              <input
-                                type="checkbox"
-                                aria-label={spell.name}
-                                className="mt-0.5 size-4 shrink-0 accent-primary"
-                                checked={checked}
-                                disabled={!checked && count >= limit}
-                                onChange={(e) => {
-                                  if (game.prepareSpell(unit.id, key, e.target.checked)) refresh();
-                                }}
-                              />
-                              <span className="min-w-0">
-                                <strong className="block">{spell.name}</strong>
-                                <span className="block text-xs">
-                                  {spell.ap} AP · {spell.mp} MP · Range {spell.range}
-                                </span>
-                                <span className="block text-xs text-muted-foreground">
-                                  {spellDetail(key, spells, unit)}
-                                </span>
-                              </span>
-                            </label>
-                          );
-                        })}
-                    </div>
-                  </fieldset>
-                );
-              })}
-            </section>
-          );
-        })}
-    </div>
   );
 }

@@ -150,9 +150,12 @@ test("Hex Tactics previews, cancels, moves, fights through victory and restarts"
   await expect(sheet).toContainText("Level 1");
   await page.keyboard.press("Escape");
   const advance = dialog.getByRole("button", { name: "Continue" });
-  await page.getByTestId("hex-prepare").click();
+  await party.click();
+  await sheet.getByRole("button", { name: "Weapon sets · Free" }).click();
   await page.getByTestId("hex-set-2").click();
   await expect(page.getByTestId("hex-set-2")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toContainText("Greatsword");
   await page.keyboard.press("Escape");
   await advance.click();
   await expect(dialog).toContainText("Wave 2/2");
@@ -823,7 +826,10 @@ test("prepares the opening hotbar and spends the remaining potion after victory"
   test.setTimeout(60000);
   await openSkirmish(page, 1);
   await page.getByTestId("hex-launch").click();
-  await page.getByRole("button", { name: "Active spells" }).click();
+  await page
+    .getByRole("region", { name: "Intermission" })
+    .getByRole("button", { name: "Wizard", exact: true })
+    .click();
   const blink = page.getByRole("checkbox", { name: "Blink Step" });
   await expect(blink).toBeDisabled();
   await page.getByRole("checkbox", { name: "Burning Hands" }).uncheck();
