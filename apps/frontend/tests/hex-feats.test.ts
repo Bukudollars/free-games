@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
+import { simulateCombat } from "../src/lib/hex/combat-runner";
 import { rules } from "../src/lib/hex/config";
 import { seededRandom } from "../src/lib/hex/test-mode";
 import { skirmishRules } from "./hex-fixture";
@@ -13,7 +14,7 @@ it("grants the documented feats through leveling and leaves enemies without feat
       [],
       [],
       [],
-      ["aimed"],
+      ["aimed", "huntedShot"],
       [],
       [],
       [],
@@ -101,4 +102,71 @@ it("Hunt Prey spends only AP and rechecks range and hostility before replacing p
   expect(hunt(next.tile)).toMatchObject({ target: next.id });
   expect(ranger.preyId).toBe(next.id);
   expect(random).not.toHaveBeenCalled();
+});
+
+it("Hunted Shot spends one AP for two sequential attacks and refreshes on the Ranger's next turn", () => {
+  const random = vi.fn(seededRandom(2));
+  const game = new CombatManager(random, skirmishRules());
+  const ranger = game.active;
+  const prey = game.units[2];
+  const shot = { type: "huntedShot", tile: prey.tile } as const;
+  random.mockClear();
+  expect(game.execute(shot)).toBeNull();
+  game.execute({ type: "huntPrey", tile: prey.tile });
+  expect(game.execute({ ...shot, tile: game.units[1].tile })).toBeNull();
+  expect(game.targets("huntedShot")).toEqual([prey]);
+  const preview = game.preview(prey, "huntedShot");
+  expect(preview.stats?.penalty).toBe(0);
+  expect(preview.secondShot?.penalty).toBe(3);
+  expect(random).not.toHaveBeenCalled();
+  random.mockReturnValue(0);
+  expect(simulateCombat(game, [shot])).toMatchObject([
+    { type: "attack", damage: 0 },
+    { type: "attack", damage: 0 },
+  ]);
+  expect(game.log.filter((line) => line.includes("Hunted Shot"))).toMatchObject([
+    expect.stringContaining("− 0"),
+    expect.stringContaining("− 3"),
+  ]);
+  expect(ranger).toMatchObject({ attacks: 2, ap: 1, huntedShotUsed: true });
+  expect(game.execute(shot)).toBeNull();
+  expect(game.targets("huntedShot")).toEqual([]);
+  expect(random).toHaveBeenCalledTimes(2);
+  do {
+    game.execute({ type: "end" });
+  } while (game.active !== ranger);
+  expect(game.targets("huntedShot")).toEqual([prey]);
+  game.execute({ type: "switch", set: 2 });
+  expect(game.execute(shot)).toBeNull();
+  expect(ranger.huntedShotUsed).toBe(false);
+});
+
+it("stops Hunted Shot on a lethal first shot", () => {
+  const game = new CombatManager(seededRandom(2), skirmishRules());
+  const prey = game.units[2];
+  prey.hp = 1;
+  game.execute({ type: "huntPrey", tile: prey.tile });
+  game.active.attackBonus = 50;
+  expect(simulateCombat(game, [{ type: "huntedShot", tile: prey.tile }])).toMatchObject([
+    { type: "attack", dead: true },
+  ]);
+  expect(game.active).toMatchObject({ attacks: 1, ap: 1, huntedShotUsed: true, preyId: undefined });
+});
+
+it("rounds piercing resistance once across two Hunted Shot hits", () => {
+  const random = vi.fn(seededRandom(2));
+  const game = new CombatManager(random, skirmishRules());
+  const prey = game.units[2];
+  prey.defenses.piercing = "resistant";
+  game.execute({ type: "huntPrey", tile: prey.tile });
+  game.active.attackBonus = prey.ac - 8;
+  random
+    .mockReturnValueOnce(0.65)
+    .mockReturnValueOnce(0)
+    .mockReturnValueOnce(0.65)
+    .mockReturnValueOnce(0);
+  expect(simulateCombat(game, [{ type: "huntedShot", tile: prey.tile }])).toMatchObject([
+    { damage: 2 },
+    { damage: 3 },
+  ]);
 });

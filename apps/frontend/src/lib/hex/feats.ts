@@ -19,6 +19,15 @@ export const feats = {
     attackSteps: 2,
     ignoresPartialCover: false,
   },
+  huntedShot: {
+    name: "Hunted Shot",
+    weapon: "shot",
+    ap: 1,
+    accuracyBonus: 0,
+    extraWeaponDice: 0,
+    attackSteps: 1,
+    ignoresPartialCover: false,
+  },
   aimed: {
     name: "Aimed Shot",
     weapon: "shot",

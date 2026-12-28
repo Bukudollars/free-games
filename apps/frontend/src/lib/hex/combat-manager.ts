@@ -354,13 +354,14 @@ export class CombatManager {
     }
     for (const id of actor.featIds) {
       const feat = this.config.feats[id];
-      if (actor.attack !== feat.weapon) continue;
+      if (actor.attack !== feat.weapon || (id === "huntedShot" && actor.huntedShotUsed)) continue;
       abilities.push({
         type: id,
         label: feat.name,
         cost: feat.ap,
         range: actor.range,
-        accepts: hostile,
+        accepts:
+          id === "huntedShot" ? (target) => hostile(target) && actor.preyId === target.id : hostile,
       });
     }
     return abilities;
@@ -546,9 +547,23 @@ export class CombatManager {
       isHealing(ability) ||
       line.cover === "full"
     )
-      return { ...line, stats: null };
+      return { ...line, stats: null, secondShot: undefined };
     return {
       ...line,
+      secondShot:
+        ability === "huntedShot"
+          ? previewAttack(
+              {
+                ...this.active,
+                attacks: this.active.attacks + this.config.feats.huntedShot.attackSteps,
+              },
+              { ...target, effects: { ...target.effects, guidingBolt: undefined } },
+              this.config,
+              ability,
+              line.bonus,
+              this.threatPenalty(this.active, from),
+            )
+          : undefined,
       stats: previewAttack(
         this.active,
         target,
@@ -870,6 +885,7 @@ export class CombatManager {
     ability: Pick<TargetedAbility, "type" | "label" | "spellId">,
     element?: Element,
     reaction = false,
+    volley?: { rawDamage: number },
   ): Generator<ReactionPrompt, Resolution, boolean> {
     const cast = ability.spellId ? this.config.spells[ability.spellId] : undefined;
     const line = sight(this.grid, unit, target, this.config, ability.type);
@@ -898,7 +914,14 @@ export class CombatManager {
         ability.type === "frostBolt")
     )
       applyEffect(target, unit, ability.type, this.config);
-    if (type) roll.damage = typedDamage(roll.damage, type, target.defenses);
+    if (type) {
+      // Apply only the increment so resistance rounds once across both hits.
+      const previous = volley?.rawDamage ?? 0;
+      if (volley) volley.rawDamage += roll.damage;
+      roll.damage =
+        typedDamage(previous + roll.damage, type, target.defenses) -
+        typedDamage(previous, type, target.defenses);
+    }
     if (!reaction) unit.attacks += stats.attackSteps;
     // Natural melee attacks without a weapon also deal physical damage.
     if (
@@ -1274,7 +1297,13 @@ export class CombatManager {
           `${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
         );
       } else {
-        event = yield* this.strike(unit, target, ability, command.element);
+        const volley = command.type === "huntedShot" ? { rawDamage: 0 } : undefined;
+        if (volley) unit.huntedShotUsed = true;
+        event = yield* this.strike(unit, target, ability, command.element, false, volley);
+        if (volley && target.hp > 0) {
+          yield event;
+          event = yield* this.strike(unit, target, ability, command.element, false, volley);
+        }
       }
     }
     if (this.turns.order.every((u) => u.player === this.active.player)) {

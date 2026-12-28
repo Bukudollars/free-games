@@ -405,6 +405,14 @@ function Profile({
             ))}
             {unit.featIds.map((id) => {
               const feat = config.feats[id];
+              if (id === "huntedShot")
+                return (
+                  <Entry key={id} name={feat.name} cost={`Feat · ${feat.ap} AP`}>
+                    Two ranged attacks against your hunted prey, once per turn. Apply the multiple
+                    attack penalty to each shot.
+                    {unit.huntedShotUsed && " Used this turn."}
+                  </Entry>
+                );
               if (feat.weapon !== unit.attack)
                 return (
                   <Entry key={id} name={feat.name} cost={`${feat.ap} AP`}>

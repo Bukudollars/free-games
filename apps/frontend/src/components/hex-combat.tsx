@@ -1387,7 +1387,8 @@ export function CombatUI({ close }: { close: () => void }) {
                           {aim.ignored ? "ignored (+0)" : `+${aim.bonus}`} · AC {stats.ac}
                         </div>
                         <div>
-                          Atk {stats.attackBonus} + {stats.aimBonus} − {stats.penalty}
+                          {aim.secondShot && "Shot 1 · "}Atk {stats.attackBonus} + {stats.aimBonus}{" "}
+                          − {stats.penalty}
                           {stats.adjacentPenalty
                             ? ` − ${stats.adjacentPenalty} (adjacent hostile)`
                             : ""}{" "}
@@ -1398,7 +1399,15 @@ export function CombatUI({ close }: { close: () => void }) {
                           {active.effects.bless && "+1d4 Bless · "}Hit {stats.hit}% · Crit{" "}
                           {stats.critical}%
                         </div>
+                        {aim.secondShot && (
+                          <div>
+                            Shot 2 · Atk {signed(aim.secondShot.modifier)} · MAP −
+                            {aim.secondShot.penalty} · Hit {aim.secondShot.hit}% · Crit{" "}
+                            {aim.secondShot.critical}%
+                          </div>
+                        )}
                         <div>
+                          {aim.secondShot && "Per shot · "}
                           {preview.ability === "chromaticOrb" && element && `${element} · `}Damage{" "}
                           {stats.min}–{stats.max} · Crit {2 * stats.min}–{2 * stats.max}
                         </div>

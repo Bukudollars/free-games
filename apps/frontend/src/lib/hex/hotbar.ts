@@ -77,10 +77,17 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
       reason:
         actor.attack !== feat.weapon
           ? `Switch to a ${feat.weapon === "shot" ? "ranged" : "melee"} weapon`
-          : undefined,
-      detail: feat.extraWeaponDice
-        ? `+${feat.extraWeaponDice} weapon die · Counts as ${feat.attackSteps} attacks`
-        : `+${feat.accuracyBonus} to hit${feat.ignoresPartialCover ? " · Ignores partial cover" : ""}`,
+          : id === "huntedShot" && actor.huntedShotUsed
+            ? "Already used this turn"
+            : id === "huntedShot" && actor.preyId === undefined
+              ? "Use Hunt Prey first"
+              : undefined,
+      detail:
+        id === "huntedShot"
+          ? "Two shots against hunted prey · Once per turn"
+          : feat.extraWeaponDice
+            ? `+${feat.extraWeaponDice} weapon die · Counts as ${feat.attackSteps} attacks`
+            : `+${feat.accuracyBonus} to hit${feat.ignoresPartialCover ? " · Ignores partial cover" : ""}`,
     });
   }
   const hunt = game.huntPrey;

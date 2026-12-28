@@ -21,6 +21,7 @@ export class TurnManager {
     this.active.shelter = undefined;
     this.active.raisedShieldBonus = 0;
     this.active.attacks = 0;
+    this.active.huntedShotUsed = false;
     this.active.reactionAvailable = true;
   }
   remove(unit: Character) {

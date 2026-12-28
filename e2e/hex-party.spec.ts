@@ -178,10 +178,18 @@ test("party portraits share character blocks and respect live switch costs", asy
 
 test("Hunt Prey previews and marks the confirmed enemy", async ({ page }) => {
   const { id } = await launch(page, 2);
+  await expect(id("huntedShot")).toHaveAttribute("aria-disabled", "true");
   await id("huntPrey").click();
   await id("unit-2").click();
   await expect(id("unit-2")).not.toContainText("Prey");
   await id("action-huntPrey").click();
   await expect(id("unit-2")).toHaveAccessibleName(/hunted by Ranger/);
   await expect(id("unit-2")).toContainText("Prey");
+  await id("huntedShot").click();
+  await id("unit-2").click();
+  await expect(id("odds")).toContainText("Shot 2");
+  await expect(id("odds")).toContainText("MAP −3");
+  await id("action-huntedShot").click();
+  await expect(id("unit-4")).toHaveAccessibleName(/1 of 3 AP/);
+  await expect(id("huntedShot")).toHaveAttribute("aria-disabled", "true");
 });

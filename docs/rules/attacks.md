@@ -78,7 +78,7 @@ These adjustments exclude attribute, proficiency and unrelated modifiers. Aimed 
 
 ### Weapon Feats
 
-[Feat definitions](../../apps/frontend/src/lib/hex/feats.ts) specify compatible weapons, AP costs, accuracy, extra weapon dice, cover exceptions and attack counter increments. [Class assignments](../../apps/frontend/src/lib/hex/classes.ts) grant feat IDs independently of weapon choice. Direct attacks and movement combinations require both the grant and a compatible weapon. The Fighter starts with Power Attack and the Ranger starts with Aimed Shot. These grants persist through leveling.
+[Feat definitions](../../apps/frontend/src/lib/hex/feats.ts) specify compatible weapons, AP costs, accuracy, extra weapon dice, cover exceptions and attack counter increments. [Class assignments](../../apps/frontend/src/lib/hex/classes.ts) grant feat IDs independently of weapon choice. Direct attacks and movement combinations require both the grant and a compatible weapon. The Fighter starts with Power Attack and the Ranger starts with Aimed Shot and [Hunted Shot](../../classes/RANGER.md#initial-ranger-exclusive-feats). These grants persist through leveling.
 
 ### Power Attack
 

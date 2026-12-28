@@ -189,6 +189,7 @@ export function character(
       | undefined,
     effects: {} as Effects,
     raisedShieldBonus: 0,
+    huntedShotUsed: false,
     preyId: undefined as number | undefined,
     attacks: 0,
     memory: undefined as EnemyMemory | undefined,
