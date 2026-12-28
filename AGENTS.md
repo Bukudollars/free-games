@@ -9,13 +9,13 @@ Use [PROJECT_MAP.md](PROJECT_MAP.md) to find the affected code, tests and rules.
 
 ## Task guides
 
-| When changing | Read |
-| --- | --- |
-| React, routing, styles, queries or browser flows | [Frontend](docs/frontend.md) |
-| Contracts, Hono, OpenAPI, PostgreSQL or migrations | [API and database](docs/api.md) |
-| Test suites or CI | [Testing](docs/testing.md) |
-| Container, service or sandbox setup | [Services](docs/services.md) |
-| Hex simulation, presentation or gameplay tests | [Hex conventions](docs/hex.md) and affected [rule topics](PROJECT_MAP.md#hex-tactics) |
+| When changing                                      | Read                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| React, routing, styles, queries or browser flows   | [Frontend](docs/frontend.md)                                                          |
+| Contracts, Hono, OpenAPI, PostgreSQL or migrations | [API and database](docs/api.md)                                                       |
+| Test suites or CI                                  | [Testing](docs/testing.md)                                                            |
+| Container, service or sandbox setup                | [Services](docs/services.md)                                                          |
+| Hex simulation, presentation or gameplay tests     | [Hex conventions](docs/hex.md) and affected [rule topics](PROJECT_MAP.md#hex-tactics) |
 
 ## Rules precedence
 

@@ -307,11 +307,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
               Math.atan2(origin.x - route[1].x, origin.z - route[1].z),
               elapsed / 180,
             );
-          animation.ranged(
-            game.units[actor].model === "cleric" ? "radiant" : "bolt",
-            progress,
-            true,
-          );
+          animation.ranged("bolt", progress);
           if (!impacted && progress >= 0.7) {
             impacted = true;
             if (event.type === "heal") onImpact(event);
@@ -350,9 +346,8 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
                         : "#ff5419",
               );
             animation.ranged(
-              attack === "radiant" && game.units[actor].model !== "cleric" ? "bolt" : attack,
+              attack,
               Math.min(1, shot ? Math.max(0, elapsed - 112) / 540 : elapsed / castTime),
-              event.alternate,
             );
             const t = Math.max(0, Math.min(1, (elapsed - release) / (impact - release)));
             if (event.cone) {

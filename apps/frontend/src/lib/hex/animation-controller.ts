@@ -3,8 +3,6 @@ import type { PlayAnimation } from "../animations";
 export const animationMap = {
   Idle: "Idle_Loop",
   Shoot: "Pistol_Shoot",
-  SpellCast: "SpellCast",
-  Blessing: "Blessing",
   Cast: "Spell_Simple_Shoot",
   Walk: "Walk_Loop",
   Attack1: "Sword_Regular_A",
@@ -34,11 +32,7 @@ export class AnimationController {
   walk() {
     this.play?.(animationMap.Walk);
   }
-  ranged(attack: "bolt" | "shot" | "radiant", t: number, alternate: boolean) {
-    if (attack === "radiant") {
-      this.play?.(alternate ? animationMap.Blessing : animationMap.SpellCast, t);
-      return;
-    }
+  ranged(attack: "bolt" | "shot" | "radiant", t: number) {
     this.play?.(attack === "shot" ? animationMap.Shoot : animationMap.Cast, t);
   }
   strike(alternate: boolean, t: number) {

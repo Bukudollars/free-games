@@ -35,9 +35,9 @@ The [2014 Fighter reference](https://roll20.net/compendium/dnd5e/Classes%3AFight
 
 Starting [weapon feat](../docs/rules/attacks.md#weapon-feats) — **Power Attack**.
 
-| Action                                          | AP  | Range | Level 1 effect                     |
-| ----------------------------------------------- | --- | ----- | ---------------------------------- |
-| Attack                                          | 1   | 1     | Roll at +6 for 1d8 + 4 damage      |
+| Action                                                | AP  | Range | Level 1 effect                     |
+| ----------------------------------------------------- | --- | ----- | ---------------------------------- |
+| Attack                                                | 1   | 1     | Roll at +6 for 1d8 + 4 damage      |
 | [Power Attack](../docs/rules/attacks.md#power-attack) | 2   | 1     | Roll once at +6 for 2d8 + 4 damage |
 
 Both rolls use the current attack penalty. Power Attack counts as two attacks even on a miss. It adapts [Vicious Swing](https://2e.aonprd.com/Feats.aspx?ID=4775) with one extra die at every level. Only the Fighter can use Power Attack, including after moving.

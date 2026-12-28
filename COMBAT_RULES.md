@@ -12,8 +12,7 @@ The playable bolts scale by power tier. Proficiency follows the bounded accuracy
 
 Fire Bolt (INT, fire) and [Divine Bolt](classes/cleric-spells.md#cantrips-level-0) (WIS, radiant) each require 2 AP and 0 MP for a ranged spell attack at range 8, starting at 2d6. Magic Missile costs 2 AP and 3 MP for three automatic force hits at range 8.
 
-Divine Bolt alternates Suzie's embedded `SpellCast` and
-`Blessing` animations without adding a status effect. [Healing Word](classes/cleric-spells.md#level-1-healing-spells) costs 1 AP and 3 MP. Cure Wounds costs 2 AP and 3 MP at touch range. See [starting spell interactions](docs/rules/effects.md#starting-spell-interactions) for support and attack effects.
+Divine Bolt uses the shared CC0 casting animation without adding a status effect. [Healing Word](classes/cleric-spells.md#level-1-healing-spells) costs 1 AP and 3 MP. Cure Wounds costs 2 AP and 3 MP at touch range. See [starting spell interactions](docs/rules/effects.md#starting-spell-interactions) for support and attack effects.
 Each wave starts a new combat with a fresh initiative roll. A round is one pass
 through the initiative order within that combat.
 

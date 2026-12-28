@@ -5,27 +5,44 @@ import { styleMannequin } from "./mannequin";
 import type { ModelId } from "./monsters";
 import "@babylonjs/loaders/glTF/2.0";
 import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Axis } from "@babylonjs/core/Maths/math.axis";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader";
 import { loadAnimations } from "../animations";
-import { chooseHair } from "../hair";
 import { AnimationController, animationMap } from "./animation-controller";
 import type { HexGrid } from "./hex-grid";
 import { loadWeaponModels, type WeaponModels } from "./kaykit";
 import { bindWeapons } from "./weapon-models";
 
-// Animation library indices identify rigs, never combatant IDs.
-const rigs: Record<ModelId, { file: string; index: number }> = {
-  fighter: { file: "Paladin", index: 0 },
-  imp: { file: "Imp", index: 3 },
-  brute: { file: "Puglin", index: 4 },
-  wizard: { file: "Wizard", index: 1 },
-  ranger: { file: "Scout", index: 2 },
-  cleric: { file: "Suzie", index: 5 },
+// Each role uses the same CC0 skeleton. Only retarget the clips it needs.
+const stances: Record<ModelId, string> = {
+  fighter: "Sword_Idle",
+  wizard: "Spell_Simple_Idle_Loop",
+  ranger: "Pistol_Idle_Loop",
+  cleric: animationMap.Idle,
+  imp: animationMap.Idle,
+  brute: animationMap.Idle,
 };
+
+function clipsFor(model: ModelId) {
+  const clips = new Set([
+    stances[model],
+    animationMap.Walk,
+    animationMap.Hit,
+    animationMap.Death,
+    animationMap.Attack1,
+    animationMap.Attack2,
+    `${animationMap.Attack1}_Rec`,
+    `${animationMap.Attack2}_Rec`,
+  ]);
+  if (model === "ranger" || model === "wizard") clips.add("Sword_Idle");
+  if (model === "cleric") clips.add("Pistol_Idle_Loop");
+  if (model !== "fighter" && model !== "ranger") clips.add(animationMap.Cast);
+  if (model !== "fighter" && model !== "wizard") clips.add(animationMap.Shoot);
+  return clips;
+}
+
 async function load(scene: Scene, url: string) {
   return ImportMeshAsync(url, scene, {
     pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
@@ -60,7 +77,6 @@ export async function loadModels(
   bodies: TransformNode[],
   controllers: AnimationController[],
 ): Promise<WeaponModels> {
-  const local = import.meta.env.MODE === "pages" ? undefined : await import("./local-models");
   if (scene.isDisposed) return new Map();
   const weapons = loadWeaponModels(scene);
   const library = loadAnimations(scene).catch((error) => {
@@ -71,75 +87,21 @@ export async function loadModels(
     terrain(scene, grid),
     ...bodies.map(async (body, i) => {
       const placeholder = body.getChildMeshes().filter((mesh) => mesh.name !== "Team");
-      const { file, index } = rigs[slots[i].model];
-      const url = local?.localModel(file);
-      const { meshes, animationGroups } = await load(scene, url ?? mannequin);
+      const { model } = slots[i];
+      const { meshes } = await load(scene, mannequin);
       if (scene.isDisposed) return;
       const root = meshes[0];
       root.setEnabled(false);
       const [bind, templates] = await Promise.all([library, weapons]);
       if (!bind || scene.isDisposed) return;
-      const wizard = file === "Wizard";
-      if (wizard && url) {
-        const hair = chooseHair("female");
-        for (const mesh of meshes)
-          if (mesh.name.startsWith("Hair_")) mesh.isVisible = hair.includes(mesh.name);
-      }
-      const clips =
-        file === "Suzie"
-          ? [animationMap.Idle]
-          : wizard
-            ? ["Spell_Simple_Idle_Loop", animationMap.Cast]
-            : file === "Scout"
-              ? ["Pistol_Idle_Loop", animationMap.Shoot]
-              : [
-                  animationMap.Attack1,
-                  animationMap.Attack2,
-                  index === 0 ? "Sword_Idle" : animationMap.Idle,
-                  `${animationMap.Attack1}_Rec`,
-                  `${animationMap.Attack2}_Rec`,
-                ];
-      if (file === "Scout" || wizard)
-        clips.push(
-          "Sword_Idle",
-          animationMap.Attack1,
-          animationMap.Attack2,
-          `${animationMap.Attack1}_Rec`,
-          `${animationMap.Attack2}_Rec`,
-        );
-      if (file === "Imp" || file === "Puglin") clips.push(animationMap.Cast, animationMap.Shoot);
-      if (file === "Suzie") {
-        clips.push("Pistol_Idle_Loop", animationMap.Shoot);
-        if (!url) clips.push(animationMap.Cast);
-      }
-      const play = bind(
-        root,
-        body.name,
-        index,
-        [animationMap.Walk, animationMap.Hit, animationMap.Death, ...clips],
-        file === "Suzie" ? animationGroups : [],
-      );
-      controllers[i] = new AnimationController(
-        !url && file === "Suzie"
-          ? (key, progress) =>
-              play(
-                key === animationMap.SpellCast || key === animationMap.Blessing
-                  ? animationMap.Cast
-                  : key,
-                progress,
-              )
-          : play,
-      );
-      for (const mesh of meshes)
-        if (mesh.material instanceof PBRMaterial)
-          mesh.material.directIntensity = index === 0 ? 3 : 1.55;
-      if (url) root.scaling.scaleInPlace(index === 4 ? 1.68 : 1.08);
-      else styleMannequin(root, slots[i].model);
+      const play = bind(root, body.name, i, stances[model], clipsFor(model));
+      controllers[i] = new AnimationController(play);
+      styleMannequin(root, model);
       root.parent = body;
       root.rotate(Axis.Y, Math.PI);
       root.setEnabled(true);
       for (const mesh of placeholder) mesh.dispose();
-      if (file !== "Imp" && file !== "Puglin") controllers[i].dress = bindWeapons(body, templates);
+      if (model !== "imp" && model !== "brute") controllers[i].dress = bindWeapons(body, templates);
     }),
   ]);
   if (!scene.isDisposed)

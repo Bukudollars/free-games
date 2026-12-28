@@ -35,9 +35,9 @@ The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-referen
 
 Starting [weapon feat](../docs/rules/attacks.md#weapon-feats) — **Aimed Shot**.
 
-| Action                                      | AP  | Range | Level 1 effect                                        |
-| ------------------------------------------- | --- | ----- | ----------------------------------------------------- |
-| Longbow Shot                                | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
+| Action                                            | AP  | Range | Level 1 effect                                        |
+| ------------------------------------------------- | --- | ----- | ----------------------------------------------------- |
+| Longbow Shot                                      | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
 | [Aimed Shot](../docs/rules/attacks.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
 
 Both shots use the current attack penalty and count as one attack. Aimed Shot adapts [Hunter's Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) to the hex cover system. It requires no prey designation. Heavy cover still increases AC and full cover blocks the shot.

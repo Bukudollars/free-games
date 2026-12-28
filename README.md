@@ -27,9 +27,11 @@ The smoke test starts a temporary preview at `http://127.0.0.1:4174/free-games/`
 
 The standalone entry uses a local theme switch. It has no settings route, health checks, API proxy or database. Vite publishes only `apps/frontend/dist-pages/`. The [Pages workflow](.github/workflows/pages.yml) builds on pushes to `hex-tactics`. The [full-stack workflow](.github/workflows/ci.yml) remains separate.
 
-Pages uses the CC0 mannequin for all six roles, even on a workstation with optional local models. See the [asset audit](docs/asset-licenses.md) and [approved hashes](apps/frontend/pages/runtime-assets.json). The build checks file contents. The Git check also compares the candidate artwork and public directories against the inventory. Review changes before staging, include both ignore files, and never force-add ignored models, source packs or build output.
+Local and Pages builds use the same CC0 mannequin for all six roles. They ignore any legacy models on disk. See the [asset audit](docs/asset-licenses.md) and [approved hashes](apps/frontend/pages/runtime-assets.json). The build checks file contents. The Git check also compares the candidate artwork and public directories against the inventory. Keep source packs and generated output out of Git.
 
-Select **GitHub Actions** under **Settings → Pages → Build and deployment** for `Bukudollars/free-games`. Allow `hex-tactics` in any deployment branch restrictions on the `github-pages` environment. Pushing the reviewed commit to `origin/hex-tactics` triggers publication at `https://bukudollars.github.io/free-games/`.
+## Automatic deployment
+
+Pushes to `hex-tactics` in `Bukudollars/free-games` trigger [Hex Tactics Pages](.github/workflows/pages.yml). The build job type-checks the standalone entry, builds it under `/free-games/`, and verifies the Git inventory and output hashes. Only a successful build can deploy the artifact from `apps/frontend/dist-pages/` to [the live game](https://bukudollars.github.io/free-games/). Check [workflow runs](https://github.com/Bukudollars/free-games/actions/workflows/pages.yml) for deployment status. The repository uses GitHub Actions as its Pages source.
 
 ## Check changes
 

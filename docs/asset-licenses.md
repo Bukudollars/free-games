@@ -32,6 +32,6 @@ Rig names alone cannot establish a Mixamo license. [Adobe's FAQ](https://helpx.a
 
 `src/models/Mannequin_F.glb` is a byte copy of the Female Mannequin export in Quaternius [Universal Animation Library 2 Standard](https://quaternius.com/packs/universalanimationlibrary2.html). The kit's `License.txt` and README specify CC0. The mannequin README confirms the shared skeleton. No credit is required for either use.
 
-Fighter, Ranger, Wizard, Cleric, Imp and Brute use independent instances, role colors, headgear and proportions. The Cleric uses the library spell motion in place of Suzie's embedded clips. Weapon sets, animations for movement and attacks, combat mechanics and encounter roles remain active. A local full-stack build can still use the original six files when present. A clean checkout uses the public rig.
+Fighter, Ranger, Wizard, Cleric, Imp and Brute use independent instances, role colors, headgear and proportions. The Cleric uses the library spell motion in place of Suzie's embedded clips. Weapon sets, animations for movement and attacks, combat mechanics and encounter roles remain active. Local development, the full-stack build and Pages use the same CC0 rig. None of them imports the six excluded models, even when those files are present on disk.
 
 The game credits in [credits.txt](../apps/frontend/public/credits.txt) are voluntary. The Pages build also ships software and font license notices separately.

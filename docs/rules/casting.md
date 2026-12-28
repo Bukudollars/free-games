@@ -160,8 +160,8 @@ Do not automatically double condition durations on critical failures.
 
 Modifiers belong to individual classes. Apply them to a cast without creating a second spell definition. Each modifier specifies any changes to AP, MP, damage, healing, range or other properties. Accuracy and save DC remain unchanged unless explicitly overridden.
 
-| Class  | Modifier                                             | Purpose                 |
-| ------ | ---------------------------------------------------- | ----------------------- |
+| Class  | Modifier                                                   | Purpose                 |
+| ------ | ---------------------------------------------------------- | ----------------------- |
 | Wizard | [Empowered Spell](../../classes/WIZARD.md#empowered-spell) | Increase spell damage   |
 | Cleric | [Divine Grace](../../classes/CLERIC.md#divine-grace)       | Increase direct healing |
 

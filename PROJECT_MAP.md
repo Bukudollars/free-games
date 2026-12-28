@@ -35,7 +35,7 @@ Simulation files live under [lib/hex](apps/frontend/src/lib/hex/). React control
 
 ## Rendering
 
-`scene.ts` creates the Babylon scene. Check `grid-mesh.ts` for tiles, `models.ts` for rigs, `animation-controller.ts` and `../animations.ts` for clips, `../hair.ts` for appearance, and `kaykit.ts` and `weapon-models.ts` for gear. The [asset audit](docs/asset-licenses.md) distinguishes public assets from optional art in `local-models.ts`. Pages uses `mannequin.ts` and verifies the [inventory](apps/frontend/pages/runtime-assets.json). Asset preparation scripts live in [apps/frontend/scripts](apps/frontend/scripts/).
+`scene.ts` creates the Babylon scene. Check `grid-mesh.ts` for tiles, `models.ts` for rigs, `animation-controller.ts` and `../animations.ts` for clips, `mannequin.ts` for appearance, and `kaykit.ts` and `weapon-models.ts` for gear. Local and Pages builds share the [reviewed assets](docs/asset-licenses.md). Pages verifies the [inventory](apps/frontend/pages/runtime-assets.json) before deployment. Asset preparation scripts live in [apps/frontend/scripts](apps/frontend/scripts/).
 
 ## Verification
 
