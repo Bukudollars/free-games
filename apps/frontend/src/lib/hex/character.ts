@@ -166,6 +166,7 @@ export function character(
     effects: {} as Effects,
     raisedShieldBonus: 0,
     attacks: 0,
+    recentAttacks: [] as { target: number; hit: boolean }[],
     reactionAvailable: true,
     swings: 0,
   };

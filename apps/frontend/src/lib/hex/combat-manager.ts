@@ -839,6 +839,10 @@ export class CombatManager {
         roll.damage -= prevented;
       }
     }
+    if (!unit.player) {
+      unit.recentAttacks.push({ target: target.id, hit: roll.dice.length > 0 });
+      if (unit.recentAttacks.length > 4) unit.recentAttacks.shift();
+    }
     const event: Resolution = {
       type: "attack",
       actor: unit.id,

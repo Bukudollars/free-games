@@ -187,12 +187,12 @@ it("weighs extra swings using only visible armor and the equipped shield", () =>
   expect(enemyAction(game).type).toBe("move");
 });
 
-it.each([1, 2, 3, 4, 8])(
+it.each([1, 2, 3, 4, 7, 8])(
   "uses the current INT score of %i to decide whether to leave reach",
   (score) => {
     const { game, imp, attack, random } = encounter();
     imp.attributes.intelligence = score;
-    if (score < 4) {
+    if (score < 8) {
       expect(enemyAction(game)).toEqual(attack);
       imp.featIds = ["power"];
       expect(enemyAction(game)).toEqual({ ...attack, type: "power" });
@@ -202,3 +202,43 @@ it.each([1, 2, 3, 4, 8])(
     expect(random).not.toHaveBeenCalled();
   },
 );
+
+it.each([4, 7])("INT %i remembers only its last four attacks across turns", (score) => {
+  const { game, imp, attack, fighter } = encounter(0);
+  imp.attributes.intelligence = score;
+  for (let i = 0; i < 3; i++) {
+    expect(enemyAction(game)).toEqual(attack);
+    game.execute(attack);
+  }
+  while (game.active !== imp) game.execute({ type: "end" });
+  expect(enemyAction(game)).toEqual(attack);
+  imp.range = 5;
+  expect(enemyAction(game)).toMatchObject({ type: "attack" });
+  expect(enemyAction(game)).not.toEqual(attack);
+  imp.range = 1;
+  game.execute(attack);
+  expect(enemyAction(game).type).toBe("move");
+  imp.speed = 0;
+  expect(enemyAction(game)).toEqual(attack);
+  imp.speed = 6;
+  imp.attackBonus = 100;
+  game.execute(attack);
+  expect(imp.recentAttacks).toHaveLength(4);
+  expect(imp.recentAttacks.at(-1)).toEqual({ target: fighter.id, hit: true });
+  expect(enemyAction(game)).toEqual(attack);
+});
+
+it("counts misses separately for each target and ignores memory at INT 3", () => {
+  const { game, imp } = encounter();
+  imp.range = 5;
+  const [first, second] = game.targets();
+  const attack = { type: "attack", tile: first.tile };
+  imp.attributes.intelligence = 4;
+  const miss = { target: first.id, hit: false };
+  imp.recentAttacks = [miss, miss, { target: second.id, hit: false }, { ...miss, hit: true }];
+  expect(enemyAction(game)).toEqual(attack);
+  imp.recentAttacks[3] = miss;
+  expect(enemyAction(game)).toEqual({ type: "attack", tile: second.tile });
+  imp.attributes.intelligence = 3;
+  expect(enemyAction(game)).toEqual(attack);
+});

@@ -23,7 +23,8 @@ rules to enemies. Never attack through full cover or grant hidden exceptions.
 Use the acting monster’s current Intelligence score. Emergency potions and healing allies at or below half HP take priority at all scores.
 
 - **INT 1–3**. Use the first legal offensive feat or spell in definition order, then the first legal basic target. Otherwise approach the nearest reachable hero.
-- **INT 4+**. Prioritize available saving-throw spells, then compare expected damage as described below.
+- **INT 4–7**. Follow the same priorities as INT 1–3, but remember the last four attack rolls across turns. After three misses against one target in that window, prefer another foe that can be attacked immediately. After four, also move toward the nearest reachable alternative. Keep attacking the original target if no alternative is available. Blocked hits count as hits.
+- **INT 8+**. Prioritize available saving-throw spells, then compare expected damage as described below.
 
 Compare one approach per enemy and attack range. Deduct movement AP, then estimate an opening basic attack, compatible feat or supported single-target spell followed by affordable basic attacks. Weight average damage by hit chance plus critical chance, applying estimated AC and successive attack penalties. Prefer shorter paths on ties. Replan after each command. Leaving reach can trigger [Reactive Strike](../../classes/FIGHTER.md#baseline-abilities). If no attack fits, approach the nearest reachable hero.
 

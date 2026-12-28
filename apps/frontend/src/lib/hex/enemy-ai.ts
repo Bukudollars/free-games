@@ -89,8 +89,7 @@ function attackPlan(game: CombatManager) {
   return best;
 }
 
-function basicPlan(game: CombatManager) {
-  const target = game.targets()[0];
+function basicPlan(game: CombatManager, target: Character | undefined) {
   if (!target) return;
   return {
     hit: game.preview(estimatedTarget(target, game.config.baseAC)).stats?.hit ?? 0,
@@ -108,16 +107,31 @@ export function enemyAction(game: CombatManager): Command {
     const ally = game.targets(type).find((u) => u.hp <= u.maxHP / 2);
     if (ally) return { type, tile: ally.tile };
   }
-  const tactical = actor.attributes.intelligence >= 4;
-  const priorities = tactical ? actor.spellIds : [...actor.featIds, ...actor.spellIds];
-  for (const type of priorities) {
-    if (tactical) {
-      if (type !== "burningHands" && type !== "sacredFlame") continue;
-    } else if (isHealing(type) || isSupport(type) || type === "chromaticOrb") continue;
-    const foe = game.targets(type)[0];
-    if (foe) return type === "missile" ? game.focusedMissiles(foe) : { type, tile: foe.tile };
+  const intelligence = actor.attributes.intelligence;
+  const tactical = intelligence >= 8;
+  if (intelligence >= 4 && !tactical) {
+    const failures = new Map<number, number>();
+    for (const { target, hit } of actor.recentAttacks) {
+      if (!hit) failures.set(target, (failures.get(target) ?? 0) + 1);
+    }
+    for (const [target, count] of failures) {
+      if (count < 3) continue;
+      const alternative =
+        priorityAction(game, false, target) ??
+        basicPlan(
+          game,
+          game.targets().find((u) => u.id !== target),
+        )?.command;
+      if (alternative) return alternative;
+      if (count === 4) {
+        const move = approachNearest(game, target);
+        if (move) return move;
+      }
+    }
   }
-  const plan = tactical ? attackPlan(game) : basicPlan(game);
+  const priority = priorityAction(game, tactical);
+  if (priority) return priority;
+  const plan = tactical ? attackPlan(game) : basicPlan(game, game.targets()[0]);
   // Spend the last action on directional shelter when a heavily penalized
   // attack is unlikely to hit and a ranged opponent threatens this position.
   if (actor.ap === game.config.coverCost && (!plan || (actor.attacks > 0 && plan.hit <= 25))) {
@@ -137,14 +151,36 @@ export function enemyAction(game: CombatManager): Command {
       }
   }
   if (plan) return plan.command;
+  const move = approachNearest(game);
+  if (move) return move;
+  const [tile] = game.coverSources();
+  return tile ? { type: "cover", tile } : { type: "end" };
+}
+
+function approachNearest(game: CombatManager, skip?: number): Command | undefined {
+  const actor = game.active;
   if (actor.speed > 0 && actor.ap >= game.config.moveCost) {
     const [path] = game.turns.order
-      .filter((u) => u.player)
+      .filter((u) => u.player && u.id !== skip)
       .map((hero) => game.approach(hero, actor.range))
       .filter((route) => route !== null)
       .sort((a, b) => a.length - b.length);
     if (path?.length) return { type: "move", tile: path[Math.min(actor.speed, path.length) - 1] };
   }
-  const [tile] = game.coverSources();
-  return tile ? { type: "cover", tile } : { type: "end" };
+}
+
+function priorityAction(
+  game: CombatManager,
+  tactical: boolean,
+  skip?: number,
+): Command | undefined {
+  const actor = game.active;
+  const priorities = tactical ? actor.spellIds : [...actor.featIds, ...actor.spellIds];
+  for (const type of priorities) {
+    if (tactical) {
+      if (type !== "burningHands" && type !== "sacredFlame") continue;
+    } else if (isHealing(type) || isSupport(type) || type === "chromaticOrb") continue;
+    const foe = game.targets(type).find((u) => u.id !== skip);
+    if (foe) return type === "missile" ? game.focusedMissiles(foe) : { type, tile: foe.tile };
+  }
 }

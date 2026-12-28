@@ -147,8 +147,8 @@ it("allows classless monsters to heal another copy and share no charges or mana"
 });
 
 it.each([
-  [2, "Defeat"],
-  [25, "Victory"],
+  [3, "Defeat"],
+  [27, "Victory"],
 ] as const)(
   "deploys two Imps and Brutes per wave with seed %i and handles second-wave %s",
   (seed, outcome) => {
