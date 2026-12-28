@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { CombatManager } from "../src/lib/hex/combat-manager";
+import { simulateCombat } from "../src/lib/hex/combat-runner";
 import { formation } from "../src/lib/hex/encounters";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { distance } from "../src/lib/hex/hex-grid";
@@ -250,4 +251,27 @@ it("counts misses separately for each target and ignores memory at INT 3", () =>
   expect(enemyAction(game)).toEqual({ type: "attack", tile: second.tile });
   imp.attributes.intelligence = 3;
   expect(enemyAction(game)).toEqual(attack);
+});
+
+it("runs an enemy turn with a shield decision and stops at player input", () => {
+  const { game, imp, fighter } = encounter();
+  imp.ap = 1;
+  const decide = vi.fn(() => true);
+  const events = simulateCombat(game, [], decide);
+  expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: "shieldBlock" }));
+  expect(events[0]).toMatchObject({ type: "attack", absorbed: true });
+  expect(fighter.hp).toBe(13);
+  expect(game.active.player).toBe(true);
+});
+
+it("discards queued commands once control passes to another player", () => {
+  const game = new CombatManager(() => 0.8, skirmishRules());
+  simulateCombat(game);
+  const actor = game.active;
+  const commands = [{ type: "end" }, { type: "end" }] as const;
+  const expected = new CombatManager(() => 0.8, skirmishRules());
+  simulateCombat(expected);
+  expect(simulateCombat(game, commands)).toEqual(simulateCombat(expected, [{ type: "end" }]));
+  expect(game.active).not.toBe(actor);
+  expect(game.active.id).toBe(expected.active.id);
 });

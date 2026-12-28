@@ -10,6 +10,7 @@
     "preview:pages": "vite preview --config vite.pages.config.ts",
     "routes:generate": "tsr generate",
     "test": "vitest run --config vitest.config.ts",
+    "test:combat": "vitest run --project simulation",
     "test:watch": "vitest --config vitest.config.ts"
   },
   "devDependencies": {

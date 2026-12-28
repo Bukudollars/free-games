@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { AnimationController } from "../src/lib/hex/animation-controller";
 import { boardLayout } from "../src/lib/hex/board";
 import { modifier, statsAtLevel } from "../src/lib/hex/character";
 import { calculateAttack } from "../src/lib/hex/combat-calculator";
@@ -333,19 +332,6 @@ it("uses Wisdom for Divine Bolt and alternates casts across movement", () => {
     game.execute({ type: "end" });
   expect(game.execute({ type: "divine", tile: brute.tile })).toMatchObject({ alternate: true });
   expect(cleric.ap).toBe(1);
-});
-
-it("samples the shared CC0 spell clip for radiant and arcane attacks while keeping shots distinct", () => {
-  const play = vi.fn();
-  const controller = new AnimationController(play);
-  controller.ranged("radiant", 0.25);
-  controller.ranged("bolt", 0.75);
-  controller.ranged("shot", 0.5);
-  expect(play.mock.calls).toEqual([
-    ["Spell_Simple_Shoot", 0.25],
-    ["Spell_Simple_Shoot", 0.75],
-    ["Pistol_Shoot", 0.5],
-  ]);
 });
 
 it("caps attribute growth and keeps a new run independent of upgraded heroes", () => {

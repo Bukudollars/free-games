@@ -26,8 +26,8 @@ import {
   type Resolution,
   type TileAction,
 } from "@/lib/hex/combat-manager";
+import { runCombat } from "@/lib/hex/combat-runner";
 import { protection } from "@/lib/hex/cover";
-import { enemyAction } from "@/lib/hex/enemy-ai";
 import { isFeat } from "@/lib/hex/feats";
 import { directions, distance, type HexTile } from "@/lib/hex/hex-grid";
 import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
@@ -434,43 +434,34 @@ export function CombatUI({ close }: { close: () => void }) {
       locked.current = true;
       setBusy(true);
       cancel();
-      const actor = match.active;
+      const sequence = runCombat(match, commands);
       try {
-        while (!match.result) {
-          const next = match.active.player
-            ? match.active === actor
-              ? commands.shift()
-              : undefined
-            : enemyAction(match);
-          if (!next) break;
-          const sequence = match.resolve(next);
-          let step = sequence.next();
-          while (step.value) {
-            const action = step.value;
-            let use = false;
-            if (action.type === "reaction") {
-              setView(snapshot(match));
-              use = await new Promise<boolean>((answer) => setDecision({ prompt: action, answer }));
-              setDecision(undefined);
-            } else {
-              if (action.type === "move") setMoving(action.actor);
-              await renderer.play(action, (attack) => {
-                const impact = { ...attack, id: ++impactId.current };
-                setImpacts((previous) => [
-                  ...previous.filter((item) => item.target !== attack.target),
-                  impact,
-                ]);
-              });
-              setMoving(undefined);
-            }
-            if (scene.current !== renderer) return;
-            if (step.done) break;
-            step = sequence.next(use);
+        let step = sequence.next();
+        while (!step.done) {
+          const action = step.value;
+          let use = false;
+          if (action.type === "committed") {
+            setView(snapshot(match));
+          } else if (action.type === "reaction") {
+            setView(snapshot(match));
+            use = await new Promise<boolean>((answer) => setDecision({ prompt: action, answer }));
+            setDecision(undefined);
+          } else {
+            if (action.type === "move") setMoving(action.actor);
+            await renderer.play(action, (attack) => {
+              const impact = { ...attack, id: ++impactId.current };
+              setImpacts((previous) => [
+                ...previous.filter((item) => item.target !== attack.target),
+                impact,
+              ]);
+            });
+            setMoving(undefined);
           }
-          if (!step.value) break;
-          setView(snapshot(match));
+          if (scene.current !== renderer) return;
+          step = sequence.next(use);
         }
       } finally {
+        sequence.return();
         if (scene.current === renderer) {
           locked.current = false;
           setBusy(false);
