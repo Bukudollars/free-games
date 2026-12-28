@@ -66,6 +66,7 @@ export class RestManager {
       const { hp, mp, channel, potion } = members[i];
       hero.ap = hero.maxAP;
       hero.attacks = 0;
+      hero.reactionAvailable = true;
       hero.hp = hp.after;
       hero.mp = mp.after;
       hero.potionCharges = potion.after;

@@ -6,7 +6,7 @@ These questions require design decisions. Do not infer answers from tabletop def
 
 - **Level-up selections.** Combat leveling is automatic. Decide how to select spells and cantrips, including when the available library cannot supply all 44 leveled spells.
 - **Targeting and effects.** Define missing durations, concentration, saving throw outcomes, friendly fire and stacking per spell. See the open decisions for the [Wizard](../../classes/WIZARD.md#open-decisions-and-future-expansion) and [Cleric](../../classes/CLERIC.md#open-decisions-and-future-expansion).
-- **Reactions and recovery.** Define reaction triggers, refresh timing and eligibility of fallen or otherwise unavailable characters for recovery.
+- **Reactions and recovery.** Define spell-specific reaction triggers and eligibility of fallen or otherwise unavailable characters for recovery.
 
 ## Future Expansion
 

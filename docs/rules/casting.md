@@ -73,7 +73,7 @@ Invalid or cancelled casts consume no resources.
 
 Once a valid spell is committed, mana and AP are consumed regardless of whether the attack misses or the target succeeds on a saving throw.
 
-Reaction spells require reaction support. Until that system exists, their entries specify intended behavior only. A reaction replaces the AP payment and still requires the listed MP.
+Reaction spells use the [shared reaction pool](../../COMBAT_RULES.md#reactions). No reaction spells are currently playable. A reaction replaces the AP payment and still requires the listed MP.
 
 ## Spell Attack Rolls
 

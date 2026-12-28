@@ -4,6 +4,7 @@ import { armorClass, attributeNames, type Character, modifier } from "@/lib/hex/
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import type { Rules } from "@/lib/hex/config";
 import { protection } from "@/lib/hex/cover";
+import { equippedForReaction, reactionStatus, reactions } from "@/lib/hex/reactions";
 import { spellDetail } from "@/lib/hex/spells";
 import { statusDetails } from "@/lib/hex/status-effects";
 import { Button } from "./ui/button";
@@ -127,6 +128,16 @@ function Profile({
         {unit.raisedShieldBonus > 0 && <span>Shield raised (+{unit.raisedShieldBonus} AC)</span>}
         {protection(unit) && <span>Taking cover</span>}
       </div>
+      {unit.reactionIds.length > 0 && (
+        <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
+          <strong>Reaction · {reactionStatus(unit)}</strong>
+          <div className="text-xs text-muted-foreground">
+            {unit.reactionIds
+              .map((id) => reactions[id] + (equippedForReaction(unit, id) ? "" : " (unequipped)"))
+              .join(" · ")}
+          </div>
+        </div>
+      )}
       {statusDetails(unit, config, party).map((e) => (
         <div key={e.id} className="rounded border bg-muted p-2 text-xs">
           {e.text}

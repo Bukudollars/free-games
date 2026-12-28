@@ -167,6 +167,6 @@ Invalid casts must never consume resources, change combat state, or roll dice.
 
 - The fixed playable grants are in the [Wizard](../../classes/WIZARD.md) and [Cleric](../../classes/CLERIC.md) sheets. Preparation is enabled. Upcasting and class modifiers remain pending.
 - Select a spell before choosing a target. Chromatic Orb requires an element. Blink Step chooses an open visible destination directly. Bless previews a primary ally and up to two additional eligible allies from the casting position.
-- The implementation counts the stated one or three turns on the recipient's turn counter. Resistance and Guiding Bolt use the next relevant roll. Shocking Grasp records reaction suppression, but the encounter has no reaction actions.
+- The implementation counts the stated one or three turns on the recipient's turn counter. Resistance and Guiding Bolt use the next relevant roll. Shocking Grasp blocks [reactions](../../COMBAT_RULES.md#reactions) without spending them.
 - Support currently targets other living allies. Duplicate active conditions and the overlapping Bless and Resistance save bonuses are unavailable pending stacking decisions. These implementation limits do not establish stacking or concentration rules.
 - Wizard Armor awaits a duration and removal rules. Grease awaits duration, save triggers and outcomes, friendly fire and prone recovery. Neither spell is granted yet.

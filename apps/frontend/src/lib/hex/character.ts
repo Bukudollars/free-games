@@ -75,6 +75,7 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     maxHP,
     ...profile,
     featIds: (monster?.featIds ?? definition?.featIds ?? []).slice(),
+    reactionIds: (monster?.reactionIds ?? definition?.reactionIds ?? []).slice(),
     defenses: { ...definition?.defenses, ...monster?.defenses },
     knownSpellIds: [...spellIds],
     spellIds,
@@ -163,6 +164,7 @@ export function character(
     effects: {} as Effects,
     raisedShieldBonus: 0,
     attacks: 0,
+    reactionAvailable: true,
     swings: 0,
   };
 }

@@ -10,7 +10,7 @@
 - Spell attack bonus.
 - Spell save DC.
 - Active magical effects.
-- Available reactions when implemented.
+- Available [reactions](../../COMBAT_RULES.md#reactions) in Party details.
 
 Mana should have a visually distinct resource bar.
 

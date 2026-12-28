@@ -1,6 +1,7 @@
 import type { Defenses } from "./damage";
 import type { Loadout } from "./equipment";
 import type { FeatId } from "./feats";
+import type { ReactionId } from "./reactions";
 import type { SpellId } from "./spells";
 
 export type Attributes = {
@@ -26,6 +27,7 @@ export interface ClassDefinition {
   channelDivinityCharges?: number;
   spellIds: SpellId[];
   featIds: FeatId[];
+  reactionIds?: ReactionId[];
 }
 
 // Stable IDs identify class templates. Position, initiative and current resources belong to the encounter.
@@ -52,6 +54,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
     },
     spellIds: [],
     featIds: ["power"],
+    reactionIds: ["reactiveStrike", "shieldBlock"],
   },
   wizard: {
     name: "Wizard",

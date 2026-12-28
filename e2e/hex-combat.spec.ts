@@ -4,6 +4,14 @@ import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
 import { launchBattle, openSkirmish } from "./hex-skirmish";
 
 async function reachIntermission(page: Page) {
+  // Keep this scripted defeat and its seeded damage rolls by declining each block.
+  await page.addLocatorHandler(
+    page.getByRole("dialog", { name: "Shield Block" }),
+    async (dialog) => {
+      await dialog.getByRole("button", { name: "Pass" }).click();
+    },
+    { noWaitAfter: true },
+  );
   await openSkirmish(page, 4480);
   await launchBattle(page);
   const board = page.getByTestId("hex-board");
@@ -344,6 +352,10 @@ test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen cha
   await page.getByTestId("hex-action-move").click();
   await page.getByTestId("hex-unit-1").click();
   await page.getByTestId("hex-action-attack").click();
+  await page
+    .getByRole("dialog", { name: "Shield Block" })
+    .getByRole("button", { name: "Pass" })
+    .click();
   await expect(page.getByTestId("hex-turn")).toContainText("Wizard");
   await page.getByTestId("hex-fireBolt").click();
   await page.getByTestId("hex-unit-1").click();
@@ -425,6 +437,7 @@ test("Hex Tactics previews and cancels a full approach before committing", async
   await expect(fighter).toHaveAccessibleName(/3 of 3 AP/);
   await imp.click();
   await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Use Shield Block" }).click();
   await expect(page.getByTestId("hex-turn")).toContainText("Wizard");
   await expect(page.getByTestId("hex-log")).toContainText("Fighter · Longsword → Imp");
 });

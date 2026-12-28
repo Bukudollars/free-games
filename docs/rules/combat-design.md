@@ -92,8 +92,6 @@ Allow for the following additions without implementing them prematurely.
 - Further ranged abilities beyond the specified attacks
 - Spellcasting
 - Additional conditions beyond the [implemented combat effects](effects.md#implemented-combat-effects)
-- Reactions
-- Attacks of opportunity
 - Difficult terrain
 - Elevation
 - Additional area spells beyond [Burning Hands](effects.md#burning-hands)

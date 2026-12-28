@@ -236,6 +236,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     event: Resolution,
     onImpact: (attack: Extract<Resolution, { type: "attack" | "heal" }>) => void,
   ): Promise<void> {
+    if (event.type === "move" && !event.path.length) return Promise.resolve();
     if (event.type === "blinkStep") {
       bodies[event.actor].position.copyFrom(position(event.to));
       return Promise.resolve();

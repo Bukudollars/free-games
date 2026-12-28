@@ -17,9 +17,19 @@ Use [PROJECT_MAP.md](PROJECT_MAP.md) to find the affected code, tests and rules.
 | Container, service or sandbox setup                | [Services](docs/services.md)                                                          |
 | Hex simulation, presentation or gameplay tests     | [Hex conventions](docs/hex.md) and affected [rule topics](PROJECT_MAP.md#hex-tactics) |
 
+## Gameplay documentation
+
+| File                                     | Responsibility                                   |
+| ---------------------------------------- | ------------------------------------------------ |
+| [FEATS.md](FEATS.md)                     | Shared feats, eligibility and feat mechanics     |
+| [classes/FIGHTER.md](classes/FIGHTER.md) | Fighter statistics, abilities and progression    |
+| [classes/RANGER.md](classes/RANGER.md)   | Ranger statistics, Hunt Prey and specializations |
+
+Consult FEATS.md for shared feats and the relevant class file for class abilities. Link to authoritative shared rules instead of duplicating them. Verify implementation independently of documentation. Preserve established gameplay decisions during refactoring.
+
 ## Rules precedence
 
-Follow explicit user instructions, then applicable class exceptions, rest rules, shared magic rules, general combat and external guidance, in that order. Preserve established mechanics and balance. Check implementation status. Update affected docs for requested gameplay changes. For new or ambiguous mechanics follow [research requirements](COMBAT_RULES.md#research-requirements) and [reference assignments](COMBAT_RULES.md#external-rules-references).
+Follow explicit user instructions, then applicable class exceptions, rest rules, shared magic rules, general combat and external guidance, in that order. Preserve established mechanics and balance. Update affected docs for requested gameplay changes. For new or ambiguous mechanics follow [research requirements](COMBAT_RULES.md#research-requirements) and [reference assignments](COMBAT_RULES.md#external-rules-references).
 
 ## Completion
 

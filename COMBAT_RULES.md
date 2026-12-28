@@ -20,8 +20,7 @@ through the initiative order within that combat.
 describe the required behavior even where the game still differs. The current
 game offers Raise Shield only with an equipped shield and limits Aimed Shot to the Ranger's longbow.
 Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](docs/rules/attacks.md#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and proficiency checks are approved
-design, pending implementation. [Future feats](docs/rules/combat-design.md#future-weapon-switching-feats)
-are proposals only.
+design, pending implementation. The Fighter has [reactions](#reactions). Feat selection is unavailable.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
 for full cover and grates for movement blocking without cover. Select an adjacent
 crate or the active unit to Take Cover. Target previews use the same logical
@@ -37,7 +36,7 @@ The game uses a custom turn-based tactical RPG combat system inspired by D&D 5e 
 - Pathfinder 2e-style multiple attack penalties.
 - Tactical positioning using a hexagonal grid.
 - Gradual numerical progression.
-- Character customization through future feats and abilities.
+- Character customization through [feats](FEATS.md) and class abilities.
 - These are design inspirations. Do not automatically introduce additional tabletop rules unless explicitly requested.
 
 Configure equipment outside combat. During combat, spending one action to
@@ -77,7 +76,7 @@ Use the [5e SRD](https://www.5esrd.com/) for character statistics and numerical 
 
 ## Rules Precedence
 
-Follow the [project rules hierarchy](AGENTS.md#rules-precedence). Explicit class exceptions apply within their stated scope.
+Follow the [project rules hierarchy](AGENTS.md#rules-precedence). Class abilities and feats may explicitly override standard combat rules within their stated scope.
 
 External references never automatically override established project rules. If the sources disagree, use the tactical and numerical responsibilities above. Avoid combining incompatible bonuses, progression systems, or calculations. For example, the automatic leveling and bounded accuracy rules below take precedence over external XP and proficiency tables.
 
@@ -177,6 +176,10 @@ getPowerTier(characterLevel):
 
 Apply this proficiency schedule unless a class explicitly overrides it. Never add level directly to weapon or spell rolls, AC, spell DCs, saves or skill checks. Progress through damage, features, attributes, equipment, tactical options and resources.
 
+## Weapon Mastery
+
+Both the [Fighter](classes/FIGHTER.md#baseline-abilities) and [Ranger](classes/RANGER.md#class-statistics) receive [full Weapon Mastery progression](docs/rules/attacks.md#weapon-mastery).
+
 ## Automatic Leveling
 
 - Heroes start each run at level 1. Up to the standard cap of level 20, award one level to every party member after every second wave cleared (waves 2, 4, and so on), including fallen allies. Defeat and individual kills grant no levels.
@@ -185,7 +188,7 @@ Apply this proficiency schedule unless a class explicitly overrides it. Never ad
 - Each level-up automatically adds 2 to the hero's primary attack score up to 20 (Fighter STR, Wizard INT, Ranger DEX, Cleric WIS). Once the primary is capped, subsequent level-ups raise CON by 2 up to 20. This adapts the [5e SRD ability score improvement](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard) to the short wave schedule.
 - Recalculate attack, damage, and AC from the new modifiers. Use updated DEX for the next initiative roll. Apply the new CON modifier to the current level's HP gain and future gains only. Preserve current HP, MP and defeated status through leveling. Apply updated maxima before resting. Keep enemy scaling independent.
 - Show automatic gains only on level-up victories and in the combat log. Carry levels into the next wave. Restart and Play Again start a fresh run.
-- Keep leveling deterministic. No XP tracking, manual choices, or extra combat rolls are required.
+- Stat gains are deterministic and require no XP tracking or extra rolls. Resolve [Fighter feat choices](classes/FIGHTER.md#feat-progression) separately.
 
 ## Encounter Completion and Resting
 
@@ -225,6 +228,12 @@ Tier gains and spell rank unlocks grant no resources. Preserve [rest recovery](R
 - Skip defeated characters.
 - Begin a new round after all eligible characters have acted.
 
+## Reactions
+
+Each character starts with one reaction, refreshed at the beginning of their turn and by [rest](REST_RULES.md#resource-recovery-table). All reactions share this pool, including [class abilities](classes/FIGHTER.md#baseline-abilities), [feats](FEATS.md) and [reaction spells](docs/rules/casting.md#spell-action-economy).
+
+Pause for each eligible player reaction. **Use** spends the reaction even on a miss, without spending AP. **Pass** or Escape saves it for another trigger. Enemies use eligible reactions automatically. Defeated units and units under [Shocking Grasp](docs/rules/effects.md#implemented-combat-effects) cannot react. Check reaction status in Party details.
+
 ## Action Economy
 
 Each character receives 3 action points (AP) at the start of their turn unless
@@ -244,10 +253,10 @@ validation, targeting and turn management rules to every action.
 | Variable-Action Spell                                  | 1–3        |
 | Empowered Spell                                        | +1         |
 | Divine Grace                                           | +1         |
-| Power Attack                                           | 2          |
+| [Power Attack](docs/rules/attacks.md#power-attack)     | 2          |
 | Healing Word                                           | 1          |
 | Cure Wounds                                            | 2          |
-| Aimed Shot                                             | 2          |
+| [Aimed Shot](docs/rules/attacks.md#aimed-shot)         | 2          |
 | Take Cover                                             | 1          |
 | Raise Shield                                           | 1          |
 | Drink Potion                                           | 1          |
@@ -282,4 +291,4 @@ validation, targeting and turn management rules to every action.
   Only injured living characters can drink. Enemies drink at or below 25% HP.
 - Magic Missile is the first standard spell. Powerful spells are planned.
 
-Use explicit ability costs where defined. All cantrips cost zero MP. Leveled spells retain their AP cost when upcast. Add the eligible modifier cost and enforce the remaining AP budget. Reactions follow [spell action rules](docs/rules/casting.md#spell-action-economy).
+Use explicit costs for [shared feats](FEATS.md#initial-feats), [Fighter abilities](classes/FIGHTER.md#baseline-abilities) and [Ranger abilities](classes/RANGER.md#hunt-prey). All cantrips cost zero MP. Leveled spells retain their AP cost when upcast. Add the eligible modifier cost and enforce the remaining AP budget.

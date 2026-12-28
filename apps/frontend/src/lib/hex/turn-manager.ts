@@ -21,23 +21,29 @@ export class TurnManager {
     this.active.shelter = undefined;
     this.active.raisedShieldBonus = 0;
     this.active.attacks = 0;
+    this.active.reactionAvailable = true;
   }
   remove(unit: Character) {
     const index = this.order.indexOf(unit);
     clearEffects(unit);
     this.order.splice(index, 1);
     if (index < this.index) this.index--;
+    // A reaction can defeat the mover. Its successor now occupies the same index.
+    else if (index === this.index && this.order.length) this.startNext();
   }
   advance() {
     const actor = this.active;
     const expired = endTurnEffects(actor);
     this.active.ap = 0;
     this.index++;
+    this.startNext();
+    return expired;
+  }
+  private startNext() {
     if (this.index === this.order.length) {
       this.index = 0;
       this.round++;
     }
     this.begin();
-    return expired;
   }
 }

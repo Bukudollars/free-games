@@ -24,6 +24,7 @@ import { type SetId, validSet } from "./equipment";
 import { distance, HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { loadout } from "./preparation";
+import { canReact, type ReactionPrompt } from "./reactions";
 import { RestManager, scheduledRest } from "./rest-manager";
 import {
   type Element,
@@ -743,7 +744,122 @@ export class CombatManager {
     this.turns.remove(target);
     this.log.push(`${target.name} defeated.`);
   }
-  execute(command: Command): Resolution | null {
+  private *strike(
+    unit: Character,
+    target: Character,
+    ability: Pick<TargetedAbility, "type" | "label" | "spellId">,
+    element?: Element,
+    reaction = false,
+  ): Generator<ReactionPrompt, Resolution, boolean> {
+    const cast = ability.spellId ? this.config.spells[ability.spellId] : undefined;
+    const line = sight(this.grid, unit, target, this.config, ability.type);
+    const stats = attackStats(
+      reaction ? { ...unit, attacks: 0 } : unit,
+      target,
+      this.config,
+      ability.type,
+      line.bonus,
+      this.threatPenalty(unit),
+    );
+
+    const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
+    const type =
+      ability.type === "chromaticOrb"
+        ? element
+        : cast?.kind === "bolt" || cast?.kind === "strike"
+          ? cast.damage
+          : unit.equipment?.weapon.damageType;
+    if (removeEffect(target, "guidingBolt"))
+      this.log.push(`${target.name} · Guiding Bolt used on this attack.`);
+    if (
+      roll.dice.length &&
+      (ability.type === "guidingBolt" ||
+        ability.type === "shockingGrasp" ||
+        ability.type === "frostBolt")
+    )
+      applyEffect(target, unit, ability.type, this.config);
+    if (type) roll.damage = typedDamage(roll.damage, type, target.defenses);
+    if (!reaction) unit.attacks += stats.attackSteps;
+    // Natural melee attacks without a weapon also deal physical damage.
+    if (
+      roll.damage > 0 &&
+      ((!cast && !type) || type === "piercing" || type === "slashing" || type === "bludgeoning") &&
+      canReact(target, "shieldBlock")
+    ) {
+      const reductionDie = this.config.shieldBlockDie;
+      if (
+        !target.player ||
+        (yield {
+          type: "reaction",
+          id: "shieldBlock",
+          reactor: target,
+          opponent: unit,
+          damage: roll.damage,
+          reductionDie,
+        })
+      ) {
+        target.reactionAvailable = false;
+        const block = die(this.random, reductionDie);
+        const prevented = Math.min(roll.damage, block + target.proficiencyBonus);
+        this.log.push(
+          `${target.name} · Shield Block · d${reductionDie} (${block}) + ${target.proficiencyBonus} · prevented ${prevented} of ${roll.damage} damage.`,
+        );
+        roll.damage -= prevented;
+      }
+    }
+    const event: Resolution = {
+      type: "attack",
+      actor: unit.id,
+      target: target.id,
+      alternate: unit.swings++ % 2 === 1,
+      from: unit.tile,
+      to: target.tile,
+      spellId: ability.spellId,
+      element: ability.type === "chromaticOrb" ? element : undefined,
+      absorbed: roll.dice.length > 0 && roll.damage === 0,
+      damage: roll.damage,
+      critical: roll.degree === "Critical success",
+      dead: target.hp <= roll.damage,
+    };
+    const damageType =
+      cast?.kind === "bolt" || cast?.kind === "strike"
+        ? ` ${type}`
+        : ` + ${stats.damageBonus}${unit.equipment ? ` ${unit.equipment.weapon.damageType}` : ""}`;
+    const damage = roll.dice.length
+      ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage${type && target.defenses[type] ? ` · ${target.defenses[type]}` : ""}`
+      : " · miss";
+    this.log.push(
+      `${unit.name}${reaction || ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.blessing ? ` + ${roll.blessing} (Bless)` : ""}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty}${stats.adjacentPenalty ? ` − ${stats.adjacentPenalty} (adjacent hostile)` : ""} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}${cast?.mp ? ` · −${cast.mp} MP` : ""}${roll.dice.length && cast?.kind === "strike" && "turns" in cast ? ` · ${cast.detail}` : ""}`,
+    );
+    this.applyDamage(target, roll.damage);
+    return event;
+  }
+
+  // Synchronous simulations pass on optional player reactions by default.
+  execute(
+    command: Command,
+    decide: (prompt: ReactionPrompt) => boolean = () => false,
+  ): Resolution | null {
+    const action = this.resolve(command);
+    let step = action.next();
+    while (!step.done) step = action.next(step.value.type === "reaction" && decide(step.value));
+    return step.value;
+  }
+  // A single command may pause for a decision or play a partial path before a strike.
+  // No other command can commit until the interrupted action finishes.
+  private resolving = false;
+  *resolve(command: Command): Generator<ReactionPrompt | Resolution, Resolution | null, boolean> {
+    if (this.resolving) return null;
+    this.resolving = true;
+    try {
+      return yield* this.perform(command);
+    } finally {
+      this.resolving = false;
+    }
+  }
+  private *perform(
+    command: Command,
+  ): Generator<ReactionPrompt | Resolution, Resolution | null, boolean> {
     if (this.opening || this.result) return null;
     const unit = this.active;
     const { moveCost, attackCost } = this.config;
@@ -793,12 +909,51 @@ export class CombatManager {
       const path = this.paths.path(from, command.tile);
       if (!path?.length || path.length > unit.speed) return null;
       unit.shelter = undefined;
-      from.occupant = null;
-      command.tile.occupant = unit.id;
-      unit.tile = command.tile;
       unit.ap -= moveCost;
-      this.log.push(`${unit.name} moved ${path.length} hex${path.length === 1 ? "" : "es"}.`);
-      event = { type: "move", actor: unit.id, from, path };
+      let start = from;
+      let segment: HexTile[] = [];
+      let steps = 0;
+      for (const next of path) {
+        for (const foe of this.turns.order) {
+          if (
+            foe.player === unit.player ||
+            !canReact(foe, "reactiveStrike") ||
+            distance(foe.tile, unit.tile) !== 1 ||
+            distance(foe.tile, next) <= foe.range ||
+            !visible(this.grid, foe.tile, unit.tile)
+          )
+            continue;
+          if (segment.length) {
+            yield { type: "move", actor: unit.id, from: start, path: segment };
+            start = unit.tile;
+            segment = [];
+          }
+          if (
+            foe.player &&
+            !(yield { type: "reaction", id: "reactiveStrike", reactor: foe, opponent: unit })
+          )
+            continue;
+          foe.reactionAvailable = false;
+          foe.shelter = undefined;
+          const strike = yield* this.strike(
+            foe,
+            unit,
+            { type: "attack", label: "Reactive Strike" },
+            undefined,
+            true,
+          );
+          yield strike;
+          if (!unit.hp) break;
+        }
+        if (!unit.hp) break;
+        unit.tile.occupant = null;
+        unit.tile = next;
+        next.occupant = unit.id;
+        segment.push(next);
+        steps++;
+      }
+      if (steps) this.log.push(`${unit.name} moved ${steps} hex${steps === 1 ? "" : "es"}.`);
+      event = { type: "move", actor: unit.id, from: start, path: segment };
     } else {
       const ability = this.abilities().find((a) => a.type === command.type);
       if (!ability) return null;
@@ -936,72 +1091,21 @@ export class CombatManager {
         };
         this.log.push(`${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
       } else {
-        const line = sight(this.grid, unit, target, this.config, ability.type);
-        const stats = attackStats(
-          unit,
-          target,
-          this.config,
-          ability.type,
-          line.bonus,
-          this.threatPenalty(unit),
-        );
-
-        const roll = calculateAttack(unit, target, this.config, this.random, ability.type, stats);
-        const type =
-          command.type === "chromaticOrb"
-            ? command.element
-            : cast?.kind === "bolt" || cast?.kind === "strike"
-              ? cast.damage
-              : unit.equipment?.weapon.damageType;
-        if (removeEffect(target, "guidingBolt"))
-          this.log.push(`${target.name} · Guiding Bolt used on this attack.`);
-        if (
-          roll.dice.length &&
-          (command.type === "guidingBolt" ||
-            command.type === "shockingGrasp" ||
-            command.type === "frostBolt")
-        )
-          applyEffect(target, unit, command.type, this.config);
-        if (type) roll.damage = typedDamage(roll.damage, type, target.defenses);
-        unit.attacks += stats.attackSteps;
-        event = {
-          type: "attack",
-          actor: unit.id,
-          target: target.id,
-          alternate: unit.swings++ % 2 === 1,
-          from,
-          to: target.tile,
-          spellId: ability.spellId,
-          element: command.type === "chromaticOrb" ? command.element : undefined,
-          absorbed: roll.dice.length > 0 && roll.damage === 0,
-          damage: roll.damage,
-          critical: roll.degree === "Critical success",
-          dead: target.hp <= roll.damage,
-        };
-        const damageType =
-          cast?.kind === "bolt" || cast?.kind === "strike"
-            ? ` ${type}`
-            : ` + ${stats.damageBonus}${unit.equipment ? ` ${unit.equipment.weapon.damageType}` : ""}`;
-        const damage = roll.dice.length
-          ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage${type && target.defenses[type] ? ` · ${target.defenses[type]}` : ""}`
-          : " · miss";
-        this.log.push(
-          `${unit.name}${ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.blessing ? ` + ${roll.blessing} (Bless)` : ""}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty}${stats.adjacentPenalty ? ` − ${stats.adjacentPenalty} (adjacent hostile)` : ""} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}${cast?.mp ? ` · −${cast.mp} MP` : ""}${roll.dice.length && cast?.kind === "strike" && "turns" in cast ? ` · ${cast.detail}` : ""}`,
-        );
-        this.applyDamage(target, roll.damage);
-      }
-      if (this.turns.order.every((u) => u.player === unit.player)) {
-        this.result = unit.player ? "Victory" : "Defeat";
-        this.log.push(this.result);
-        for (const member of this.units) {
-          clearEffects(member);
-          member.raisedShieldBonus = 0;
-          member.shelter = undefined;
-        }
-        if (this.result === "Victory") this.rewardVictory();
+        event = yield* this.strike(unit, target, ability, command.element);
       }
     }
-    if (
+    if (this.turns.order.every((u) => u.player === this.active.player)) {
+      this.result = this.active.player ? "Victory" : "Defeat";
+      this.log.push(this.result);
+      for (const member of this.units) {
+        clearEffects(member);
+        member.raisedShieldBonus = 0;
+        member.shelter = undefined;
+      }
+      if (this.result === "Victory") this.rewardVictory();
+    }
+    if (!this.result && !unit.hp) this.announce();
+    else if (
       !this.result &&
       (event.type === "end" ||
         (unit.ap < Math.min(moveCost, attackCost) &&

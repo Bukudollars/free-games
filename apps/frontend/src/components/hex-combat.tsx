@@ -12,7 +12,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { boardLayout, type Mode } from "@/lib/hex/board";
 import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
@@ -28,6 +28,7 @@ import { enemyAction } from "@/lib/hex/enemy-ai";
 import { isFeat } from "@/lib/hex/feats";
 import { directions, distance, type HexTile } from "@/lib/hex/hex-grid";
 import { type ActionSlot, buildHotbar } from "@/lib/hex/hotbar";
+import { type ReactionPrompt, reactions } from "@/lib/hex/reactions";
 import type { HexScene } from "@/lib/hex/scene";
 import { type Element, elements, isHealing, isSupport, spellDetail } from "@/lib/hex/spells";
 import { statusDetails } from "@/lib/hex/status-effects";
@@ -44,6 +45,59 @@ const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 const attributes = Object.keys(attributeNames) as (keyof typeof attributeNames)[];
 
 type Impact = Extract<Resolution, { type: "attack" | "heal" }> & { id: number };
+
+type Decision = { prompt: ReactionPrompt; answer: (use: boolean) => void };
+
+function ReactionDialog({ prompt, answer }: Decision) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  const { reactor, opponent, id } = prompt;
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="reaction-title"
+      aria-describedby="reaction-detail"
+      className="m-auto w-[min(92vw,24rem)] rounded-xl border bg-card p-5 text-card-foreground shadow-lg backdrop:bg-black/50"
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        answer(false);
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        {reactor.name} · {reactor.hp}/{reactor.maxHP} HP · 1 reaction
+      </p>
+      <h2 id="reaction-title" className="my-2 text-lg font-bold">
+        {reactions[id]}
+      </h2>
+      <p id="reaction-detail" className="text-sm">
+        {prompt.id === "shieldBlock" ? (
+          <>
+            Reduce {opponent.name}’s {prompt.damage} incoming physical damage by 1d
+            {prompt.reductionDie} + {reactor.proficiencyBonus}.
+          </>
+        ) : (
+          <>
+            Attack {opponent.name} with {reactor.attackLabel} before they leave your reach.
+          </>
+        )}
+      </p>
+      <p className="my-3 text-xs text-muted-foreground">
+        Pass to keep your reaction. It refreshes at the start of your turn.
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => answer(false)}>
+          Pass
+        </Button>
+        <Button onClick={() => answer(true)}>Use {reactions[id]}</Button>
+      </div>
+    </dialog>
+  );
+}
 
 function start() {
   const seed = new URLSearchParams(window.location.search).get("seed");
@@ -112,6 +166,7 @@ export function CombatUI({ close }: { close: () => void }) {
         ?.querySelector<HTMLElement>("select, button[data-preview]")
         ?.focus({ preventScroll: true });
   }, [menuKey]);
+  const [decision, setDecision] = useState<Decision>();
   const [moving, setMoving] = useState<number>();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [weaponId, setWeaponId] = useState<number>();
@@ -362,18 +417,31 @@ export function CombatUI({ close }: { close: () => void }) {
               : undefined
             : enemyAction(match);
           if (!next) break;
-          const action = match.execute(next);
-          if (!action) break;
-          if (action.type === "move") setMoving(action.actor);
-          await renderer.play(action, (attack) => {
-            const impact = { ...attack, id: ++impactId.current };
-            setImpacts((previous) => [
-              ...previous.filter((item) => item.target !== attack.target),
-              impact,
-            ]);
-          });
-          if (scene.current !== renderer) return;
-          setMoving(undefined);
+          const sequence = match.resolve(next);
+          let step = sequence.next();
+          while (step.value) {
+            const action = step.value;
+            let use = false;
+            if (action.type === "reaction") {
+              setView(snapshot(match));
+              use = await new Promise<boolean>((answer) => setDecision({ prompt: action, answer }));
+              setDecision(undefined);
+            } else {
+              if (action.type === "move") setMoving(action.actor);
+              await renderer.play(action, (attack) => {
+                const impact = { ...attack, id: ++impactId.current };
+                setImpacts((previous) => [
+                  ...previous.filter((item) => item.target !== attack.target),
+                  impact,
+                ]);
+              });
+              setMoving(undefined);
+            }
+            if (scene.current !== renderer) return;
+            if (step.done) break;
+            step = sequence.next(use);
+          }
+          if (!step.value) break;
           setView(snapshot(match));
         }
       } finally {
@@ -625,6 +693,7 @@ export function CombatUI({ close }: { close: () => void }) {
     <dialog
       {...dialogProps}
       onKeyDown={(event) => {
+        if (decision) return;
         if (
           !event.repeat &&
           !event.ctrlKey &&
@@ -768,6 +837,7 @@ export function CombatUI({ close }: { close: () => void }) {
           </Button>
         </div>
       </header>
+      {decision && <ReactionDialog {...decision} />}
       {weaponUnit && (
         <WeaponSets
           game={game}

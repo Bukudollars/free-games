@@ -39,3 +39,7 @@ export function installMissileEncounter(count: number) {
 export function setMissileRange(range: number) {
   rules.spells.missile.range = range;
 }
+
+export function installReactionEncounter() {
+  rules.waves[1] = formation(["imp", 1, 5], ["brute", 10, 4]);
+}

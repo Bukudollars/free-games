@@ -55,6 +55,7 @@ export const rules = {
     "2,8": wall,
     "9,7": wall,
   } as Record<string, Terrain>,
+  shieldBlockDie: 6,
   raiseShieldCost: 1,
   raiseShieldBonus: 2,
   range: 1,

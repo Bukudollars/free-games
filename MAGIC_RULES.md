@@ -4,7 +4,7 @@
 
 This is the authoritative reference for shared magic mechanics in Hex Tactics. Apply it alongside [general combat](COMBAT_RULES.md) and the relevant [class specification](#class-documentation-index).
 
-**Implementation status.** The Wizard and Cleric use the reduced capacity below. The Wizard and Cleric have MP bars. Mana persists between encounters and recovers through [scheduled rests](REST_RULES.md). Current actions are listed in the class files. See [preparation](#preparation) for active spell limits. Reactions, modifiers and the spellbook remain planned.
+**Implementation status.** The Wizard and Cleric use the reduced capacity below. The Wizard and Cleric have MP bars. Mana persists between encounters and recovers through [scheduled rests](REST_RULES.md). Current actions are listed in the class files. See [preparation](#preparation) for active spell limits. Reaction spells, modifiers and the spellbook remain planned.
 
 ## Magic System Design Philosophy
 

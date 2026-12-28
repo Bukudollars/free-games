@@ -1,59 +1,56 @@
 # Ranger
 
-This is the Ranger specification for Hex Tactics. The [combat rules](../COMBAT_RULES.md) govern shared actions, targeting and advancement.
+## Class Identity
 
-## Class Overview
+The Ranger combines melee and ranged combat with nature magic, specializing in single-target hunting, mobility and survival. There is no separate Archer class.
 
-The Ranger is a Dexterity-based ranged combatant. Use Longbow Shot to conserve AP or Aimed Shot to improve accuracy against a difficult target.
+## Class Statistics
 
-## Level 1 Default Attributes
+| Property                                            | Value                 |
+| --------------------------------------------------- | --------------------- |
+| Primary Attribute                                   | Dexterity or Strength |
+| Secondary Attribute                                 | Wisdom                |
+| Hit Die                                             | 1d10                  |
+| Starting HP                                         | 10 + CON modifier     |
+| Movement                                            | 6 hexes               |
+| Armor                                               | Light and medium      |
+| Shields                                             | Proficient            |
+| Weapons                                             | Simple and martial    |
+| [Weapon Mastery](../COMBAT_RULES.md#weapon-mastery) | Full                  |
+| Spellcasting                                        | Partial nature caster |
+| Spellcasting Attribute                              | Wisdom                |
+
+## Hunt Prey
+
+Spend 1 AP and 0 MP to designate one valid, visible hostile within 12 hexes. Only that Ranger’s designated prey grants hunting benefits. The designation ends when the prey is defeated, a new target replaces it or the encounter ends.
+
+Hunt Prey is not an attack. It preserves the [multiple attack penalty (MAP)](../docs/rules/attacks.md#multiple-attack-penalty).
+
+## Hunting Specialization
+
+Choose exactly one specialization at level 1.
+
+| Specialization | Effect                                                                           |
+| -------------- | -------------------------------------------------------------------------------- |
+| Precision      | +1d8 damage on the first successful weapon attack against hunted prey each turn. |
+| Flurry         | Weapon attack MAP against hunted prey becomes 0/-3/-6.                           |
+| Outwit         | +1 AC against hunted prey and +2 to relevant skill checks against it.            |
+
+## Initial Ranger-Exclusive Feats
+
+| Feat           | Cost    | Effect                                                                                     |
+| -------------- | ------- | ------------------------------------------------------------------------------------------ |
+| Hunted Shot    | 1 AP    | Make two ranged weapon attacks against hunted prey. Apply MAP sequentially. Once per turn. |
+| Monster Hunter | Passive | Reveal available enemy defenses, resistances, and weaknesses when designating prey.        |
+
+Rangers can also select [eligible shared feats](../FEATS.md#initial-feats).
+
+## Current Level 1 Loadout
 
 | STR     | DEX     | CON     | INT     | WIS     | CHA     |
 | ------- | ------- | ------- | ------- | ------- | ------- |
 | 12 (+1) | 18 (+4) | 14 (+2) | 10 (+0) | 14 (+2) | 10 (+0) |
 
-## Level 1 Derived Statistics
+The playable Ranger has 12 HP, leather armor (AC 15), a longbow, a quiver of 20 arrows, shortswords, an explorer’s pack and a [Healing Potion](../REST_RULES.md#healing-potion). Ammunition is untracked. The secondary set makes one shortsword attack (1d6 + DEX piercing, reach 1).
 
-| Statistic                     | Value                                      |
-| ----------------------------- | ------------------------------------------ |
-| Hit die and starting HP       | d10, 10 + 2 CON = 12                       |
-| Armor Class                   | 11 leather + 4 DEX = 15                    |
-| Initiative                    | 1d20 + 4                                   |
-| Speed and actions             | 6 hexes per Move, 3 AP per turn            |
-| Proficiency and ranged attack | +2 proficiency, +6 to hit before penalties |
-| Mana and spells               | 0 MP, no playable spells                   |
-
-## Starting Equipment and Proficiencies
-
-The Ranger starts with a [longbow](https://roll20.net/compendium/dnd5e/Longbow) (1d8 + DEX piercing), a quiver with 20 arrows, leather armor, two shortswords, an explorer’s pack and one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion). Ammunition is not tracked.
-
-The secondary set uses both shortswords (one melee attack for 1d6 + DEX piercing, reach 1). Aimed Shot requires switching back to the longbow.
-
-The [2014 Ranger reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/ranger/) supplies the hit die and fixed HP gain. Its proficiency profile covers simple and martial weapons, light and medium armor, shields, and STR and DEX saves. Equipment restrictions and save proficiencies are not currently enforced. The eight-hex range is a project adaptation.
-
-## Combat Actions
-
-Starting [weapon feat](../docs/rules/attacks.md#weapon-feats) — **Aimed Shot**.
-
-| Action                                            | AP  | Range | Level 1 effect                                        |
-| ------------------------------------------------- | --- | ----- | ----------------------------------------------------- |
-| Longbow Shot                                      | 1   | 8     | Roll at +6 for 1d8 + 4 damage                         |
-| [Aimed Shot](../docs/rules/attacks.md#aimed-shot) | 2   | 8     | Roll at +8 for 1d8 + 4 damage, ignoring partial cover |
-
-Both shots use the current attack penalty and count as one attack. Aimed Shot adapts [Hunter's Aim](https://2e.aonprd.com/Feats.aspx?ID=4867) to the hex cover system. It requires no prey designation. Heavy cover still increases AC and full cover blocks the shot.
-
-## Resource Recovery
-
-The Ranger uses [standard HP recovery](../REST_RULES.md#health-recovery) and has no mana pool. Resting preserves equipment and never replenishes inventory consumables.
-
-## Weapon Mastery
-
-Use the shared [power tiers](../COMBAT_RULES.md#character-power-tiers) and [mastery rules](../docs/rules/attacks.md#weapon-mastery). The Ranger has full mastery. Add 0, 1d4, 2d4 or 3d4 once per proficient weapon hit at levels 1, 5, 11 and 17 respectively, including Aimed Shot. Aimed Shot then Longbow Shot costs 3 AP with net adjustments +2 and −5 before other modifiers. Switching sets preserves the shared attack counter. Action table values describe level 1.
-
-## Progression and Verification
-
-Follow [automatic leveling](../COMBAT_RULES.md#automatic-leveling) with DEX first, then CON. Add 6 plus the updated CON modifier on each level-up.
-
-- At level 2, expect DEX 20, 20 HP, AC 16, +5 initiative and +7 to hit before aiming.
-- At level 3, expect CON 16 and 29 HP.
-- Check both shots against partial, heavy and full cover. Verify that replay restores the level 1 profile.
+Longbow Shot and [Aimed Shot](../docs/rules/attacks.md#aimed-shot) have range 8. The current Ranger has no hunting abilities, MP or playable spells. [Automatic leveling](../COMBAT_RULES.md#automatic-leveling) raises DEX first, then CON. The [Ranger reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/ranger/) supplies the hit die, fixed HP gain and STR and DEX save proficiencies. Equipment and save proficiencies are currently unenforced.
