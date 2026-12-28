@@ -9,7 +9,7 @@ import { isHealing } from "./spells";
 function familiar(game: CombatManager, skip?: number): Command | undefined {
   const actor = game.active;
   const options: Ability[] = [...actor.featIds, ...actor.spellIds.filter(offensive), "attack"];
-  const focus = actor.memory.focus;
+  const focus = actor.memory?.focus;
   const targets = options.map((type) => ({
     type,
     foes: game
@@ -29,7 +29,7 @@ function familiar(game: CombatManager, skip?: number): Command | undefined {
 function immediatePlan(game: CombatManager, recognize: boolean) {
   const actor = game.active;
   if (recognize) {
-    for (const id of new Set(actor.recentAttacks.map((event) => event.target))) {
+    for (const id of new Set(actor.memory?.recent?.map((event) => event.target))) {
       const score = frustration(actor, id, game.turns.round, game.config);
       if (score < game.config.ai.reconsider) continue;
       const other = familiar(game, id);

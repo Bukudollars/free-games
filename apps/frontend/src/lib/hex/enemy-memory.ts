@@ -1,7 +1,7 @@
 import type { Character } from "./character";
 import type { Ability } from "./combat-calculator";
+import { parseCombatLine, visibleProtection } from "./combat-log";
 import type { Rules } from "./config";
-import { equipmentAC } from "./equipment";
 
 export const aiDefaults = {
   recognition: 4,
@@ -31,13 +31,45 @@ export const aiDefaults = {
 };
 
 type Assessment = { successes: number; failures: number; ineffectiveHits: number };
-type Evidence = { low: number; high: number; weight: number };
-export function enemyMemory() {
-  return {
-    focus: undefined as number | undefined,
-    outcomes: new Map<number, Map<Ability, Assessment>>(),
-    evidence: new Map<number, Evidence>(),
-  };
+type Evidence = { low?: number; high?: number; weight: number };
+type TargetMemory = {
+  outcomes: Partial<Record<Ability, Assessment>>;
+  evidence?: Evidence;
+};
+export type EnemyMemory = {
+  focus: number;
+  recent?: { target: number; hit: boolean; round: number }[];
+  targets?: Partial<Record<number, TargetMemory>>;
+};
+
+// Stable IDs and chronological attack order make snapshots independent of
+// object identity. Sort action keys explicitly for equivalent histories.
+export function serializeEnemyMemory(units: readonly Character[]) {
+  const snapshot: Record<number, EnemyMemory> = {};
+  for (const unit of units) if (unit.memory) snapshot[unit.id] = unit.memory;
+  return JSON.stringify(snapshot, (key, value) =>
+    key === "outcomes"
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((action) => [action, value[action]]),
+        )
+      : value,
+  );
+}
+
+export function clearEnemyMemory(units: readonly Character[]) {
+  for (const unit of units) unit.memory = undefined;
+}
+
+export function replayEnemyMemory(
+  lines: Iterable<string>,
+  units: readonly Character[],
+  wave: number,
+  rules: Rules,
+) {
+  clearEnemyMemory(units);
+  for (const line of lines) learnFromCombatLine(line, units, wave, rules);
 }
 
 export function tier(unit: Character, rules: Rules) {
@@ -49,75 +81,77 @@ export function tier(unit: Character, rules: Rules) {
   return score >= ai.recognition ? "recognition" : "instinct";
 }
 
-function gear(target: Character, rules: Rules) {
-  return target.equipment ? equipmentAC(target.equipment, 0, rules.baseAC) : rules.baseAC;
-}
-function temporary(target: Character) {
-  return target.raisedShieldBonus + (target.effects.shieldOfFaith?.value ?? 0);
-}
-
 export function inferredDefense(actor: Character, target: Character, rules: Rules) {
-  const bounds = actor.memory.evidence.get(target.id);
+  const bounds = actor.memory?.targets?.[target.id]?.evidence;
   const weight = bounds?.weight ?? 0;
   const confidence = weight / (weight + rules.ai.confidencePrior);
-  const correction = bounds ? Math.max(bounds.low, Math.min(0, bounds.high)) : 0;
+  const correction = bounds
+    ? Math.max(bounds.low ?? -Infinity, Math.min(0, bounds.high ?? Infinity))
+    : 0;
   return {
-    ac: gear(target, rules) + temporary(target) + Math.round(correction * confidence),
+    ac: visibleProtection(target, rules) + Math.round(correction * confidence),
     confidence,
   };
 }
 
-type Attempt = { roll: number; total: number; cover: number; hit: boolean };
-export function observe(
-  actor: Character,
-  target: Character,
-  action: Ability,
-  effective: boolean,
-  round: number,
+// Fold one newly committed record. Never read the display message, which
+// includes exact defenses for the player.
+export function learnFromCombatLine(
+  line: string,
+  units: readonly Character[],
+  wave: number,
   rules: Rules,
-  attempt?: Attempt,
 ) {
-  if (actor.player || actor.player === target.player) return;
-  const level = tier(actor, rules);
-  actor.memory.focus = target.id;
+  const { kind, wave: recordedWave, round, outcome } = parseCombatLine(line);
+  if (recordedWave !== wave) return;
+  if (kind === "result") return clearEnemyMemory(units);
+  if (!outcome) return;
+  const { actor: actorId, target, action, damage, attempt } = outcome;
+  const actor = units[actorId];
+  if (!actor || actor.player || !units[target]?.player) return;
+  const effective = damage > 0;
+  const level = outcome.tier ?? tier(actor, rules);
+  actor.memory ??= { focus: target };
+  const memory = actor.memory;
+  memory.focus = target;
   if (level === "instinct") return;
-  actor.recentAttacks.push({ target: target.id, hit: attempt?.hit ?? effective, round });
-  if (actor.recentAttacks.length > rules.ai.memorySize) actor.recentAttacks.shift();
+  memory.recent ??= [];
+  const recent = memory.recent;
+  recent.push({ target, hit: attempt?.hit ?? effective, round });
+  if (recent.length > rules.ai.memorySize) recent.shift();
   if (level === "recognition") return;
 
-  const history = actor.memory.outcomes.get(target.id) ?? new Map<Ability, Assessment>();
-  const result = history.get(action) ?? { successes: 0, failures: 0, ineffectiveHits: 0 };
+  memory.targets ??= {};
+  const targets = memory.targets;
+  targets[target] ??= { outcomes: {} };
+  const history = targets[target];
+  history.outcomes[action] ??= { successes: 0, failures: 0, ineffectiveHits: 0 };
+  const result = history.outcomes[action];
   if (effective) result.successes++;
   else result.failures++;
   if (!effective && attempt?.hit) result.ineffectiveHits++;
-  history.set(action, result);
-  actor.memory.outcomes.set(target.id, history);
   if (level !== "inference" || !attempt || attempt.roll === 1 || attempt.roll === 20) return;
 
   // The final total already includes MAP, threat, aim and attack buffs.
   // Bound the unknown residual above visible gear, so switching shields
   // or losing a temporary effect doesn't bake that bonus into memory.
-  const margin = attempt.total - attempt.cover - temporary(target) - gear(target, rules);
-  const bounds = actor.memory.evidence.get(target.id) ?? {
-    low: -Infinity,
-    high: Infinity,
-    weight: 0,
-  };
-  if (attempt.hit) bounds.high = Math.min(bounds.high, margin);
-  else bounds.low = Math.max(bounds.low, margin + 1);
-  if (bounds.low > bounds.high) {
+  const margin = attempt.total - attempt.cover - attempt.protection;
+  history.evidence ??= { weight: 0 };
+  const bounds = history.evidence;
+  if (attempt.hit) bounds.high = Math.min(bounds.high ?? Infinity, margin);
+  else bounds.low = Math.max(bounds.low ?? -Infinity, margin + 1);
+  if (bounds.low !== undefined && bounds.high !== undefined && bounds.low > bounds.high) {
     bounds.weight = 0;
-    if (attempt.hit) bounds.low = -Infinity;
-    else bounds.high = Infinity;
+    if (attempt.hit) delete bounds.low;
+    else delete bounds.high;
   }
   const strength = attempt.hit ? -margin : margin + 1;
   bounds.weight += Math.min(1, Math.max(0, 1 + strength / rules.ai.evidenceScale));
-  actor.memory.evidence.set(target.id, bounds);
 }
 
 export function frustration(actor: Character, target: number, round: number, rules: Rules) {
   let score = 0;
-  for (const event of actor.recentAttacks) {
+  for (const event of actor.memory?.recent ?? []) {
     if (event.target !== target || round - event.round >= rules.ai.quietRounds) continue;
     score = Math.max(0, score + (event.hit ? -rules.ai.relief : 1));
   }

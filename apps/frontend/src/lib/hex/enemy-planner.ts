@@ -55,7 +55,7 @@ function sequence(
     if (ap < 0 || mp < 0 || !game.targets(type, from).includes(target)) continue;
     const line = sight(game.grid, actor, target, rules, type, from);
     const attacker = { ...actor, attacks: state.attacks };
-    const history = actor.memory.outcomes.get(target.id)?.get(type);
+    const history = actor.memory?.targets?.[target.id]?.outcomes[type];
     const failed = history?.failures ?? 0;
     const succeeded = history?.successes ?? 0;
     const experience =

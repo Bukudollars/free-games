@@ -31,3 +31,23 @@ Tactical considerations include the following.
 Compare switching with movement using target distance, reach, ranged threats, melee positioning, shield benefits, cover, expected damage and AP left for useful follow-up actions. Require ownership, legal combinations and the same proficiency checks as players. No hidden bonuses, counter resets or free switches without an explicit ability. Avoid switching back and forth without progress.
 
 End the turn when no useful legal action remains. Prevent infinite decision loops.
+
+## Encounter memory
+
+Each wave starts with empty RAM for enemy observations. Planning reads existing memory without allocating entries or scanning the combat log. The first observed outcome creates the acting enemy’s focus. Recognition adds a bounded recent history. Adaptation allocates action summaries only for observed targets and actions. Inference adds defensive bounds only when a roll supplies evidence.
+
+Live play processes one newly committed outcome at a time. The outcome records the enemy’s tier at that moment so later changes in Intelligence do not change the interpretation of past events. Victory and defeat release all encounter memory, including defeated units’ records. The log remains available for display.
+
+`serializeEnemyMemory` writes a deterministic JSON snapshot by unit and target ID, sorting action keys and preserving recent attack order. Unknown bounds are omitted. Explicit `replayEnemyMemory` clears existing memory and applies the selected wave’s events in order using the same rules as live play. Replay through a result yields empty memory. Replay a prefix to inspect an earlier decision.
+
+## Plaintext combat log
+
+`CombatManager.log` contains JSON Lines. Join its entries with a newline to export the log. Every line carries a stable `kind`, `wave`, `round` and a readable `message`. Round zero covers setup. The UI uses cached messages, so rendering never reparses the history.
+
+```text
+{"kind":"outcome","wave":1,"round":2,"message":"Imp missed Fighter","outcome":{"actor":1,"tier":"inference","target":0,"action":"attack","damage":0,"attempt":{"hit":false,"roll":16,"total":18,"cover":2,"protection":18}}}
+```
+
+Each resolved attack, save or missile allocation produces one outcome per target. Damage includes mitigation. Only attack rolls include `attempt`. Its `protection` captures visible equipment and temporary bonuses at the time of the roll, separate from cover.
+
+Enemy memory parses each new outcome once, using wave-local unit IDs and structured fields. The display message may contain actual AC and is never used as evidence. Replaying the lines in order with the same wave roster and rules reconstructs the observations. Earlier waves remain visible without teaching new enemies.

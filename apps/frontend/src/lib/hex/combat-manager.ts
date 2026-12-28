@@ -16,11 +16,12 @@ import {
   previewAttack,
   type Random,
 } from "./combat-calculator";
+import { type AttackRoll, CombatLog, type MessageKind, visibleProtection } from "./combat-log";
 import { type Rules, rules } from "./config";
 import { coneTiles, eligible, protection, sight, visible } from "./cover";
 import { typedDamage } from "./damage";
 import { roster, type Wave } from "./encounters";
-import { observe } from "./enemy-memory";
+import { learnFromCombatLine, tier } from "./enemy-memory";
 import { type SetId, validSet } from "./equipment";
 import { distance, HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
@@ -137,7 +138,46 @@ export class CombatManager {
   readonly paths: Pathfinder;
   readonly units: Character[];
   readonly turns: TurnManager;
-  readonly log: string[] = [];
+  private readonly history = new CombatLog();
+  get log() {
+    return this.history.lines;
+  }
+  get messages() {
+    return this.history.messages;
+  }
+  private record(kind: MessageKind, message: string) {
+    const line = this.history.append({
+      kind,
+      wave: this.wave,
+      round: this.turns?.round ?? 0,
+      message,
+    });
+    if (kind === "result") learnFromCombatLine(line, this.units, this.wave, this.config);
+  }
+  private recordOutcome(
+    actor: Character,
+    target: Character,
+    action: Ability,
+    damage: number,
+    message: string,
+    attempt?: AttackRoll,
+  ) {
+    const line = this.history.append({
+      kind: "outcome",
+      wave: this.wave,
+      round: this.turns.round,
+      message,
+      outcome: {
+        actor: actor.id,
+        tier: actor.player ? undefined : tier(actor, this.config),
+        target: target.id,
+        action,
+        damage,
+        attempt: attempt && { ...attempt, protection: visibleProtection(target, this.config) },
+      },
+    });
+    learnFromCombatLine(line, this.units, this.wave, this.config);
+  }
   result: "Victory" | "Defeat" | null = null;
 
   constructor(
@@ -150,7 +190,7 @@ export class CombatManager {
     const { columns, rows, radius, blocked } = config;
     this.grid = new HexGrid(columns, rows, radius);
     this.paths = new Pathfinder(this.grid);
-    this.log.push(`Wave ${wave} of 2`);
+    this.record("wave", `Wave ${wave} of 2`);
     for (const [column, row] of blocked) {
       const tile = this.grid.cell(column, row);
       if (tile) {
@@ -183,7 +223,8 @@ export class CombatManager {
         unit.maxHP = Math.ceil(unit.maxHP * config.reinforcementHpMultiplier);
         unit.hp = unit.maxHP;
       }
-      this.log.push(
+      this.record(
+        "initiative",
         `${unit.name} initiative · d20 (${roll}) + ${unit.initiativeBonus} = ${unit.initiative}`,
       );
       return unit;
@@ -229,7 +270,7 @@ export class CombatManager {
   nextWave() {
     if (!this.canAdvance) return null;
     const next = new CombatManager(this.random, this.config, 2, this.units);
-    next.log.unshift(...this.log);
+    next.history.prependHistory(this.history);
     return next;
   }
   get didLevelUp() {
@@ -248,7 +289,8 @@ export class CombatManager {
       hero.mp = Math.min(hero.mp, hero.maxMP);
       const { gain } = hero;
       const change = gain ? ` · ${attributeNames[gain.stat]} ${gain.before} → ${gain.after}` : "";
-      this.log.push(
+      this.record(
+        "levelUp",
         `${hero.name} reached level ${hero.level} · +${hero.hpPerLevel} max HP (${hero.maxHP})${change}`,
       );
     }
@@ -258,7 +300,8 @@ export class CombatManager {
     const type = scheduledRest(this.wave, this.config.rest);
     if (type) {
       const summary = this.rest.resolve(type, this.wave, this.units, this.config);
-      this.log.push(
+      this.record(
+        "rest",
         `${type === "short" ? "Short" : "Long"} rest · ${summary.members.map(({ name, hp, mp, potion, secondWind }) => `${name} +${hp.gain} HP${mp.max ? ` +${mp.gain} MP` : ""}${potion.gain ? " · Potion refilled" : ""}${secondWind.gain ? " · Second Wind restored" : ""}`).join(" · ")}`,
       );
     }
@@ -267,7 +310,7 @@ export class CombatManager {
     return this.turns.active;
   }
   private announce() {
-    this.log.push(`Round ${this.turns.round} · ${this.active.name}’s turn`);
+    this.record("turn", `Round ${this.turns.round} · ${this.active.name}’s turn`);
   }
   reachable() {
     if (this.result || this.active.ap < this.config.moveCost) return new Map<HexTile, number>();
@@ -357,7 +400,8 @@ export class CombatManager {
 
     unit.mp -= spell.mp;
     target.hp += healing;
-    this.log.push(
+    this.record(
+      "heal",
       `${unit.name} · ${spell.name} → ${target.name} · d${spell.die} (${roll}) + ${bonus} ${attributeNames[unit.castingAttribute ?? unit.primary]} · +${healing} HP (${target.hp}/${target.maxHP}) · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
     );
     return healing;
@@ -397,7 +441,7 @@ export class CombatManager {
     const effect = target.effects.resistance ?? target.effects.bless;
     const extra = effect ? die(this.random, effect.value) : 0;
     if (removeEffect(target, "resistance"))
-      this.log.push(`${target.name} · Resistance used on this save.`);
+      this.record("consumeEffect", `${target.name} · Resistance used on this save.`);
     const bonus = modifier(target.attributes.dexterity) + extra;
     const save = basicSave(this.random, bonus, dc, damage, this.config);
     return { ...save, bonus, extra };
@@ -604,7 +648,8 @@ export class CombatManager {
     const healed = Math.min(limit, first + second + bonus);
     unit.hp += healed;
     unit.potionCharges--;
-    this.log.push(
+    this.record(
+      "potion",
       `${unit.name} drinks a potion · +${healed} HP (2d${sides} + ${bonus} = ${first} + ${second} + ${bonus} · ${unit.hp}/${unit.maxHP}).`,
     );
     return healed;
@@ -644,7 +689,8 @@ export class CombatManager {
     const unit = this.units[id];
     Object.assign(unit, change.profile);
     unit.ap -= change.cost;
-    this.log.push(
+    this.record(
+      "switch",
       `${unit.name} switches to set ${set} · ${unit.mainHand} · ${change.cost} AP · AC ${armorClass(unit)}.`,
     );
     return true;
@@ -775,7 +821,7 @@ export class CombatManager {
     target.shelter = undefined;
     target.ap = 0;
     this.turns.remove(target);
-    this.log.push(`${target.name} defeated.`);
+    this.record("defeat", `${target.name} defeated.`);
   }
   private *strike(
     unit: Character,
@@ -803,7 +849,7 @@ export class CombatManager {
           ? cast.damage
           : unit.equipment?.weapon.damageType;
     if (removeEffect(target, "guidingBolt"))
-      this.log.push(`${target.name} · Guiding Bolt used on this attack.`);
+      this.record("consumeEffect", `${target.name} · Guiding Bolt used on this attack.`);
     if (
       roll.dice.length &&
       (ability.type === "guidingBolt" ||
@@ -834,18 +880,13 @@ export class CombatManager {
         target.reactionAvailable = false;
         const block = die(this.random, reductionDie);
         const prevented = Math.min(roll.damage, block + target.proficiencyBonus);
-        this.log.push(
+        this.record(
+          "shieldBlock",
           `${target.name} · Shield Block · d${reductionDie} (${block}) + ${target.proficiencyBonus} · prevented ${prevented} of ${roll.damage} damage.`,
         );
         roll.damage -= prevented;
       }
     }
-    observe(unit, target, ability.type, roll.damage > 0, this.turns.round, this.config, {
-      hit: roll.dice.length > 0,
-      roll: roll.roll,
-      total: roll.total,
-      cover: line.bonus,
-    });
     const event: Resolution = {
       type: "attack",
       actor: unit.id,
@@ -867,8 +908,13 @@ export class CombatManager {
     const damage = roll.dice.length
       ? ` · ${stats.count > 1 ? stats.count : ""}d${stats.weaponDie} (${roll.dice.join(" + ")})${damageType}${roll.degree === "Critical success" ? " doubled" : ""} → ${roll.damage} damage${type && target.defenses[type] ? ` · ${target.defenses[type]}` : ""}`
       : " · miss";
-    this.log.push(
+    this.recordOutcome(
+      unit,
+      target,
+      ability.type,
+      roll.damage,
       `${unit.name}${reaction || ability.type !== "attack" ? ` · ${ability.label}` : unit.equipment ? ` · ${unit.attackLabel}` : ""} → ${target.name} · d20 (${roll.roll}) + ${stats.attackBonus}${roll.blessing ? ` + ${roll.blessing} (Bless)` : ""}${roll.aimBonus ? ` + ${roll.aimBonus} (aim)` : ""} − ${roll.penalty}${stats.adjacentPenalty ? ` − ${stats.adjacentPenalty} (adjacent hostile)` : ""} = ${roll.total} vs AC ${stats.ac}${line.cover === "none" ? "" : ` (${line.cover} cover ${line.ignored ? "ignored" : `+${line.bonus}`})`} · ${roll.degree}${damage}${cast?.mp ? ` · −${cast.mp} MP` : ""}${roll.dice.length && cast?.kind === "strike" && "turns" in cast ? ` · ${cast.detail}` : ""}`,
+      { hit: roll.dice.length > 0, roll: roll.roll, total: roll.total, cover: line.bonus },
     );
     this.applyDamage(target, roll.damage);
     return event;
@@ -906,7 +952,7 @@ export class CombatManager {
     let event: Resolution;
     if (command.type === "end") {
       event = { type: "end" };
-      this.log.push(`${unit.name} ended the turn.`);
+      this.record("end", `${unit.name} ended the turn.`);
     } else if (command.type === "switch") {
       if (!this.equip(unit.id, command.set)) return null;
       event = { ...command, actor: unit.id };
@@ -915,7 +961,10 @@ export class CombatManager {
       unit.ap -= this.config.coverCost;
       unit.shelter = { source: command.tile, position: from, terrain: command.tile.terrain };
       event = command;
-      this.log.push(`${unit.name} takes cover · heavy protection across hex ${command.tile.id}.`);
+      this.record(
+        "cover",
+        `${unit.name} takes cover · heavy protection across hex ${command.tile.id}.`,
+      );
     } else if (command.type === "secondWind") {
       const limit = this.secondWindLimit;
       const ability = unit.secondWind;
@@ -925,7 +974,8 @@ export class CombatManager {
       unit.ap -= ability.ap;
       unit.secondWindCharges--;
       unit.hp += healing;
-      this.log.push(
+      this.record(
+        "secondWind",
         `${unit.name} · Second Wind · +${healing} HP (1d${ability.die} (${roll}) + ${unit.level} · ${unit.hp}/${unit.maxHP})`,
       );
       event = { type: "heal", actor: unit.id, target: unit.id, from, to: from, healing };
@@ -940,7 +990,8 @@ export class CombatManager {
       unit.ap -= this.config.raiseShieldCost;
       unit.raisedShieldBonus = this.config.raiseShieldBonus;
       event = { type: "raiseShield" };
-      this.log.push(
+      this.record(
+        "raiseShield",
         `${unit.name} uses Raise Shield · +${unit.raisedShieldBonus} AC (${armorClass(unit)}) until next turn.`,
       );
     } else if (command.type === "blinkStep") {
@@ -953,7 +1004,8 @@ export class CombatManager {
       unit.tile = command.tile;
       unit.tile.occupant = unit.id;
       event = { type: "blinkStep", from, to: unit.tile, actor: unit.id };
-      this.log.push(
+      this.record(
+        "teleport",
         `${unit.name} · Blink Step · ${distance(from, unit.tile)} hexes · −${spell.mp} MP`,
       );
     } else if (command.type === "move") {
@@ -1020,7 +1072,7 @@ export class CombatManager {
         segment.push(next);
         steps++;
       }
-      if (steps) this.log.push(`${unit.name} moved ${steps} hex${steps === 1 ? "" : "es"}.`);
+      if (steps) this.record("move", `${unit.name} moved ${steps} hex${steps === 1 ? "" : "es"}.`);
       event = { type: "move", actor: unit.id, from: start, path: segment };
     } else {
       const ability = this.abilities().find((a) => a.type === command.type);
@@ -1076,7 +1128,8 @@ export class CombatManager {
       } else if (isSupport(command.type)) {
         const spell = this.config.spells[command.type];
         for (const ally of group) applyEffect(ally, unit, command.type, this.config);
-        this.log.push(
+        this.record(
+          "support",
           `${unit.name} · ${spell.name} → ${group.map((u) => u.name).join(", ")} · ${spell.detail} · −${spell.mp} MP`,
         );
         event = {
@@ -1097,7 +1150,8 @@ export class CombatManager {
         const dice = Array.from({ length: count }, () => die(this.random, spell.die));
         const total = dice.reduce((a, b) => a + b, 0);
         const dc = unit.spellSaveDC ?? 8;
-        this.log.push(
+        this.record(
+          "cast",
           `${unit.name} · ${spell.name} · ${count}d${spell.die} (${dice.join(" + ")}) = ${total} ${spell.damage} · −${spell.mp} MP`,
         );
         const [primary, ...additionalHits] = [target, ...victims.filter((u) => u !== target)].map(
@@ -1105,15 +1159,11 @@ export class CombatManager {
             const save = this.dexSave(victim, dc, total);
             const bonus = save.bonus;
             const damage = typedDamage(save.damage, spell.damage, victim.defenses);
-            observe(
+            this.recordOutcome(
               unit,
               victim,
               spell.kind === "cone" ? "burningHands" : "sacredFlame",
-              damage > 0,
-              this.turns.round,
-              this.config,
-            );
-            this.log.push(
+              damage,
               `${victim.name} · DEX save d20 (${save.roll}) + ${bonus}${save.extra ? ` (includes +${save.extra} magic)` : ""} vs DC ${dc} · ${save.degree} → ${damage} ${spell.damage} damage${victim.defenses[spell.damage] ? ` · ${victim.defenses[spell.damage]}` : ""}`,
             );
             this.applyDamage(victim, damage);
@@ -1148,8 +1198,11 @@ export class CombatManager {
             spell.damage,
             victim.defenses,
           );
-          observe(unit, victim, "missile", damage > 0, this.turns.round, this.config);
-          this.log.push(
+          this.recordOutcome(
+            unit,
+            victim,
+            "missile",
+            damage,
             `${unit.name} · ${spell.name} → ${victim.name} · ${hits.join(" + ")} → ${damage} force damage`,
           );
           this.applyDamage(victim, damage);
@@ -1166,14 +1219,17 @@ export class CombatManager {
           ...primary,
           additionalHits,
         };
-        this.log.push(`${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`);
+        this.record(
+          "mana",
+          `${spell.name} · −${spell.mp} MP · ${unit.mp}/${unit.maxMP} MP remaining`,
+        );
       } else {
         event = yield* this.strike(unit, target, ability, command.element);
       }
     }
     if (this.turns.order.every((u) => u.player === this.active.player)) {
       this.result = this.active.player ? "Victory" : "Defeat";
-      this.log.push(this.result);
+      this.record("result", this.result);
       for (const member of this.units) {
         clearEffects(member);
         member.raisedShieldBonus = 0;
@@ -1193,7 +1249,7 @@ export class CombatManager {
           !this.coverSources().length))
     ) {
       for (const id of this.turns.advance())
-        this.log.push(`${unit.name} · ${this.config.spells[id].name} expired.`);
+        this.record("expire", `${unit.name} · ${this.config.spells[id].name} expired.`);
       this.announce();
     }
     return event;

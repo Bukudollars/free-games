@@ -224,8 +224,8 @@ it.each([4, 7])("INT %i remembers only its last four attacks across turns", (sco
   imp.speed = 6;
   imp.attackBonus = 100;
   game.execute(attack);
-  expect(imp.recentAttacks).toHaveLength(4);
-  expect(imp.recentAttacks.at(-1)).toMatchObject({ target: fighter.id, hit: true });
+  expect(imp.memory?.recent).toHaveLength(4);
+  expect(imp.memory?.recent?.at(-1)).toMatchObject({ target: fighter.id, hit: true });
   expect(enemyAction(game)).toEqual(attack);
 });
 
@@ -238,14 +238,15 @@ it("counts misses separately for each target and ignores memory at INT 3", () =>
   const attack = { type: "attack", tile: first.tile };
   imp.attributes.intelligence = 4;
   const miss = { target: first.id, hit: false, round: game.turns.round };
-  imp.recentAttacks = [
+  const recent = [
     miss,
     miss,
     { target: second.id, hit: false, round: game.turns.round },
     { ...miss, hit: true },
   ];
+  imp.memory = { focus: first.id, recent };
   expect(enemyAction(game)).toEqual(attack);
-  imp.recentAttacks[3] = miss;
+  recent[3] = miss;
   expect(enemyAction(game)).toEqual({ type: "attack", tile: second.tile });
   imp.attributes.intelligence = 3;
   expect(enemyAction(game)).toEqual(attack);

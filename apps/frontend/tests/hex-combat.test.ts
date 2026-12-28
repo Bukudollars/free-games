@@ -245,7 +245,7 @@ it.each([
     expect(next.nextWave()).toBeNull();
   }
   // Rest can restore HP to a fallen ally without returning them to the finished battle.
-  const fallen = game.units.filter((u) => game.log.includes(`${u.name} defeated.`));
+  const fallen = game.units.filter((u) => game.messages.includes(`${u.name} defeated.`));
   expect(game.turns.order).toEqual(
     expect.arrayContaining(game.units.filter((u) => !fallen.includes(u))),
   );

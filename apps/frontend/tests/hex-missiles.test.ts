@@ -140,7 +140,7 @@ it("rolls even overkill projectiles and removes every defeated target exactly on
   for (const u of [a, b, c]) {
     expect(u.tile.occupant).toBeNull();
     expect(game.turns.order).not.toContain(u);
-    expect(game.log.filter((line) => line === `${u.name} defeated.`)).toHaveLength(1);
+    expect(game.messages.filter((line) => line === `${u.name} defeated.`)).toHaveLength(1);
   }
   expect(random).toHaveBeenCalledTimes(4);
 });

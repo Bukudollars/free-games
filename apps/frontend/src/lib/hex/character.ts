@@ -1,7 +1,7 @@
 import type { Attributes, ClassId } from "./classes";
 import type { Rules } from "./config";
 import { roster, type Slot } from "./encounters";
-import { enemyMemory } from "./enemy-memory";
+import type { EnemyMemory } from "./enemy-memory";
 import { equipmentAC, resolveEquipment, type SetId } from "./equipment";
 import type { HexTile } from "./hex-grid";
 import type { Effects } from "./status-effects";
@@ -167,8 +167,7 @@ export function character(
     effects: {} as Effects,
     raisedShieldBonus: 0,
     attacks: 0,
-    memory: enemyMemory(),
-    recentAttacks: [] as { target: number; hit: boolean; round: number }[],
+    memory: undefined as EnemyMemory | undefined,
     reactionAvailable: true,
     swings: 0,
   };

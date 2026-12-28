@@ -137,10 +137,10 @@ function snapshot(game: CombatManager) {
           .filter((u) => u.player)
           .map(({ name, level, hpPerLevel, gain }) => ({ name, level, hpPerLevel, gain }))
       : [],
-    log: game.log
+    log: game.messages
       .slice()
       .reverse()
-      .map((text, index) => ({ text, id: game.log.length - index })),
+      .map((text, index) => ({ text, id: game.messages.length - index })),
     moves,
     slots: buildHotbar(game, moves),
   };

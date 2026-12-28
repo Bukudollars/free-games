@@ -3,6 +3,7 @@ import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
 import { formation } from "../src/lib/hex/encounters";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
+import { replayEnemyMemory, serializeEnemyMemory } from "../src/lib/hex/enemy-memory";
 import { seededRandom } from "../src/lib/hex/test-mode";
 
 it("gives repeated monsters separate identities, tiles, rolls and mutable resources", () => {
@@ -185,6 +186,9 @@ it.each([
       }
       const result = wave === 1 ? "Victory" : outcome;
       expect(battle.result).toBe(result);
+      expect(serializeEnemyMemory(battle.units)).toBe("{}");
+      replayEnemyMemory(battle.log, battle.units, battle.wave, battle.config);
+      expect(serializeEnemyMemory(battle.units)).toBe("{}");
       expect(enemies.every((u) => u.hp === 0)).toBe(result === "Victory");
       const earnedLevel = wave === 2 && result === "Victory";
       expect(battle.didLevelUp).toBe(earnedLevel);
