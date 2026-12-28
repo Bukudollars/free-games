@@ -28,4 +28,7 @@ export type ReactionPrompt = {
   type: "reaction";
   reactor: Character;
   opponent: Character;
-} & ({ id: "reactiveStrike" } | { id: "shieldBlock"; damage: number; reductionDie: number });
+} & (
+  | { id: "reactiveStrike"; hit: number; critical: number; min: number; max: number }
+  | { id: "shieldBlock"; damage: number; reductionDie: number }
+);

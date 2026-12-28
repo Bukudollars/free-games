@@ -244,8 +244,12 @@ it.each([
     }
     expect(next.nextWave()).toBeNull();
   }
-  expect(game.turns.order).toEqual(expect.arrayContaining(game.units.filter((u) => u.hp)));
-  for (const unit of game.units.filter((u) => !u.hp)) {
+  // Rest can restore HP to a fallen ally without returning them to the finished battle.
+  const fallen = game.units.filter((u) => game.log.includes(`${u.name} defeated.`));
+  expect(game.turns.order).toEqual(
+    expect.arrayContaining(game.units.filter((u) => !fallen.includes(u))),
+  );
+  for (const unit of fallen) {
     expect(game.turns.order).not.toContain(unit);
     expect(unit.tile.occupant).not.toBe(unit.id);
   }
@@ -544,7 +548,8 @@ it("plans Power Attack from an enemy or a chosen landing and reserves the full c
   while (!game.active.player) game.execute(enemyAction(game));
   const fighter = game.active;
   const brute = game.units[2];
-  const landing = game.grid.tiles[27];
+  const landing = game.approach(brute, 1)?.at(-1);
+  if (!landing) throw Error("Missing approach");
   for (const tile of [brute.tile, landing]) {
     const option = game.tileActions(tile).find((a) => a.type === "approach-power");
     expect(option?.cost).toBe(3);

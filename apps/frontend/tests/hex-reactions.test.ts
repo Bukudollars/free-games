@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { formation } from "../src/lib/hex/encounters";
+import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { applyEffect } from "../src/lib/hex/status-effects";
 import { skirmishRules } from "./hex-fixture";
 
@@ -129,3 +130,75 @@ it("never offers a reaction for a preview, invalid move, or a move within reach"
   expect(ask).not.toHaveBeenCalled();
   expect(random).not.toHaveBeenCalled();
 });
+
+it("an Imp leaves the Fighter for two swings against the Wizard, risking a reaction", () => {
+  const { game, imp, fighter, random } = encounter(0);
+  const wizard = game.units[3];
+  wizard.tile.occupant = null;
+  wizard.tile = game.grid.tiles[96];
+  wizard.tile.occupant = wizard.id;
+  const move = enemyAction(game);
+  expect(move.type).toBe("move");
+  expect(random).not.toHaveBeenCalled();
+  const prompt = vi.fn(() => true);
+  game.execute(move, prompt);
+  expect(prompt).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: "reactiveStrike",
+      reactor: fighter,
+      opponent: imp,
+      hit: 75,
+      critical: 25,
+    }),
+  );
+  expect(fighter.reactionAvailable).toBe(false);
+  expect(imp.ap).toBe(2);
+  expect(enemyAction(game)).toEqual({ type: "attack", tile: wizard.tile });
+});
+
+it("does not abandon a legal attack when movement would consume the last AP", () => {
+  const { game, imp, attack } = encounter();
+  imp.ap = 1;
+  expect(enemyAction(game)).toEqual(attack);
+});
+
+it("weighs extra swings using only visible armor and the equipped shield", () => {
+  const { game, imp, fighter, attack } = encounter();
+  const wizard = game.units[3];
+  wizard.tile.occupant = null;
+  wizard.tile = game.grid.tiles[96];
+  wizard.tile.occupant = wizard.id;
+  imp.speed = 1;
+  const gear = fighter.equipment;
+  if (!gear) throw new Error("Expected fighter equipment");
+  const { armor, shields } = game.config.equipment;
+  gear.armor = armor.scaleMail;
+  gear.shield = undefined;
+  fighter.ac = 30;
+  wizard.ac = 10;
+  expect(enemyAction(game)).toEqual(attack);
+  fighter.raisedShieldBonus = 2;
+  applyEffect(fighter, fighter, "shieldOfFaith", game.config);
+  expect(enemyAction(game)).toEqual(attack);
+  gear.shield = shields.shield;
+  expect(enemyAction(game).type).toBe("move");
+  gear.shield = undefined;
+  gear.armor = armor.chainMail;
+  expect(enemyAction(game).type).toBe("move");
+});
+
+it.each([1, 2, 3, 4, 8])(
+  "uses the current INT score of %i to decide whether to leave reach",
+  (score) => {
+    const { game, imp, attack, random } = encounter();
+    imp.attributes.intelligence = score;
+    if (score < 4) {
+      expect(enemyAction(game)).toEqual(attack);
+      imp.featIds = ["power"];
+      expect(enemyAction(game)).toEqual({ ...attack, type: "power" });
+    } else {
+      expect(enemyAction(game).type).toBe("move");
+    }
+    expect(random).not.toHaveBeenCalled();
+  },
+);

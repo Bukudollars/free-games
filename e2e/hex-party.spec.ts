@@ -3,8 +3,8 @@ import { boardLayout } from "../apps/frontend/src/lib/hex/board";
 import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
 import { launchBattle, openSkirmish } from "./hex-skirmish";
 
-async function launch(page: Page, seed: number) {
-  await openSkirmish(page, seed);
+async function launch(page: Page, seed: number, scenario?: "cleric") {
+  await openSkirmish(page, seed, scenario);
   const id = (key: string) => page.getByTestId(`hex-${key}`);
   await launchBattle(page);
   await expect(id("unit-4")).toBeVisible();
@@ -63,7 +63,7 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  const { id, sheet, member, party, close } = await launch(page, 27);
+  const { id, sheet, member, party, close } = await launch(page, 27, "cleric");
   await id("healing-word").click();
   await party.click();
   await expect(sheet).toContainText("2/10");

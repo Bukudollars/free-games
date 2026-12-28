@@ -20,9 +20,16 @@ Use distinct walkable cells. Each occurrence rolls initiative and owns its tile,
 
 Apply the same validation, action costs, movement, penalties, LOS and cover
 rules to enemies. Never attack through full cover or grant hidden exceptions.
-Monsters use available healing spells on allies at or below half HP, then consider legal feats and offensive spells in definition order before basic attacks. Emergency potion use retains priority.
-Basic melee enemies approach the nearest reachable hostile and attack when
-legal. Support decisions that weigh the following factors.
+Use the acting monster’s current Intelligence score. Emergency potions and healing allies at or below half HP take priority at all scores.
+
+- **INT 1–3**. Use the first legal offensive feat or spell in definition order, then the first legal basic target. Otherwise approach the nearest reachable hero.
+- **INT 4+**. Prioritize available saving-throw spells, then compare expected damage as described below.
+
+Compare one approach per enemy and attack range. Deduct movement AP, then estimate an opening basic attack, compatible feat or supported single-target spell followed by affordable basic attacks. Weight average damage by hit chance plus critical chance, applying estimated AC and successive attack penalties. Prefer shorter paths on ties. Replan after each command. Leaving reach can trigger [Reactive Strike](../../classes/FIGHTER.md#baseline-abilities). If no attack fits, approach the nearest reachable hero.
+
+For attack and cover decisions, estimate AC from equipped armor (or base AC when unarmored) plus the active shield’s equipment bonus. Ignore Dexterity, natural armor, Raise Shield and magical AC bonuses. Apply visible cover separately. Actual attacks and player previews still use full AC.
+
+Tactical considerations include the following.
 
 - Remaining AP, current attack penalty, LOS, target cover and expected damage.
 - Power Attack versus repeated basic attacks and Aimed Shot versus basic shots.

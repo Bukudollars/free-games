@@ -24,3 +24,19 @@ test("Pass keeps Shield Block for the next hit, then a block resumes the enemy t
   await sheet.getByRole("button", { name: "Fighter", exact: true }).click();
   await expect(sheet).toContainText("Reaction · Spent");
 });
+
+test("Reactive Strike interrupts an Imp moving toward the Wizard", async ({ page }) => {
+  await openSkirmish(page, 52);
+  await page.evaluate(async () => {
+    const source = "/tests/hex-fixture.ts";
+    const { installStrikeEncounter } = await import(source);
+    installStrikeEncounter();
+  });
+  await launchBattle(page);
+  const prompt = page.getByRole("dialog", { name: "Reactive Strike" });
+  await expect(prompt).toContainText("75% hit · 25% critical · 5–12 damage");
+  await prompt.getByRole("button", { name: "Use Reactive Strike" }).click();
+  await expect(page.getByTestId("hex-log")).toContainText("Fighter · Reactive Strike → Imp");
+  await expect(page.getByTestId("hex-unit-1")).toHaveCount(0);
+  await expect(page.getByTestId("hex-turn")).toContainText("Wizard");
+});

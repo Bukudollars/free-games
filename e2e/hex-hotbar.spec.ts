@@ -10,7 +10,11 @@ for (const [name, seed, actor, action, target, choice, key, cost] of [
   test(`${name} selects, cancels and confirms from the action bar across desktop and mobile fullscreen`, async ({
     page,
   }) => {
-    await openSkirmish(page, seed);
+    await openSkirmish(
+      page,
+      seed,
+      name === "Cleric" ? "cleric" : name === "Fighter" ? "ranger" : undefined,
+    );
     const id = (key: string) => page.getByTestId(`hex-${key}`);
     const slot = id(action);
     const unit = id(`unit-${actor}`);

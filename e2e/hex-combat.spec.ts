@@ -12,7 +12,7 @@ async function reachIntermission(page: Page) {
     },
     { noWaitAfter: true },
   );
-  await openSkirmish(page, 4480);
+  await openSkirmish(page, 4480, "fighter");
   await launchBattle(page);
   const board = page.getByTestId("hex-board");
   const dialog = page.getByTestId("hex-dialog");
@@ -111,7 +111,16 @@ async function reachIntermission(page: Page) {
   await page.getByTestId("hex-action-approach-divine").click();
   // Let the Brute finish the Fighter to exercise fallen-hero progression.
   await expect(turn).toContainText("Fighter");
-  for (let i = 0; i < 8; i++) await end.click();
+  for (let i = 0; i < 8; i++) {
+    // Give the Brute a reachable follow-up target after the Fighter falls.
+    if (i === 7) {
+      await board.click({ position: position(7, 6) });
+      await page.getByTestId("hex-action-move").click();
+      await page.getByTestId("hex-raiseShield").click();
+      await page.getByTestId("hex-action-raiseShield").click();
+    }
+    await end.click();
+  }
   await expect(fighter).toHaveCount(0);
   await expect(turn).toContainText("Wizard");
   await page.getByTestId("hex-fireBolt").click();
@@ -288,7 +297,7 @@ test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen cha
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await openSkirmish(page, 4480);
+  await openSkirmish(page, 4480, "fighter");
   await launchBattle(page);
   const dialog = page.getByTestId("hex-dialog");
   const board = page.getByTestId("hex-board");
@@ -406,7 +415,7 @@ test("Escape leaves CSS fullscreen before cancelling a Hex Tactics action", asyn
     Object.defineProperty(document, "fullscreenEnabled", { value: false }),
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await openSkirmish(page, 4480);
+  await openSkirmish(page, 4480, "fighter");
   await launchBattle(page);
   const move = page.getByRole("button", { name: "Move", exact: true });
   await expect(move).toHaveAttribute("aria-pressed", "true");
@@ -421,7 +430,7 @@ test("Escape leaves CSS fullscreen before cancelling a Hex Tactics action", asyn
 });
 
 test("Hex Tactics previews and cancels a full approach before committing", async ({ page }) => {
-  await openSkirmish(page, 4480);
+  await openSkirmish(page, 4480, "fighter");
   await launchBattle(page);
   const imp = page.getByTestId("hex-unit-1");
   const fighter = page.getByTestId("hex-unit-0");
@@ -443,7 +452,7 @@ test("Hex Tactics previews and cancels a full approach before committing", async
 });
 
 test("Hex Tactics previews, cancels and confirms Raise Shield", async ({ page }) => {
-  await openSkirmish(page, 4480);
+  await openSkirmish(page, 4480, "fighter");
   await launchBattle(page);
   const fighter = page.getByTestId("hex-unit-0");
   const raiseShield = page.getByTestId("hex-raiseShield");
@@ -473,7 +482,7 @@ test("Hex Tactics previews, cancels and confirms Raise Shield", async ({ page })
 });
 
 test("Hex Tactics previews and spends one potion charge", async ({ page }) => {
-  await openSkirmish(page, 27);
+  await openSkirmish(page, 27, "cleric");
   await launchBattle(page);
   const potion = page.getByTestId("hex-potion");
   await potion.click();
@@ -494,7 +503,7 @@ test("Hex Tactics previews and spends one potion charge", async ({ page }) => {
 });
 
 test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
-  await openSkirmish(page, 10);
+  await openSkirmish(page, 10, "ranger");
   await launchBattle(page);
   await expect(page.getByTestId("hex-turn")).toContainText("Fighter");
   const grid = new HexGrid();
@@ -515,7 +524,7 @@ test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
 });
 
 test("Hex Tactics previews and commits Move to Power Attack", async ({ page }) => {
-  await openSkirmish(page, 10);
+  await openSkirmish(page, 10, "ranger");
   await launchBattle(page);
   const option = page.getByTestId("hex-action-approach-power");
   const basic = page.getByTestId("hex-action-approach");
@@ -635,7 +644,7 @@ test("Hex Tactics previews Magic Missile and spends mana only on confirmation", 
 });
 
 test("Cleric previews, cancels and casts Healing Word without Power Attack", async ({ page }) => {
-  await openSkirmish(page, 27);
+  await openSkirmish(page, 27, "cleric");
   const id = (name: string) => page.getByTestId(`hex-${name}`);
   await launchBattle(page);
   await id("unit-1").click();
@@ -657,7 +666,7 @@ test("Cleric previews, cancels and casts Healing Word without Power Attack", asy
 });
 
 test("Cure Wounds can be cancelled and confirmed on self for two AP", async ({ page }) => {
-  await openSkirmish(page, 27);
+  await openSkirmish(page, 27, "cleric");
   const id = (name: string) => page.getByTestId(`hex-${name}`);
   await launchBattle(page);
   await id("cure-wounds").click();
@@ -681,7 +690,7 @@ test("Cure Wounds can be cancelled and confirmed on self for two AP", async ({ p
 });
 
 test("Cure Wounds approaches an injured ally before casting", async ({ page }) => {
-  await openSkirmish(page, 3);
+  await openSkirmish(page, 3, "ranger");
   const id = (name: string) => page.getByTestId(`hex-${name}`);
   await launchBattle(page);
   await id("cure-wounds").click();
@@ -720,7 +729,7 @@ test("Switching weapons previews, cancels and changes legal attacks", async ({ p
 });
 
 test("Threatened Cleric sees the ranged penalty only on Divine Bolt", async ({ page }) => {
-  await openSkirmish(page, 27);
+  await openSkirmish(page, 27, "cleric");
   const id = (name: string) => page.getByTestId(`hex-${name}`);
   await launchBattle(page);
   await expect(id("threat")).toContainText("−2 to ranged attacks");
@@ -758,7 +767,7 @@ test("the default formation deploys four monsters and includes each in initiativ
 test("Movement explains unreachable tiles, cancels in fullscreen and supports deliberate quick moves", async ({
   page,
 }) => {
-  await openSkirmish(page, 4480);
+  await openSkirmish(page, 4480, "fighter");
   const id = (key: string) => page.getByTestId(`hex-${key}`);
   await launchBattle(page);
   await expect(id("move")).toBeEnabled();
@@ -792,7 +801,7 @@ test("Movement explains unreachable tiles, cancels in fullscreen and supports de
 test("Fullscreen Cancel clears a targeted approach without spending or leaving fullscreen", async ({
   page,
 }) => {
-  await openSkirmish(page, 10);
+  await openSkirmish(page, 10, "ranger");
   const id = (key: string) => page.getByTestId(`hex-${key}`);
   await launchBattle(page);
   await expect(id("power")).toBeEnabled();

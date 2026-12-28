@@ -32,7 +32,7 @@ A martial specialist who fights with sword and shield, a two-handed melee weapon
 
 Reactive Strike and [Shield Block](../FEATS.md#initial-feats) share the same [reaction pool](../COMBAT_RULES.md#reactions).
 
-- Resolve [Reactive Strike](https://2e.aonprd.com/Actions.aspx?ID=2256) before the hostile steps out of reach during a Move. Use the active melee weapon and [off-turn MAP rules](../docs/rules/attacks.md#multiple-attack-penalty). Defeat stops movement. Blink Step and weapon switches do not trigger it.
+- Resolve [Reactive Strike](https://2e.aonprd.com/Actions.aspx?ID=2256) before the hostile steps out of reach during a Move. Use the active melee weapon and [off-turn MAP rules](../docs/rules/attacks.md#multiple-attack-penalty). The prompt shows hit and critical chances and normal damage range. Defeat stops movement. Blink Step and weapon switches do not trigger it.
 - Offer [Shield Block](https://2e.aonprd.com/Feats.aspx?ID=5212) after defenses and before HP loss, including against natural melee attacks. The active shield need not be raised. Damage cannot drop below zero.
 
 ## Recommended Starting Builds

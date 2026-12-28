@@ -973,11 +973,27 @@ export class CombatManager {
             start = unit.tile;
             segment = [];
           }
-          if (
-            foe.player &&
-            !(yield { type: "reaction", id: "reactiveStrike", reactor: foe, opponent: unit })
-          )
-            continue;
+          if (foe.player) {
+            const { hit, critical, min, max } = previewAttack(
+              { ...foe, attacks: 0 },
+              unit,
+              this.config,
+              "attack",
+              0,
+              0,
+            );
+            const use = yield {
+              type: "reaction",
+              id: "reactiveStrike",
+              reactor: foe,
+              opponent: unit,
+              hit,
+              critical,
+              min,
+              max,
+            };
+            if (!use) continue;
+          }
           foe.reactionAvailable = false;
           foe.shelter = undefined;
           const strike = yield* this.strike(

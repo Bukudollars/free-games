@@ -87,6 +87,10 @@ function ReactionDialog({ prompt, answer }: Decision) {
         ) : (
           <>
             Attack {opponent.name} with {reactor.attackLabel} before they leave your reach.
+            <span className="mt-2 block font-semibold">
+              {Math.round(prompt.hit)}% hit · {Math.round(prompt.critical)}% critical · {prompt.min}
+              –{prompt.max} damage
+            </span>
           </>
         )}
       </p>

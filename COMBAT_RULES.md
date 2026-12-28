@@ -24,7 +24,7 @@ design, pending implementation. The Fighter has [reactions](#reactions). Feat se
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
 for full cover and grates for movement blocking without cover. Select an adjacent
 crate or the active unit to Take Cover. Target previews use the same logical
-sight lines and degree calculations as attacks. Advanced tactical AI comparisons remain future work.
+sight lines and degree calculations as attacks. The [enemy AI](docs/rules/encounters.md#enemy-ai) selects tactics by Intelligence.
 
 ## Design Philosophy
 

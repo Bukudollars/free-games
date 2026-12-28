@@ -93,6 +93,7 @@ it("uses class defaults and monster overrides through the ordinary AI and action
     game.execute({ type: "end" });
   const brute = game.active;
   expect(brute).toMatchObject({ player: false, featIds: ["power"], hp: 20 });
+  brute.speed = 0;
   expect(enemyAction(game).type).toBe("power");
   expect(game.execute(enemyAction(game))).toMatchObject({ type: "attack" });
   expect(brute).toMatchObject({ ap: 1, attacks: 2 });
@@ -147,7 +148,7 @@ it("allows classless monsters to heal another copy and share no charges or mana"
 
 it.each([
   [2, "Defeat"],
-  [8, "Victory"],
+  [25, "Victory"],
 ] as const)(
   "deploys two Imps and Brutes per wave with seed %i and handles second-wave %s",
   (seed, outcome) => {

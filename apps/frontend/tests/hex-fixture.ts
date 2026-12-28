@@ -12,8 +12,24 @@ export function skirmishRules() {
 }
 
 // Install only inside a fresh Playwright page before mounting combat.
-export function installSkirmish() {
+export function installSkirmish(scenario?: string) {
   rules.waves = skirmishRules().waves;
+  // Keep the intended hit recipients in range for scripted healing and gear checks.
+  if (scenario === "cleric") {
+    rules.monsters.imp.speed = 1;
+    rules.waves[1][1].cell = [5, 9];
+  }
+  if (scenario === "ranger") {
+    rules.monsters.brute.speed = 1;
+    rules.waves[1][2].cell = [6, 2];
+  }
+  if (scenario === "fighter") {
+    // Keep the Brute focused on the adjacent Fighter through the scripted defeat.
+    rules.monsters.brute.attributes.intelligence = 3;
+    rules.monsters.imp.speed = 1;
+    rules.monsters.brute.speed = 2;
+    rules.waves[2] = formation(["imp", 5, 3], ["brute", 5, 9]);
+  }
 }
 
 // Three separated targets in sight, one beyond range, and a fifth behind the wall.
@@ -41,5 +57,11 @@ export function setMissileRange(range: number) {
 }
 
 export function installReactionEncounter() {
+  rules.monsters.imp.speed = 0;
   rules.waves[1] = formation(["imp", 1, 5], ["brute", 10, 4]);
+}
+
+export function installStrikeEncounter() {
+  rules.waves[1] = formation(["imp", 1, 5], ["brute", 10, 4]);
+  rules.waves[1][3].cell = [0, 8];
 }
