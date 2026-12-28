@@ -168,3 +168,38 @@ it("rechecks Hunt Prey sight on confirmation and clears the mark on defeat", () 
   expect(brute.hp).toBe(0);
   expect(ranger.preyId).toBeUndefined();
 });
+
+it("shifts cover one stage per level before Aimed Shot and full-cover checks", () => {
+  const { game, ranger, brute, middle, rng } = lane();
+  brute.tile.elevation = 1;
+  expect(game.preview(brute)).toMatchObject({ cover: "partial", bonus: 2 });
+  expect(game.preview(brute, "aimed")).toMatchObject({ cover: "partial", ignored: true, bonus: 0 });
+  middle.terrain = low;
+  expect(game.preview(brute, "aimed")).toMatchObject({ cover: "heavy", ignored: false, bonus: 4 });
+  expect(sight(game.grid, brute, ranger, game.config).cover).toBe("none");
+  brute.tile.elevation = 2;
+  expect(game.preview(brute)).toMatchObject({ cover: "full", stats: null });
+  expect(game.targets()).not.toContain(brute);
+  expect(game.execute({ type: "attack", tile: brute.tile })).toBeNull();
+  expect(rng).not.toHaveBeenCalled();
+  middle.terrain = undefined;
+  expect(game.preview(brute)).toMatchObject({ cover: "heavy", bonus: 4 });
+  brute.tile.elevation = 4;
+  expect(game.preview(brute).cover).toBe("full");
+});
+
+it("downgrades even full cover from the proposed and actual high ground", () => {
+  const { game, ranger, brute, middle, near } = lane();
+  middle.terrain = wall;
+  near.elevation = 1;
+  expect(game.preview(brute).cover).toBe("full");
+  expect(game.preview(brute, "attack", near)).toMatchObject({ cover: "heavy", bonus: 4 });
+  expect(game.targets("attack", near)).toContain(brute);
+  ranger.tile.elevation = 2;
+  expect(game.preview(brute)).toMatchObject({ cover: "partial", bonus: 2 });
+  ranger.tile.elevation = 4;
+  expect(game.preview(brute)).toMatchObject({ cover: "none", bonus: 0 });
+  ranger.tile.elevation = 1;
+  expect(game.execute({ type: "attack", tile: brute.tile })).toBeTruthy();
+  expect(game.log.some((entry) => entry.includes("heavy cover +4"))).toBe(true);
+});

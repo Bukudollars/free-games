@@ -121,7 +121,7 @@ function start() {
 
 // Keep the previous HUD visible while Babylon plays a resolved command.
 function snapshot(game: CombatManager) {
-  const moves = game.reachable();
+  const moves = game.reachable(1);
   return {
     active: { ...game.active },
     threats: game.units.map((u) => game.threatPenalty(u)),
@@ -148,7 +148,7 @@ function snapshot(game: CombatManager) {
       .reverse()
       .map((text, index) => ({ text, id: game.messages.length - index })),
     moves,
-    slots: buildHotbar(game, moves),
+    slots: buildHotbar(game),
   };
 }
 export function CombatUI({ close }: { close: () => void }) {
@@ -318,8 +318,10 @@ export function CombatUI({ close }: { close: () => void }) {
       : undefined;
   const route =
     cursor && !allocation && !aiming && !cursor.blocked && cursor.occupant === null
-      ? (game.movePath(cursor) ?? game.travelPath(cursor))
+      ? game.travelPath(cursor)
       : undefined;
+  const routeCost = route?.length && active.speed > 0 ? game.movementAP(route) : undefined;
+  const canMove = routeCost !== undefined && routeCost <= active.ap;
   const castingHex =
     center ?? (coneMode && cursor && selected?.targets?.has(cursor) ? cursor : undefined);
   const direction = center && (menu?.tile ?? cursor);
@@ -352,14 +354,17 @@ export function CombatUI({ close }: { close: () => void }) {
   const pendingCost =
     weaponUnit && canAct
       ? game.config.switchCost
-      : (missilePlan?.cost ?? preview?.cost ?? (castingHex && selected?.targets?.get(castingHex)));
+      : (missilePlan?.cost ??
+        preview?.cost ??
+        (castingHex && selected?.targets?.get(castingHex)) ??
+        (canMove ? routeCost : undefined));
   const spending = (i: number) => i < active.ap && i >= active.ap - (pendingCost ?? 0);
   const path =
     missilePlan?.path ??
     preview?.path ??
     approach?.path ??
     (castingHex ? game.travelPath(castingHex) : null) ??
-    (cursor && moves.has(cursor) ? route : null) ??
+    (canMove ? route : null) ??
     [];
   function missileTarget(tile?: HexTile) {
     return missilePlan?.eligible.find((target) => target.tile === tile);
@@ -421,10 +426,9 @@ export function CombatUI({ close }: { close: () => void }) {
           : "Blocked";
     if (unit) return unit.player && unit !== active && !selected?.targets ? "Occupied" : undefined;
     if (!route) return "No open route";
-    if (route.length > active.speed)
-      return `${route.length} hexes · Limit ${active.speed} per move`;
-    if (!moves.has(tile)) return "Cannot move";
-    return `${route.length} ${route.length === 1 ? "hex" : "hexes"} · ${game.movementAP(route)} AP`;
+    if (routeCost === undefined) return "Cannot move";
+    if (!canMove) return `${route.length} hexes · Needs ${routeCost} AP · ${active.ap} left`;
+    return `${route.length} ${route.length === 1 ? "hex" : "hexes"} · ${routeCost} AP`;
   }
   const localHint = cursor && cursorHint(cursor);
   const statuses = new Map(order.map((u) => [u.id, statusDetails(u, game.config, game.units)]));
@@ -618,9 +622,9 @@ export function CombatUI({ close }: { close: () => void }) {
     setElement(undefined);
     setExtras([]);
     const actions = tile ? boardActions(tile) : [];
-    if (quickMove && !menu && !aiming && tile && moves.has(tile)) {
-      const move = actions.find((action) => action.type === "move");
-      if (move) void resolve(...move.commands);
+    const move = actions.find((action) => action.type === "move");
+    if (quickMove && !menu && !aiming && move?.cost === 1) {
+      void resolve(...move.commands);
       return;
     }
     setMenu(tile && actions.length ? { tile, index: 0 } : undefined);
@@ -658,7 +662,7 @@ export function CombatUI({ close }: { close: () => void }) {
         id === "burningHands" && slot.targets?.has(active.tile)
           ? active.tile
           : id === "move"
-            ? moves.keys().next().value
+            ? (moves.keys().next().value ?? game.reachable().keys().next().value)
             : slot.targets?.keys().next().value,
       );
       canvas.current?.focus({ preventScroll: true });
@@ -717,8 +721,12 @@ export function CombatUI({ close }: { close: () => void }) {
       return center
         ? "Burning Hands · Choose direction · Click any hex to preview"
         : "Burning Hands · Choose a highlighted casting hex, then aim";
-    if (cursor && localHint && !aiming && route?.length && moves.has(cursor))
-      return `Move ${route.length} / ${active.speed} hexes · ${game.movementAP(route)} AP · ${keyboardCursor ? "Shift+Enter" : "Shift+click"} to move`;
+    if (cursor && localHint && !aiming && route?.length && canMove) {
+      const shortcut = keyboardCursor ? "Enter" : "click";
+      if (routeCost > 1)
+        return `Move ${route.length} hexes · ${routeCost} AP · ${keyboardCursor ? "Enter" : "Click"} to preview`;
+      return `Move ${route.length} / ${active.speed} hexes · ${routeCost} AP · Shift+${shortcut} to move`;
+    }
     if (localHint && aiming && selected) return `${selected.name} · ${localHint}`;
     if (localHint) return localHint;
     if (selected?.targets) {
@@ -745,7 +753,7 @@ export function CombatUI({ close }: { close: () => void }) {
     if (mode === "move")
       return path.length
         ? `Move ${path.length} / ${active.speed} hexes · ${game.movementAP(path)} AP`
-        : `Choose a blue hex to move · Range ${active.speed}`;
+        : `Blue hexes cost 1 AP · ${active.speed} hexes per AP · ${active.ap} AP left`;
     return "Choose an action or select a tile";
   }
   const partyPanel = {
@@ -961,7 +969,7 @@ export function CombatUI({ close }: { close: () => void }) {
               <canvas
                 ref={canvas}
                 aria-label="Combat grid"
-                aria-description="Toggle Move off for camera-only controls. Scroll or pinch to zoom, drag to pan. Use + and - to zoom, Shift and arrows to pan, 0 to fit. Use arrows to explore. Enter previews actions. Shift+Enter moves directly to a reachable tile outside ability targeting. Backspace cancels."
+                aria-description="Toggle Move off for camera-only controls. Scroll or pinch to zoom, drag to pan. Use + and - to zoom, Shift and arrows to pan, 0 to fit. Use arrows to explore. Enter previews actions. Confirm Move once for the whole path. Shift+Enter moves directly to a blue one-AP tile outside ability targeting. Backspace cancels."
                 data-testid="hex-board"
                 tabIndex={0}
                 data-pan-only={panOnly || undefined}
@@ -1195,6 +1203,14 @@ export function CombatUI({ close }: { close: () => void }) {
                     top: `clamp(1.5rem, ${point.top * 100}% + ${point.top < 0.32 ? 3.5 : -2.5}rem, 100% - 1.5rem)`,
                   }}
                 >
+                  {cursor &&
+                    (cursor.stairs || cursor.elevation > 0 || active.tile.elevation > 0) && (
+                      <div>
+                        {cursor.stairs
+                          ? `Stairs · Levels ${cursor.elevation}–${cursor.elevation + 1}`
+                          : `Elevation ${cursor.elevation}`}
+                      </div>
+                    )}
                   {localHint}
                 </div>
               )}

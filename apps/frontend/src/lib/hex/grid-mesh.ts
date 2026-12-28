@@ -104,7 +104,8 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
                   : 0.31
                 : 0;
       // Keep open hexes visually distinct from the non-interactive paving.
-      const base = fill ?? (tile.elevation ? "#506771" : "#303e55");
+      const base =
+        fill ?? (tile.elevation > 1 ? "#758576" : tile.elevation ? "#506771" : "#303e55");
       band(step ? palette.hover : base, step || !fill ? 1 : alpha);
       band(base, fill ? alpha : 1);
       band(

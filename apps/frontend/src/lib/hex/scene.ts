@@ -32,7 +32,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   const width = fast ? 640 : /swiftshader|llvmpipe/i.test(engine.getGlInfo().renderer) ? 900 : 1600;
   const camera = new FreeCamera(
     "Tactical",
-    new Vector3(0, layout.center + 25 * 0.84, -25 * layout.elevation),
+    new Vector3(0, layout.center + 25 * layout.depthScale, -25 * layout.elevation),
     scene,
   );
   camera.setTarget(new Vector3(0, layout.center, 0));
@@ -74,7 +74,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     Object.assign(camera, bounds);
     // Keep even the near edge in front of the camera on portrait screens.
     const distance = Math.max(25, height);
-    camera.position.set(0, layout.center + distance * 0.84, -distance * layout.elevation);
+    camera.position.set(
+      0,
+      layout.center + distance * layout.depthScale,
+      -distance * layout.elevation,
+    );
     ground.scaling.x = span * 1.5;
     ground.scaling.z = height * 1.6;
     paving.uScale = ground.scaling.x / (8 * radius);
@@ -131,12 +135,26 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
         piece("Slat", "#65748a", 0.12, height + 0.02, 1.1, x);
     }
   }
-  // Each cliff belongs to the upper tile. Extend access markers onto the
-  // lower hex so they remain visible even on the far side of the terrace.
+  // Build each cliff once, from its upper tile.
   for (const tile of grid.tiles) {
     const height = grid.height(tile);
-    if (!height) continue;
     const { x, z } = grid.world(tile);
+    if (tile.stairs) {
+      const upper = grid.tiles[tile.stairs.upper];
+      const end = grid.world(upper);
+      const steps = new TransformNode("Stairs", scene);
+      steps.position.set(x, height + 0.05 * radius, z);
+      steps.rotation.y = Math.atan2(end.x - x, end.z - z);
+      const depth = (Math.sqrt(3) * radius) / 5;
+      for (let i = 0; i < 5; i++) {
+        const h = ((grid.height(upper) - height) * (i + 1)) / 6;
+        const tread = CreateBox("Stone tread", { width: radius * 0.97, height: h, depth }, scene);
+        tread.parent = steps;
+        tread.position.set(0, h / 2, (i - 2) * depth);
+        tread.material = paint(i % 2 ? "#4b978e" : "#82d6ba");
+      }
+    }
+    if (!height) continue;
     const stone = CreateCylinder(
       "Terrace",
       { height, diameter: 2 * radius, tessellation: 6 },
@@ -149,6 +167,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
       const rise = height - grid.height(low);
       if (rise <= 0) continue;
       const kind = crossing(tile, low);
+      if (!kind) continue;
       const end = grid.world(low);
       const yaw = Math.atan2(end.x - x, end.z - z);
       const edge = new TransformNode("Cliff edge", scene);
@@ -177,19 +196,19 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
         bar("#b87861", 0.96, 0.095, 0, -0.055, 0);
         continue;
       }
-      const pitch = Math.atan2(rise, 0.65 * radius);
-      const length = Math.hypot(0.65, rise / radius);
-      if (kind === "ramp") bar("#488f82", 0.76, length, 0, 0.325, rise / 2, pitch);
+      // Both rails and every rung sit in the same vertical plane.
+      const offset = 0.06;
+      const pitch = Math.PI / 2;
+      const intervals = Math.round(rise / (Math.sqrt(3) * radius)) * 6;
       for (const side of [-0.32, 0.32])
-        bar(kind === "ramp" ? "#88ebcc" : "#ffbe62", 0.075, length, side, 0.325, rise / 2, pitch);
-      if (kind === "ladder")
-        for (const t of [0, 0.25, 0.5, 0.75, 1])
-          bar("#ffce78", 0.67, 0.07, 0, t * 0.65, t * rise, pitch);
+        bar("#ffbe62", 0.075, rise / radius + 0.16, side, offset, rise / 2 - 0.08 * radius, pitch);
+      for (let i = 0; i <= intervals; i++)
+        bar("#ffce78", 0.67, 0.07, 0, offset, (rise * i) / intervals, pitch);
     }
   }
   function position(tile: HexTile) {
     const { x, z } = grid.world(tile);
-    return new Vector3(x, grid.height(tile) + 0.05 * radius, z);
+    return new Vector3(x, grid.surfaceHeight(tile) + 0.05 * radius, z);
   }
   // Reserve one independent rig per simultaneous instance, reusing it across waves.
   const slots = [
@@ -355,6 +374,15 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
             origin,
             position(event.type === "attack" && event.direction ? event.direction : event.to),
           ];
+    const climb =
+      event.type === "move"
+        ? event.path.map((tile, i) => {
+            const previous = i ? event.path[i - 1] : event.from;
+            return crossing(previous, tile) === "ladder"
+              ? Math.abs(previous.elevation - tile.elevation)
+              : 0;
+          })
+        : [];
     const spell =
       event.type === "attack" && event.spellId ? config.spells[event.spellId] : undefined;
     const attack = spell
@@ -372,7 +400,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
         : [];
     const duration =
       event.type === "move"
-        ? event.path.length * 220
+        ? climb.reduce((time, levels) => time + 220 + levels * 300, 0)
         : event.type === "heal" || event.type === "support"
           ? 1500
           : impact + (hits.some((hit) => hit.dead) ? 1020 : 600);
@@ -385,14 +413,28 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
         const elapsed = fast || reduced.matches ? duration : Math.max(0, now - start);
         const progress = Math.min(1, elapsed / duration);
         if (event.type === "move") {
-          const step = progress * (route.length - 1);
-          const i = Math.min(route.length - 2, Math.floor(step));
+          let local = progress * duration;
+          let i = 0;
+          while (i < climb.length - 1 && local >= 220 + climb[i] * 300) {
+            local -= 220 + climb[i] * 300;
+            i++;
+          }
           const a = route[i],
             b = route[i + 1];
-          Vector3.LerpToRef(a, b, step - i, body.position);
+          const vertical = climb[i] * 300;
+          if (vertical) {
+            // Approach the ladder from either landing, climb, then step off.
+            const edge = 0.5 + (a.y > b.y ? 1 : -1) * 0.15;
+            const horizontal =
+              edge * Math.min(1, local / 110) +
+              (1 - edge) * Math.max(0, (local - 110 - vertical) / 110);
+            Vector3.LerpToRef(a, b, horizontal, body.position);
+            body.position.y =
+              a.y + (b.y - a.y) * Math.max(0, Math.min(1, (local - 110) / vertical));
+          } else Vector3.LerpToRef(a, b, local / 220, body.position);
           const yaw = Math.atan2(a.x - b.x, a.z - b.z);
           const previous = i ? Math.atan2(route[i - 1].x - a.x, route[i - 1].z - a.z) : startAngle;
-          body.rotation.y = turn(previous, yaw, (step - i) * 3);
+          body.rotation.y = turn(previous, yaw, (local / 220) * 3);
         } else if (event.type === "heal" || event.type === "support") {
           if (actor !== event.target)
             body.rotation.y = turn(

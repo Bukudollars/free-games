@@ -35,9 +35,13 @@ export function boardLayout(
   view = fullBoard,
   viewport?: { width: number; height: number },
 ) {
-  const heights = [...new Set(grid.tiles.map((tile) => grid.height(tile)))].sort((a, b) => b - a);
+  const heights = [...new Set(grid.tiles.map((tile) => grid.surfaceHeight(tile)))].sort(
+    (a, b) => b - a,
+  );
+  // Keep the centers of the next row visible behind a one-level cliff.
+  const depthScale = 0.91;
   const fitWidth = grid.width + grid.radius * 1.2;
-  const fitHeight = (grid.depth + grid.radius * 1.7) * 0.84;
+  const fitHeight = (grid.depth + grid.radius * 1.7) * depthScale;
   // Leave the right-hand controls over the plaza, outside the fitted grid.
   const gutter = viewport ? Math.min(44, viewport.width * 0.2) : 0;
   const scale = viewport
@@ -46,7 +50,7 @@ export function boardLayout(
   const width = viewport ? viewport.width / scale : fitWidth;
   const height = viewport ? viewport.height / scale : fitHeight;
   const center = grid.radius * 0.36;
-  const elevation = Math.sqrt(1 - 0.84 ** 2);
+  const elevation = Math.sqrt(1 - depthScale ** 2);
   const w = width / view.zoom;
   const h = height / view.zoom;
   // At extreme aspect ratios a zoomed viewport could otherwise show only paving.
@@ -58,22 +62,23 @@ export function boardLayout(
     width,
     height,
     center,
+    depthScale,
     elevation,
     bounds: { orthoLeft: left, orthoRight: left + w, orthoTop: top, orthoBottom: top - h },
     project(tile: HexTile) {
       const { x, z } = grid.world(tile);
       return {
         left: (x - left) / w,
-        top: (top - z * 0.84 + (center - grid.height(tile)) * elevation) / h,
+        top: (top - z * depthScale + (center - grid.surfaceHeight(tile)) * elevation) / h,
       };
     },
     pick(x: number, y: number) {
       for (const level of heights) {
         const tile = grid.fromWorld(
           left + x * w,
-          (top - y * h + (center - level) * elevation) / 0.84,
+          (top - y * h + (center - level) * elevation) / depthScale,
         );
-        if (tile && grid.height(tile) === level) return tile;
+        if (tile && grid.surfaceHeight(tile) === level) return tile;
       }
     },
   };

@@ -2,7 +2,7 @@
 
 ## Combat Presentation
 
-Use Babylon.js for 3D rendering and GLB character models.
+Use Babylon.js for 3D rendering and GLB character models. Each elevation level rises one hex width (flat to flat). Ladders stand vertically against the cliff face.
 
 Support the animation mappings `Idle`, `Walk`, `Attack1`, `Attack2`, `Hit`, and `Death`.
 
@@ -30,7 +30,7 @@ Attach active equipment to appropriate Babylon.js GLB hand bones or attachment p
 - Yellow — Selected character.
 - Blue — Keep all tiles reachable with 1 AP highlighted while the player can move outside camera-only mode, including during targeting, action previews and after cancellation. Path highlights take priority.
 - Red — Valid attack targets.
-- Display a movement path preview before confirmation.
+- Preview the full path and total AP cost on hover or keyboard focus, including destinations beyond the blue area. Select a destination to open the action menu. Confirm Move once to travel the entire route. Shift+click and Shift+Enter bypass confirmation only for blue 1 AP moves. Show required and remaining AP for unaffordable routes.
 - Right-click or Escape cancels the current selection.
 
 ## Combat Interface

@@ -193,18 +193,6 @@ export class CombatManager {
     const { columns, rows, radius, blocked } = config;
     this.grid = new HexGrid(columns, rows, radius);
     this.paths = new Pathfinder(this.grid);
-    for (const [cell, level] of config.relief.levels) {
-      const tile = this.grid.cell(...cell);
-      if (tile) tile.elevation = level;
-    }
-    for (const [a, b, kind] of config.relief.edges) {
-      const tile = this.grid.cell(...a),
-        next = this.grid.cell(...b);
-      if (tile && next && distance(tile, next) === 1) {
-        tile.crossings ??= new Map();
-        tile.crossings.set(next.id, kind);
-      }
-    }
     this.record("wave", `Wave ${wave} of 2`);
     for (const [column, row] of blocked) {
       const tile = this.grid.cell(column, row);
@@ -213,6 +201,7 @@ export class CombatManager {
         tile.terrain = config.terrain[`${column},${row}`];
       }
     }
+    this.grid.applyRelief(config.relief);
     const slots = roster(config, wave);
     this.units = slots.map((slot, id) => {
       const [col, row] = slot.spawn.cell;
@@ -342,13 +331,10 @@ export class CombatManager {
     return cost;
   }
   movePath(tile: HexTile) {
-    const actor = this.active;
     const path = this.travelPath(tile);
-    if (!path?.length) return;
-    if (path.length <= actor.speed && this.movementAP(path) <= actor.ap) return path;
-    // A cheaper multi-Move detour can exceed the step limit for a single Move.
-    if (distance(actor.tile, tile) > actor.speed) return;
-    return this.paths.routes(actor.tile, actor.speed, actor.ap - this.config.moveCost).get(tile);
+    return path?.length && this.active.speed > 0 && this.movementAP(path) <= this.active.ap
+      ? path
+      : undefined;
   }
   travelPath(tile: HexTile) {
     return this.paths.path(
@@ -359,13 +345,11 @@ export class CombatManager {
       this.active.speed / this.config.moveCost,
     );
   }
-  reachable() {
-    if (this.result || this.active.ap < this.config.moveCost) return new Map<HexTile, number>();
-    return this.paths.reachable(
-      this.active.tile,
-      this.active.speed,
-      this.active.ap - this.config.moveCost,
-    );
+  // The blue overlay and AI step selection are bounded to one stride.
+  reachable(limit = this.active.ap) {
+    const ap = Math.min(limit, this.active.ap);
+    if (this.result || ap < this.config.moveCost) return new Map<HexTile, number>();
+    return this.paths.reachable(this.active.tile, this.active.speed, ap - this.config.moveCost);
   }
   // Both targeting and execution use the same ability requirements.
   private abilities(): TargetedAbility[] {
@@ -812,7 +796,6 @@ export class CombatManager {
   tileActions(tile: HexTile): TileAction[] {
     const actor = this.active;
     if (this.result || !actor.player || this.grid.tiles[tile.id] !== tile) return [];
-    const { moveCost } = this.config;
     const shelters = this.coverSources().map(
       (source): TileAction => ({
         type: "cover",
@@ -867,7 +850,7 @@ export class CombatManager {
     };
     if (!occupant) {
       const path = route(0);
-      if (!path?.length || path.length > actor.speed || moveCost > actor.ap) return [];
+      if (!path?.length) return [];
       choices.push({
         type: "move",
         cost: this.movementAP(path),
@@ -1135,20 +1118,21 @@ export class CombatManager {
     } else if (command.type === "move") {
       if (unit.ap < moveCost || this.grid.tiles[command.tile.id] !== command.tile) return null;
       const path = this.movePath(command.tile);
-      if (!path?.length || path.length > unit.speed) return null;
+      if (!path) return null;
       unit.shelter = undefined;
-      unit.ap -= moveCost;
       let start = from;
       let segment: HexTile[] = [];
       let steps = 0;
       for (const next of path) {
+        // Validate the whole trip first, but charge only strides actually begun.
+        if (steps % unit.speed === 0) unit.ap -= moveCost;
         for (const foe of this.turns.order) {
           if (
             foe.player === unit.player ||
             !canReact(foe, "reactiveStrike") ||
             distance(foe.tile, unit.tile) !== 1 ||
             distance(foe.tile, next) <= foe.range ||
-            !visible(this.grid, foe.tile, unit.tile)
+            sight(this.grid, foe, unit, this.config).cover === "full"
           )
             continue;
           if (segment.length) {

@@ -1,4 +1,4 @@
-import { rules } from "./config";
+import { type Rules, rules } from "./config";
 import type { Terrain } from "./cover";
 export interface Axial {
   q: number;
@@ -6,16 +6,23 @@ export interface Axial {
 }
 export interface HexTile extends Axial {
   id: number;
-  elevation?: number;
+  elevation: number;
+  stairs?: { lower: number; upper: number };
   crossings?: Map<number, Crossing>;
   blocked: boolean;
   terrain?: Terrain;
   solidEdges?: number[];
   occupant: number | null;
 }
-export type Crossing = "wall" | "ladder" | "ramp";
+export type Crossing = "wall" | "ladder";
 export function crossing(a: HexTile, b: HexTile): Crossing | undefined {
-  if ((a.elevation ?? 0) === (b.elevation ?? 0)) return;
+  // A stair is a channel, including on the side facing level ground.
+  if (a.stairs || b.stairs) {
+    const stair = a.stairs ?? b.stairs;
+    const other = a.stairs ? b : a;
+    return stair && (other.id === stair.lower || other.id === stair.upper) ? undefined : "wall";
+  }
+  if (a.elevation === b.elevation) return;
   return a.crossings?.get(b.id) ?? b.crossings?.get(a.id) ?? "wall";
 }
 export const directions = [
@@ -53,10 +60,55 @@ export class HexGrid {
           q: col - Math.floor(r / 2),
           r,
           id: this.tiles.length,
+          elevation: 0,
           blocked: false,
           occupant: null,
         });
       }
+  }
+  applyRelief(relief: Rules["relief"]) {
+    for (const [cell, level] of relief.levels) {
+      const tile = this.cell(...cell);
+      if (!Number.isSafeInteger(level) || level < 0)
+        throw Error("Elevation must be a non-negative integer.");
+      if (tile) tile.elevation = level;
+    }
+    for (const [bottom, step, top] of relief.stairs) {
+      const lower = this.cell(...bottom),
+        tile = this.cell(...step),
+        upper = this.cell(...top);
+      if (!tile || !lower || !upper) continue;
+      if (
+        tile.blocked ||
+        lower.blocked ||
+        upper.blocked ||
+        tile.stairs ||
+        lower.stairs ||
+        upper.stairs ||
+        distance(tile, lower) !== 1 ||
+        distance(tile, upper) !== 1 ||
+        lower.q + upper.q !== 2 * tile.q ||
+        lower.r + upper.r !== 2 * tile.r ||
+        upper.elevation !== lower.elevation + 1
+      )
+        throw Error("Stairs require opposite open landings one level apart.");
+      tile.elevation = lower.elevation;
+      tile.stairs = { lower: lower.id, upper: upper.id };
+    }
+    for (const [a, b, kind] of relief.edges) {
+      const tile = this.cell(...a),
+        next = this.cell(...b);
+      if (!tile || !next) continue;
+      if (
+        distance(tile, next) !== 1 ||
+        tile.stairs ||
+        next.stairs ||
+        tile.elevation === next.elevation
+      )
+        throw Error("A cliff edge must join adjacent, non-stair tiles at different levels.");
+      tile.crossings ??= new Map();
+      tile.crossings.set(next.id, kind);
+    }
   }
   at(q: number, r: number): HexTile | undefined {
     const col = q + Math.floor(r / 2);
@@ -75,7 +127,12 @@ export class HexGrid {
     return result;
   }
   height(tile: HexTile) {
-    return (tile.elevation ?? 0) * this.radius * 0.6;
+    return tile.elevation * this.radius * Math.sqrt(3);
+  }
+  surfaceHeight(tile: HexTile) {
+    return tile.stairs
+      ? (this.height(tile) + this.height(this.tiles[tile.stairs.upper])) / 2
+      : this.height(tile);
   }
   world({ q, r }: Axial) {
     return {

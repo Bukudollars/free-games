@@ -113,15 +113,32 @@ it("matches A* to bounded movement costs and rejects illegal actions without spe
     expect(path?.every(walkable)).toBe(true);
     expect(cost).toBeLessThanOrEqual(6);
   }
-  for (const tile of [
-    game.units[1].tile,
-    game.grid.tiles[8 * game.grid.columns + 7],
-    game.grid.tiles[game.grid.tiles.length - 1],
-  ]) {
+  for (const tile of [game.units[1].tile, game.grid.tiles[8 * game.grid.columns + 7]]) {
     expect(game.execute({ type: "move", tile })).toBeNull();
     expect(game.execute({ type: "attack", tile })).toBeNull();
   }
   expect(fighter.ap).toBe(3);
+});
+
+it("validates a three-AP route before moving and keeps the blue range to one AP", () => {
+  const game = new CombatManager(seededRandom(1337));
+  const actor = game.active;
+  const start = actor.tile;
+  const tile = game.grid.tiles[game.grid.tiles.length - 1];
+  expect(game.reachable(1).has(tile)).toBe(false);
+  actor.ap = 2;
+  expect(game.tileActions(tile)).toEqual([]);
+  expect(game.execute({ type: "move", tile })).toBeNull();
+  expect(actor.tile).toBe(start);
+  expect(actor.ap).toBe(2);
+  actor.ap = 3;
+  const move = game.tileActions(tile).find((option) => option.type === "move");
+  expect(move?.cost).toBe(3);
+  expect(move?.commands).toEqual([{ type: "move", tile }]);
+  expect(game.execute({ type: "move", tile })).toMatchObject({ type: "move", path: move?.path });
+  expect(actor.tile).toBe(tile);
+  expect(actor.ap).toBe(0);
+  expect(game.active).not.toBe(actor);
 });
 
 it("applies degree thresholds, natural shifts, minimum and doubled damage", () => {
@@ -767,7 +784,7 @@ it("fits the expanded battlefield and connects each open flank to the party", ()
   }
 });
 
-it.each(["wall", "ramp", "ladder"] as const)("resolves a %s in either direction", (kind) => {
+it.each(["wall", "ladder"] as const)("resolves a %s in either direction", (kind) => {
   const config = skirmishRules();
   config.relief.levels.push([[3, 5], 1]);
   config.relief.edges.push([[3, 5], [2, 5], kind]);
@@ -781,8 +798,8 @@ it.each(["wall", "ramp", "ladder"] as const)("resolves a %s in either direction"
   expect(layout.pick(spot.left, spot.top)).toBe(high);
   expect(game.paths.path(high, start, 0, (t) => t === start)).toBeNull(); // occupied
   actor.ap = 1;
-  expect(game.reachable().has(high)).toBe(kind === "ramp");
-  if (kind !== "ramp") expect(game.execute({ type: "move", tile: high })).toBeNull();
+  expect(game.reachable().has(high)).toBe(false);
+  expect(game.execute({ type: "move", tile: high })).toBeNull();
   expect(actor.ap).toBe(1);
   actor.ap = 3;
   const cost = kind === "ladder" ? 2 : 1;
@@ -799,6 +816,28 @@ it.each(["wall", "ramp", "ladder"] as const)("resolves a %s in either direction"
   actor.ap = 3;
   expect(game.execute({ type: "move", tile: start })).toBeTruthy();
   expect(actor.ap).toBe(3 - cost);
+});
+
+it("charges one ladder AP for a two-level cliff in either direction", () => {
+  const config = skirmishRules();
+  config.relief.levels.push([[3, 5], 2]);
+  config.relief.edges.push([[2, 5], [3, 5], "ladder"]);
+  const game = new CombatManager(seededRandom(1337), config);
+  const start = game.active.tile,
+    summit = game.grid.cell(3, 5);
+  if (!summit) throw Error("Missing summit");
+  expect(game.grid.height(summit)).toBeCloseTo(2 * Math.sqrt(3) * game.grid.radius);
+  for (const tile of [summit, start]) {
+    game.active.ap = 3;
+    expect(game.reachable(1).has(tile)).toBe(false);
+    expect(game.movePath(tile)).toEqual([tile]);
+    expect(game.tileActions(tile)).toContainEqual(
+      expect.objectContaining({ type: "move", cost: 2 }),
+    );
+    expect(game.execute({ type: "move", tile })).toBeTruthy();
+    expect(game.active.ap).toBe(1);
+    expect(game.active.tile).toBe(tile);
+  }
 });
 
 it("budgets each ladder and prefers a cheaper ramp detour", () => {
@@ -818,11 +857,54 @@ it("budgets each ladder and prefers a cheaper ramp detour", () => {
   );
   expect(game.execute({ type: "move", tile: destination })).toBeTruthy();
   expect(actor.ap).toBe(0);
-  config.relief.edges.push([[3, 6], [2, 6], "ramp"]);
+  config.relief.levels[1][1] = 1;
+  config.relief.edges.pop();
+  config.relief.stairs.push([
+    [1, 6],
+    [2, 6],
+    [3, 6],
+  ]);
   const detour = new CombatManager(seededRandom(1337), config);
   const landing = detour.grid.cell(3, 6);
   if (!landing) throw Error("Missing upper landing");
   expect(detour.tileActions(landing)).toContainEqual(
     expect.objectContaining({ type: "move", cost: 1 }),
   );
+});
+
+it("uses a full stair hex with exactly two reversible approaches", () => {
+  const config = skirmishRules();
+  config.blocked = [];
+  config.relief.levels.push([[4, 5], 1]);
+  config.relief.stairs.push([
+    [2, 5],
+    [3, 5],
+    [4, 5],
+  ]);
+  const game = new CombatManager(seededRandom(1337), config);
+  const start = game.active.tile;
+  const step = game.grid.cell(3, 5),
+    upper = game.grid.cell(4, 5);
+  if (!step || !upper) throw Error("Missing stairs");
+  expect(game.movePath(upper)).toEqual([step, upper]);
+  expect(game.execute({ type: "move", tile: step })).toBeTruthy();
+  expect(game.active.ap).toBe(2);
+  expect(step.elevation).toBe(0);
+  expect(new Set(game.paths.reachable(step, 1).keys())).toEqual(new Set([start, upper]));
+  for (const side of game.grid.neighbors(step)) {
+    if (side === upper || side === start) continue;
+    expect(game.paths.path(step, side)?.length).not.toBe(1);
+  }
+  expect(game.execute({ type: "move", tile: upper })).toBeTruthy();
+  expect(game.movePath(start)).toEqual([step, start]);
+  for (const side of game.grid.neighbors(step)) {
+    if (side === upper || side === start) continue;
+    expect(game.paths.reachable(side, 1).has(step)).toBe(false);
+  }
+});
+
+it.each([-1, 0.5])("rejects invalid elevation %s", (level) => {
+  const config = skirmishRules();
+  config.relief.levels.push([[0, 0], level]);
+  expect(() => new CombatManager(seededRandom(1337), config)).toThrow(/Elevation/);
 });

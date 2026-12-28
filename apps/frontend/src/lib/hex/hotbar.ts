@@ -56,7 +56,7 @@ export function buildHotbar(game: CombatManager, moves = game.reachable()) {
     name: "Move",
     group: "maneuver",
     ap: rules.moveCost,
-    detail: `Move up to ${actor.speed} hexes`,
+    detail: `${actor.speed} hexes per Move · Up to ${Math.floor(actor.ap / rules.moveCost) * actor.speed} hexes this turn`,
     reason: moves.size ? undefined : "No reachable hex",
   });
   targeted("attack", {

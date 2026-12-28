@@ -23,10 +23,11 @@ type Cell = [number, number];
 interface Relief {
   levels: [Cell, number][];
   edges: [Cell, Cell, Crossing][];
+  stairs: [lower: Cell, step: Cell, upper: Cell][];
 }
 function arena(columns: number, rows: number, terrain: Record<string, Terrain>) {
   const blocked = Object.keys(terrain).map((key) => key.split(",").map(Number));
-  const relief: Relief = { levels: [], edges: [] };
+  const relief: Relief = { levels: [], edges: [], stairs: [] };
   return { columns, rows, terrain, blocked, relief };
 }
 
@@ -84,14 +85,38 @@ const battlefield = arena(
   },
 );
 // Northern terrace. Unmarked drops form cliffs.
+battlefield.relief.stairs.push(
+  [
+    [8, 13],
+    [8, 14],
+    [7, 15],
+  ],
+  [
+    [13, 16],
+    [12, 16],
+    [11, 16],
+  ],
+  [
+    [11, 18],
+    [10, 17],
+    [10, 16],
+  ],
+  [
+    [7, 15],
+    [8, 15],
+    [9, 15],
+  ],
+);
 for (let row = 14; row <= 17; row++)
-  for (let col = 7; col <= 12; col++) battlefield.relief.levels.push([[col, row], 1]);
+  for (let col = 7; col <= 12; col++) {
+    if (battlefield.relief.stairs.some(([, [x, y]]) => x === col && y === row)) continue;
+    const summit = ((col === 9 || col === 10) && row === 15) || (col === 10 && row === 14);
+    battlefield.relief.levels.push([[col, row], summit ? 2 : 1]);
+  }
 battlefield.relief.edges.push(
-  [[8, 14], [8, 13], "ramp"],
-  [[11, 14], [10, 13], "ladder"],
+  [[10, 14], [9, 13], "ladder"],
   [[7, 16], [6, 16], "ladder"],
-  [[12, 16], [13, 16], "ramp"],
-  [[10, 17], [11, 18], "ramp"],
+  [[10, 15], [10, 16], "ladder"],
 );
 export const rules = {
   ai: aiDefaults,

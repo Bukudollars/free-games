@@ -33,7 +33,7 @@ rate must never affect results.
 2. Evaluate terrain, obstacles, directional barriers and living occupants.
    Exclude the source and target hexes from intervening character checks.
    Evaluate crossed edges when using edge-based cover.
-3. Return full cover immediately for any solid obstruction blocking the line.
+3. Use full base cover for any solid obstruction blocking the line.
    Otherwise retain the strongest applicable cover, including its source
    and direction for Take Cover.
 
@@ -54,7 +54,15 @@ farther obstacles. Heavy terrain does not qualify automatically.
 
 Recalculate cover for each attacker and target, including after movement or
 terrain changes. Apply identical rules to both sides. Use the strongest
-applicable source only. Full cover takes precedence over all modifiers.
+applicable source only. After terrain, intervening characters and Take Cover,
+shift the defender’s cover by **defender elevation − attacker elevation** for
+hostile direct attacks. Use the proposed attack hex for previews. Each level
+moves one stage along **none → partial → heavy → full**, stopping at either end.
+For example, two levels uphill turn none into heavy. Shooting one level downhill
+turns full into heavy, even across a solid obstacle. Only the final full stage
+blocks targeting. Apply melee and feat exceptions to the resulting stage.
+This elevation rule extends the [cover reference](https://2e.aonprd.com/Rules.aspx?ID=2372).
+Area geometry and non-attack visibility still use physical barriers.
 
 | Cover Type | Basic Ranged Attack | Aimed Shot         |
 | ---------- | ------------------- | ------------------ |
@@ -72,7 +80,7 @@ Defeated characters provide none. Large rocks, thick trunks, substantial
 barricades and partially exposed building corners can give heavy cover.
 
 Solid walls, closed doors, solid buildings, sight-blocking cliffs and explicit
-LOS blockers give full cover. Reject direct targeting, including ranged shots
+LOS blockers give full base cover. If it remains full, reject direct targeting, including ranged shots
 and melee through solid barriers, before rolling. No accuracy bonus or critical
 success bypasses full cover.
 

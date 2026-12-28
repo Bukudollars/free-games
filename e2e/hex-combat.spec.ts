@@ -777,7 +777,7 @@ test("the default formation deploys four monsters and includes each in initiativ
   await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/2 of 3 AP/);
 });
 
-test("Movement explains unreachable tiles, cancels in fullscreen and supports deliberate quick moves", async ({
+test("Move previews the full route and spends the remaining two AP with one confirmation", async ({
   page,
 }) => {
   await openSkirmish(page, 4480, "fighter");
@@ -795,8 +795,9 @@ test("Movement explains unreachable tiles, cancels in fullscreen and supports de
     const p = boardLayout(grid, undefined, bounds).project(tile);
     return { x: p.left * bounds.width, y: p.top * bounds.height };
   }
-  await board.click({ position: await position(11, 0), modifiers: ["Shift"] });
-  await expect(id("cursor")).toContainText("Limit 6");
+  const far = await position(11, 0);
+  await board.hover({ position: far });
+  await expect(id("cursor")).toContainText("2 AP");
   const first = await position(7, 6);
   await board.hover({ position: first });
   await expect(id("cursor")).toHaveText("6 hexes · 1 AP");
@@ -808,6 +809,18 @@ test("Movement explains unreachable tiles, cancels in fullscreen and supports de
   await expect(id("unit-0")).toHaveAccessibleName(/3 of 3 AP/);
   await board.click({ position: first, modifiers: ["Shift"] });
   await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
+  await board.hover({ position: far });
+  await expect(id("cursor")).toContainText("2 AP");
+  await expect(id("unit-0").locator("[data-cost=true]")).toHaveCount(2);
+  await board.click({ position: far });
+  await expect(id("action-move")).toContainText("2 AP");
+  await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
+  await page.keyboard.press("Backspace");
+  await expect(id("action-move")).toHaveCount(0);
+  await expect(id("unit-0")).toHaveAccessibleName(/2 of 3 AP/);
+  await board.click({ position: far });
+  await id("action-move").click();
+  await expect(id("unit-0")).toHaveAccessibleName(/0 of 3 AP/);
   await expect(id("action-move")).toHaveCount(0);
 });
 

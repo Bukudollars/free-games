@@ -4,7 +4,8 @@ import type { Rules } from "./config";
 import { isFeat } from "./feats";
 import { type Axial, distance, type HexGrid, type HexTile } from "./hex-grid";
 
-export type Cover = "none" | "partial" | "heavy" | "full";
+const stages = ["none", "partial", "heavy", "full"] as const;
+export type Cover = (typeof stages)[number];
 export interface Terrain {
   cover: Cover;
   height: number;
@@ -102,21 +103,31 @@ export function sight(
   let cover: Cover = "none";
   let source: HexTile | undefined;
   const wall = barrier(hits);
-  if (wall) return { cover: "full" as const, source: wall, bonus: 0, ignored: false };
-  for (const { tile } of hits) {
-    if (tile === from || tile === to) continue;
-    const terrain = tile.terrain;
-    const low = terrain?.cover === "partial" && !(terrain.fireOver && distance(from, tile) === 1);
-    if (terrain?.cover === "heavy" || (low && tile === protectedBy)) {
-      cover = "heavy";
-      source = tile;
-    } else if (
-      cover === "none" &&
-      (low || (tile.occupant !== null && tile.occupant !== attacker.id))
-    ) {
-      cover = "partial";
-      source = tile;
+  if (wall) {
+    cover = "full";
+    source = wall;
+  } else {
+    for (const { tile } of hits) {
+      if (tile === from || tile === to) continue;
+      const terrain = tile.terrain;
+      const low = terrain?.cover === "partial" && !(terrain.fireOver && distance(from, tile) === 1);
+      if (terrain?.cover === "heavy" || (low && tile === protectedBy)) {
+        cover = "heavy";
+        source = tile;
+      } else if (
+        cover === "none" &&
+        (low || (tile.occupant !== null && tile.occupant !== attacker.id))
+      ) {
+        cover = "partial";
+        source = tile;
+      }
     }
+  }
+  // Shift the strongest base cover once, using the proposed attack position.
+  if (attacker.player !== target.player) {
+    const stage = stages.indexOf(cover) + to.elevation - from.elevation;
+    cover = stages[Math.max(0, Math.min(stages.length - 1, stage))];
+    if (cover === "none") source = undefined;
   }
   const feat = isFeat(ability) ? config.feats[ability] : undefined;
   const ignored = cover === "partial" && !!feat?.ignoresPartialCover;
@@ -124,6 +135,7 @@ export function sight(
     ability === "shockingGrasp" ||
     ability === "inflictWounds" ||
     (ability === "attack" ? attacker.attack === "melee" : feat?.weapon === "melee");
-  const bonus = ignored || melee || cover === "none" ? 0 : config.coverBonus[cover];
+  const bonus =
+    ignored || melee || cover === "none" || cover === "full" ? 0 : config.coverBonus[cover];
   return { cover, source, bonus, ignored };
 }

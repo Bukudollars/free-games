@@ -2,12 +2,13 @@
 
 ## Movement
 
-- Unequal elevations have a shared, two-way boundary. Unmarked drops and rust-colored walls block movement. Mint ramps cost one normal step. Gold ladders cost one step and **1 additional AP per crossing**, up or down. Unlike [Climb](https://2e.aonprd.com/Actions.aspx?ID=2374), ladders require no check. Elevation leaves hex range, cover and sight unchanged.
-
+- Each hex has an integer elevation starting at 0. Elevation changes [directional cover](cover.md#directional-cover) and leaves hex range unchanged.
+- A mint staircase occupies one hex between opposite landings one level apart. Enter or leave only through those two landings. Moving from landing to landing takes two normal steps. A unit may stop on the stairs and uses the lower level for cover.
+- Vertical ladders occupy only the shared edge of one lower and one upper hex. Crossing in either direction costs one step and **1 additional AP per ladder**, regardless of the number of levels spanned. A single ladder from level 0 to 2 costs the same as one from 0 to 1. Unlike [Climb](https://2e.aonprd.com/Actions.aspx?ID=2374), ladders require no check. All other drops are walls that block movement.
 - Default movement speed is 6 hexes per Move action.
-- A Move action costs 1 AP regardless of distance traveled within the movement allowance.
-- Movement may be repeated if AP remains.
-- Tile clicks preview actions and AP costs. Confirming Move to attack bundles ordinary
+- A Move action costs 1 AP within the movement allowance, plus any ladder crossings.
+- Default Move accepts one destination for the entire remaining AP budget. Round the path length up to whole speed allowances and add ladder costs. At speed 6, moving 7–12 hexes costs 2 AP before ladders. Reject an unaffordable route before the first step. Charge each Move as it starts, so an interruption leaves later Moves unspent.
+- Tile clicks preview actions and AP costs. Confirm Move once for the entire path. Confirming Move to attack bundles ordinary
   [moves](https://2e.aonprd.com/Actions.aspx?ID=2305) and one
   [attack](https://2e.aonprd.com/Actions.aspx?ID=2306) only when the entire sequence is affordable.
   Choose a reachable landing hex for precise positioning or an enemy for the shortest
