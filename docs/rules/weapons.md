@@ -67,7 +67,11 @@ Dropping and retrieving depend on future battlefield item support.
 
 Only usable items in the active set contribute hand equipment bonuses unless an item explicitly permits an inactive effect. Never stack bonuses from both sets. Equipped armor remains independent. Recalculate damage dice and type, attack and damage attributes, proficiency and attack bonus, range, reach, AC, shield benefits, traits, critical effects, magical effects, resistances, available abilities and spells, and animation mappings immediately on change.
 
-Party details lists weapon and shield training under Proficiencies. Fighters, Rangers and Clerics are proficient with shields. Wizards are not. Shield proficiency comes from the class and unlocks Raise Shield while a shield is equipped. [Shield Block](../../FEATS.md#initial-feats) remains a separate reaction feat.
+The Proficiencies card in Party details shows weapon, armor and shield training. Equipping armor or a shield requires class proficiency. Untrained starting items stay unequipped and grant no AC. Preparation and combat reject invalid sets without spending AP. All classes may go unarmored.
+
+Using the [armor categories](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/equipment/), leather is light, scale mail is medium and chain mail is heavy. Fighters can wear all three types. Rangers and Clerics can wear light and medium armor. Wizards cannot wear armor.
+
+Fighters, Rangers and Clerics are proficient with shields. Wizards are not. Shield proficiency comes from the class and unlocks Raise Shield while a shield is equipped. [Shield Block](../../FEATS.md#initial-feats) remains a separate reaction feat.
 
 An active usable shield adds its passive AC bonus once. Losing it immediately removes that bonus, ends Raise Shield and other effects requiring it, and disables dependent actions. Equipping it applies passive AC and enables eligible actions without raising it, replaying benefits, refunding actions or restoring expired effects.
 

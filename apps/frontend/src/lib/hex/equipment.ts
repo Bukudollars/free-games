@@ -10,6 +10,9 @@ type Weapon = {
   hands?: 2;
   finesse?: boolean;
 } & ({ kind: "melee" } | { kind: "shot"; range: number });
+export type ArmorType = "light" | "medium" | "heavy";
+type Armor = { category: ArmorType; name: string; ac: number; dexCap: number | null };
+
 export const equipment = {
   weapons: {
     longsword: {
@@ -64,10 +67,10 @@ export const equipment = {
     },
   } satisfies Record<string, Weapon>,
   armor: {
-    chainMail: { name: "Chain Mail", ac: 16, dexCap: 0 },
-    scaleMail: { name: "Scale Mail", ac: 14, dexCap: 2 },
-    leather: { name: "Leather Armor", ac: 11, dexCap: null },
-  },
+    chainMail: { category: "heavy", name: "Chain Mail", ac: 16, dexCap: 0 },
+    scaleMail: { category: "medium", name: "Scale Mail", ac: 14, dexCap: 2 },
+    leather: { category: "light", name: "Leather Armor", ac: 11, dexCap: null },
+  } satisfies Record<string, Armor>,
   shields: { shield: { name: "Shield", ac: 2 } },
   gear: {
     handaxes: "Handaxe × 2",
@@ -95,12 +98,28 @@ export interface Loadout extends Hands {
   gear?: (keyof Catalog["gear"])[];
 }
 
+export interface EquipmentTraining {
+  weaponProficiencies: WeaponProficiency[];
+  armorProficiencies: ArmorType[];
+  shieldProficient: boolean;
+}
+
+function trainedArmor(loadout: Loadout, catalog: Catalog, training: EquipmentTraining) {
+  const armor = loadout.armor && catalog.armor[loadout.armor];
+  return armor && training.armorProficiencies.includes(armor.category) ? armor : undefined;
+}
+
 // Configured slots are the class's owned kit. Commands select a set, never arbitrary items.
-export function validSet(ids: Loadout, set: SetId, catalog: Catalog) {
+export function validSet(ids: Loadout, set: SetId, catalog: Catalog, training: EquipmentTraining) {
+  if (ids.armor && !trainedArmor(ids, catalog, training)) return false;
   const hands = set === 1 ? ids : set === 2 ? ids.secondary : undefined;
   if (!hands || !Object.hasOwn(catalog.weapons, hands.weapon)) return false;
   const weapon: Weapon = catalog.weapons[hands.weapon];
-  if (hands.shield && (!catalog.shields[hands.shield] || hands.offHand)) return false;
+  if (
+    hands.shield &&
+    (!training.shieldProficient || !catalog.shields[hands.shield] || hands.offHand)
+  )
+    return false;
   if (weapon.hands === 2 && (hands.shield || hands.offHand)) return false;
   if (hands.offHand) {
     const other: Weapon = catalog.weapons[hands.offHand];
@@ -112,11 +131,12 @@ export function validSet(ids: Loadout, set: SetId, catalog: Catalog) {
 export function resolveEquipment(
   loadout: Loadout,
   catalog: Catalog,
-  proficiencies: readonly WeaponProficiency[],
+  training: EquipmentTraining,
   set: SetId = 1,
 ) {
   const ids = set === 2 && loadout.secondary ? loadout.secondary : loadout;
   const weapon: Weapon = catalog.weapons[ids.weapon];
+  const proficiencies = training.weaponProficiencies;
   const proficient = (id: Hands["weapon"]) =>
     proficiencies.includes(id) || proficiencies.includes(catalog.weapons[id].category);
 
@@ -129,8 +149,8 @@ export function resolveEquipment(
     offHand: ids.offHand && catalog.weapons[ids.offHand],
     attribute:
       weapon.kind === "shot" || weapon.finesse ? ("dexterity" as const) : ("strength" as const),
-    armor: loadout.armor && catalog.armor[loadout.armor],
-    shield: ids.shield && catalog.shields[ids.shield],
+    armor: trainedArmor(loadout, catalog, training),
+    shield: training.shieldProficient && ids.shield ? catalog.shields[ids.shield] : undefined,
     gear: loadout.gear?.map((id) => catalog.gear[id]) ?? [],
   };
 }

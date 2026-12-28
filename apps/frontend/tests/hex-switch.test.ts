@@ -89,3 +89,19 @@ it("preserves ranged penalties, cover and sets through turns and wave preparatio
   expect(next?.units[4].range).toBe(1);
   expect(next?.units[0].ac).toBe(16);
 });
+
+it.each(["armor", "shield"])("rejects untrained %s during preparation and combat", (item) => {
+  const config = skirmishRules();
+  const kit = config.classes.wizard.equipment;
+  kit.secondary = { weapon: "mace" };
+  if (item === "shield") kit.secondary.shield = "shield";
+  else kit.armor = "leather";
+  const game = new CombatManager(seededRandom(1), config, 1, [], true);
+  const wizard = game.active;
+  expect(wizard.classId).toBe("wizard");
+  expect(game.prepareSet(wizard.id, 2)).toBe(false);
+  game.beginBattle();
+  expect(game.switchPreview(wizard.id, 2)).toBeNull();
+  expect(game.execute({ type: "switch", set: 2 })).toBeNull();
+  expect(wizard).toMatchObject({ activeSet: 1, ac: 11, ap: 3, raiseShieldUnlocked: false });
+});

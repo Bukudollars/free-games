@@ -6,7 +6,7 @@ This is the authoritative Wizard specification for Hex Tactics. Use the [shared 
 
 ## Starting Equipment
 
-Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion). The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt, Magic Missile and Burning Hands remain separate spell actions with no focus or weapon switch required.
+Following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard), the Wizard carries a quarterstaff (1d6 + STR bludgeoning), a spellbook and a scholar’s pack. The Wizard has no [armor or shield proficiency](../docs/rules/weapons.md#active-equipment-and-shields). Unarmored AC is 10 + DEX (11 at level 1). The Wizard has one Healing Potion charge that [refills only on a long rest](../REST_RULES.md#healing-potion). The quarterstaff is the only equipped weapon. Its melee attack costs 1 AP and uses STR. Fire Bolt, Magic Missile and Burning Hands remain separate spell actions with no focus or weapon switch required.
 
 [Spell library and starting loadout](wizard-spells.md)
 

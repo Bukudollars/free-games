@@ -118,8 +118,7 @@ export function combatProfile(
   const powerTier = config.powerTierStarts.filter((start) => level >= start).length;
   const cantripDice = powerTier + 1;
   const equipment =
-    definition &&
-    resolveEquipment(definition.equipment, config.equipment, definition.weaponProficiencies, set);
+    definition && resolveEquipment(definition.equipment, config.equipment, definition, set);
   const weapon = equipment?.weapon;
   const attack = weapon?.kind ?? "melee";
   const attackAttribute = equipment?.attribute ?? "strength";

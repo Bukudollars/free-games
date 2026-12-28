@@ -77,6 +77,9 @@ it.each([false, true])(
     config.classes.wizard.equipment.shield = "shield";
     config.classes.wizard.shieldProficient = trained;
     const game = new CombatManager(seededRandom(4480), config);
+    const wizard = game.units[3];
+    expect(!!wizard.equipment?.shield).toBe(trained);
+    expect(wizard.ac).toBe(trained ? 13 : 11);
     for (let i = 0; i < game.units.length; i++) {
       const actor = game.active;
       const eligible = (trained && actor.classId === "wizard") || actor.classId === "cleric";
@@ -122,4 +125,26 @@ it("uses the attacking hand's training when the other weapon is proficient", () 
   const cleric = statsAtLevel(5, 1, config);
   expect(cleric.equipment).toMatchObject({ weaponProficient: false, offHandProficient: true });
   expect(cleric).toMatchObject({ attackBonus: 2, damageBonus: 2, spellAttackBonus: 5 });
+});
+
+it("equips only trained armor categories and falls back to unarmored AC", () => {
+  const config = structuredClone(rules);
+  for (const [id, classId, allowed] of [
+    [0, "fighter", 3],
+    [4, "ranger", 2],
+    [5, "cleric", 2],
+    [3, "wizard", 0],
+  ] as const) {
+    const kit = config.classes[classId].equipment;
+    delete kit.armor;
+    const unarmored = statsAtLevel(id, 1, config);
+    for (const [index, armor] of (["leather", "scaleMail", "chainMail"] as const).entries()) {
+      kit.armor = armor;
+      const hero = statsAtLevel(id, 1, config);
+      expect(hero.equipment?.armor).toEqual(
+        index < allowed ? config.equipment.armor[armor] : undefined,
+      );
+      if (index >= allowed) expect(hero.ac).toBe(unarmored.ac);
+    }
+  }
 });

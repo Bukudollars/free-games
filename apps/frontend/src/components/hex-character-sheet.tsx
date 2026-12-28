@@ -335,6 +335,8 @@ function Profile({
                   })
                   .join(", ") || "None"}
               </dd>
+              <dt className="text-muted-foreground">Armor</dt>
+              <dd className="capitalize">{definition?.armorProficiencies.join(", ") || "None"}</dd>
               <dt className="text-muted-foreground">Shields</dt>
               <dd>{unit.hasShieldProficiency ? "Proficient" : "Not proficient"}</dd>
             </dl>

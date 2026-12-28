@@ -1,5 +1,5 @@
 import type { Defenses } from "./damage";
-import type { Loadout, WeaponProficiency } from "./equipment";
+import type { EquipmentTraining, Loadout } from "./equipment";
 import type { FeatId, PassiveFeatId, ReactionFeatId, SelfFeatId } from "./feats";
 import type { SpellId } from "./spells";
 
@@ -14,7 +14,7 @@ export type Attributes = {
 
 export type ClassId = "fighter" | "wizard" | "ranger" | "cleric";
 
-export interface ClassDefinition {
+export interface ClassDefinition extends EquipmentTraining {
   name: string;
   attributes: Attributes;
   primary: keyof Attributes;
@@ -22,8 +22,6 @@ export interface ClassDefinition {
   baseHP: number;
   hpPerLevel: number;
   equipment: Loadout;
-  weaponProficiencies: WeaponProficiency[];
-  shieldProficient: boolean;
   castingAttribute?: keyof Attributes;
   selfFeatIds?: SelfFeatId[];
   channelDivinityCharges?: number;
@@ -37,6 +35,7 @@ export interface ClassDefinition {
 export const classes: Record<ClassId, ClassDefinition> = {
   fighter: {
     name: "Fighter",
+    armorProficiencies: ["light", "medium", "heavy"],
     shieldProficient: true,
     weaponProficiencies: ["simple", "martial"],
     primary: "strength",
@@ -65,6 +64,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   wizard: {
     name: "Wizard",
+    armorProficiencies: [],
     shieldProficient: false,
     weaponProficiencies: ["quarterstaff", "crossbow"],
     primary: "intelligence",
@@ -96,6 +96,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   ranger: {
     name: "Ranger",
+    armorProficiencies: ["light", "medium"],
     shieldProficient: true,
     weaponProficiencies: ["simple", "martial"],
     primary: "dexterity",
@@ -120,6 +121,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   cleric: {
     name: "Cleric",
+    armorProficiencies: ["light", "medium"],
     shieldProficient: true,
     weaponProficiencies: ["simple"],
     primary: "wisdom",

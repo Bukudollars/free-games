@@ -678,7 +678,7 @@ export class CombatManager {
     )
       return null;
     const definition = this.config.classes[unit.classId];
-    if (!validSet(definition.equipment, set, this.config.equipment)) return null;
+    if (!validSet(definition.equipment, set, this.config.equipment, definition)) return null;
     const cost = this.preparing ? 0 : this.config.switchCost;
     if (!this.preparing && (unit !== this.active || unit.hp <= 0 || unit.ap < cost)) return null;
     const profile = combatProfile(unit.attributes, definition, this.config, set, unit.level);
