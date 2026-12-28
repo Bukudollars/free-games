@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
-import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
-import { launchBattle, openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish, skirmishGrid } from "./hex-skirmish";
 
 async function launch(page: Page, seed: number, scenario?: "cleric") {
   await openSkirmish(page, seed, scenario);
@@ -140,11 +139,11 @@ test("Party details refresh after healing and fit small embedded and fullscreen 
 
 test("Opening the party sheet keeps the selected movement route", async ({ page }) => {
   const { id, party, member, close } = await launch(page, 4480);
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   const tile = grid.cell(7, 6);
   const bounds = await id("board").boundingBox();
   if (!tile || !bounds) throw Error("Missing movement tile");
-  const pos = boardLayout(grid).project(tile);
+  const pos = boardLayout(grid, undefined, bounds).project(tile);
   await id("board").click({ position: { x: pos.left * bounds.width, y: pos.top * bounds.height } });
   await expect(id("action-move")).toBeVisible();
   await party.click();

@@ -26,3 +26,25 @@ it("keeps the viewport inside the board and restores full bounds when zooming ou
   expect(corner).toEqual({ zoom: maxZoom, left: 0, top: 1 - 1 / maxZoom });
   expect(changeView(corner, 0.1)).toEqual(fullBoard);
 });
+
+it.each([
+  { width: 360, height: 820 },
+  { width: 1360, height: 380 },
+])(
+  "fills a $width × $height panel without stretching or picking the surrounding plaza",
+  (viewport) => {
+    const grid = new HexGrid();
+    const layout = boardLayout(grid, fullBoard, viewport);
+    expect(layout.width / layout.height).toBeCloseTo(viewport.width / viewport.height);
+    expect(layout.pick(0.01, 0.01)).toBeUndefined();
+    expect(layout.pick(0.99, 0.99)).toBeUndefined();
+    for (const tile of grid.tiles) {
+      const { left, top } = layout.project(tile);
+      expect(left * viewport.width).toBeLessThan(viewport.width - 44);
+      expect(left).toBeGreaterThan(0);
+      expect(top).toBeGreaterThan(0);
+      expect(top).toBeLessThan(1);
+      expect(layout.pick(left, top)).toBe(tile);
+    }
+  },
+);

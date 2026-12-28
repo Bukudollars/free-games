@@ -23,17 +23,26 @@ export function formation(
   ];
 }
 
+// An even border preserves stagger parity when centering the formation.
+export const battlefieldBorder = 4;
+export function battlefieldCell(column: number, row: number): [number, number] {
+  return [column + battlefieldBorder, row + battlefieldBorder];
+}
+function centered(spawns: Spawn[]): Spawn[] {
+  return spawns.map((spawn) => ({ ...spawn, cell: battlefieldCell(...spawn.cell) }));
+}
+
 export const waves: Record<Wave, Spawn[]> = {
-  1: [
+  1: centered([
     ...formation(["imp", 8, 8], ["brute", 10, 4]),
     { player: false, monsterId: "imp", cell: [9, 2] },
     { player: false, monsterId: "brute", cell: [10, 9] },
-  ],
-  2: [
+  ]),
+  2: centered([
     ...formation(["imp", 9, 5], ["brute", 6, 8]),
     { player: false, monsterId: "imp", cell: [9, 9] },
     { player: false, monsterId: "brute", cell: [7, 2] },
-  ],
+  ]),
 };
 
 export function roster(config: Rules, wave: Wave) {

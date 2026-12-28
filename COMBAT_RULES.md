@@ -208,7 +208,7 @@ Tier gains and spell rank unlocks grant no resources. Preserve [rest recovery](R
 - Use axial coordinates `(q, r)` for logical positioning.
 - Each hex has six neighbor directions. Exclude neighbors outside the grid.
 - Default hex radius is 1 world unit.
-- Default test grid is 12x12.
+- The default arena is 20×20. Scripted skirmishes use a compact 12×12 test grid.
 - Grid dimensions and hex size must be configurable.
 - Movement and attack ranges are measured in hexes.
 - Use hex distance for all gameplay ranges.

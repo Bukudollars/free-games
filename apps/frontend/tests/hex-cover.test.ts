@@ -1,10 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { CombatManager } from "../src/lib/hex/combat-manager";
+import { compactArena } from "../src/lib/hex/config";
 import { protection, sight, supercover } from "../src/lib/hex/cover";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { HexGrid } from "../src/lib/hex/hex-grid";
 import { seededRandom } from "../src/lib/hex/test-mode";
 
+const low = compactArena.terrain["4,4"],
+  rock = compactArena.terrain["3,4"],
+  wall = compactArena.terrain["2,8"];
 function lane() {
   const rng = vi.fn(seededRandom(2));
   const game = new CombatManager(rng);
@@ -28,13 +32,12 @@ it("includes both halves of boundary lines and all corner ties in either directi
     supercover(grid, a, b)
       .map((h) => h.tile.id)
       .sort((a, b) => a - b);
-  expect(ids(start, grid.tiles[13])).toEqual([0, 1, 12, 13]);
+  expect(ids(start, grid.tiles[grid.columns + 1])).toEqual([0, 1, grid.columns, grid.columns + 1]);
   for (const tile of grid.tiles) expect(ids(start, tile)).toEqual(ids(tile, start));
 });
 
 it("combines directional terrain and living blockers without stacking, and previews without rolls", () => {
   const { game, brute, near, middle, far, rng } = lane();
-  const low = game.config.terrain["4,4"];
   const preview = () => game.preview(brute);
   near.terrain = low;
   expect(preview().bonus).toBe(0);
@@ -53,7 +56,7 @@ it("combines directional terrain and living blockers without stacking, and previ
     bonus: 0,
     stats: { ac: 12, hit: 95, critical: 45 },
   });
-  far.terrain = game.config.terrain["3,4"];
+  far.terrain = rock;
   expect(preview().bonus).toBe(4);
   expect(game.preview(brute, "aimed").bonus).toBe(4);
   expect(rng).not.toHaveBeenCalled();
@@ -64,10 +67,10 @@ it("combines directional terrain and living blockers without stacking, and previ
 
 it("rejects full cover before spending or rolling and finds an unobstructed landing", () => {
   const { game, ranger, brute, middle, rng } = lane();
-  middle.terrain = game.config.terrain["2,8"];
+  middle.terrain = wall;
   middle.blocked = true;
-  const source = game.grid.tiles[12];
-  source.terrain = game.config.terrain["4,4"];
+  const source = game.grid.tiles[game.grid.columns];
+  source.terrain = low;
   source.blocked = true;
   game.execute({ type: "cover", tile: source });
   expect(game.preview(brute).stats).toBeNull();
@@ -102,19 +105,20 @@ it.each(["move", "attack", "turn", "destroy"])(
     const { game, ranger, brute, near } = lane();
     const attacker = game.units[3];
     near.blocked = true;
-    near.terrain = game.config.terrain["3,4"];
+    near.terrain = rock;
     const cover = { type: "cover", tile: near } as const;
     expect(game.execute(cover)).toBeNull();
-    near.terrain = game.config.terrain["4,4"];
+    near.terrain = low;
     expect(game.execute(cover)).toBeTruthy();
     expect(game.execute(cover)).toBeNull();
     expect(ranger.ap).toBe(2);
     ranger.hp--;
     expect(sight(game.grid, attacker, ranger, game.config, "aimed", brute.tile).bonus).toBe(4);
     expect(
-      sight(game.grid, attacker, ranger, game.config, "attack", game.grid.tiles[12]).bonus,
+      sight(game.grid, attacker, ranger, game.config, "attack", game.grid.tiles[game.grid.columns])
+        .bonus,
     ).toBe(0);
-    if (reason === "move") game.execute({ type: "move", tile: game.grid.tiles[12] });
+    if (reason === "move") game.execute({ type: "move", tile: game.grid.tiles[game.grid.columns] });
     if (reason === "attack") game.execute({ type: "attack", tile: brute.tile });
     if (reason === "turn")
       for (let n = 0; n < game.units.length; n++) game.execute({ type: "end" });
@@ -140,7 +144,7 @@ it("uses the last enemy AP to shelter from an incoming shot instead of a low-odd
   }
   const source = game.grid.tiles[3];
   source.blocked = true;
-  source.terrain = game.config.terrain["4,4"];
+  source.terrain = low;
   imp.ap = 1;
   imp.attacks = 2;
   expect(enemyAction(game)).toEqual({ type: "cover", tile: source });
@@ -152,7 +156,7 @@ it("rechecks Hunt Prey sight on confirmation and clears the mark on defeat", () 
   const { game, ranger, brute, middle, rng } = lane();
   const command = { type: "huntPrey", tile: brute.tile } as const;
   expect(game.huntPlan(brute.tile)?.cost).toBe(1);
-  middle.terrain = game.config.terrain["2,8"];
+  middle.terrain = wall;
   expect(game.execute(command)).toBeNull();
   expect(ranger.ap).toBe(3);
   middle.terrain = undefined;

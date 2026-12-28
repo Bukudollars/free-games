@@ -94,7 +94,14 @@ function approachNearest(game: CombatManager, skip?: number): Command | undefine
       .filter((u) => u.player && u.id !== skip)
       .map((hero) => game.approach(hero, actor.range))
       .filter((route) => route !== null)
-      .sort((a, b) => a.length - b.length);
-    if (path?.length) return { type: "move", tile: path[Math.min(actor.speed, path.length) - 1] };
+      .sort((a, b) => game.movementAP(a) - game.movementAP(b) || a.length - b.length);
+    if (path?.length) {
+      const reachable = game.reachable();
+      const tile = path
+        .slice(0, actor.speed)
+        .reverse()
+        .find((t) => reachable.has(t));
+      if (tile) return { type: "move", tile };
+    }
   }
 }

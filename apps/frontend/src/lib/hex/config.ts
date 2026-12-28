@@ -1,9 +1,10 @@
 import { classes } from "./classes";
 import type { Terrain } from "./cover";
-import { waves } from "./encounters";
+import { battlefieldBorder, battlefieldCell, waves } from "./encounters";
 import { aiDefaults } from "./enemy-memory";
 import { equipment } from "./equipment";
 import { feats, selfFeats } from "./feats";
+import type { Crossing } from "./hex-grid";
 import { monsters } from "./monsters";
 import { restDefaults } from "./rest-manager";
 import { spells } from "./spells";
@@ -18,10 +19,83 @@ const low: Terrain = {
 const rock: Terrain = { cover: "heavy", height: 1.05 };
 const wall: Terrain = { cover: "full", height: 1.6 };
 const trench: Terrain = { cover: "none", height: 0.1 };
+type Cell = [number, number];
+interface Relief {
+  levels: [Cell, number][];
+  edges: [Cell, Cell, Crossing][];
+}
+function arena(columns: number, rows: number, terrain: Record<string, Terrain>) {
+  const blocked = Object.keys(terrain).map((key) => key.split(",").map(Number));
+  const relief: Relief = { levels: [], edges: [] };
+  return { columns, rows, terrain, blocked, relief };
+}
+
+export const compactArena = arena(12, 12, {
+  "3,4": rock,
+  "4,4": low,
+  "4,5": low,
+  "4,6": low,
+  "6,7": low,
+  "7,7": rock,
+  "7,8": trench,
+  "8,4": trench,
+  "8,3": rock,
+  "2,8": wall,
+  "9,7": wall,
+});
+
+const battlefield = arena(
+  compactArena.columns + 2 * battlefieldBorder,
+  compactArena.rows + 2 * battlefieldBorder,
+  {
+    ...Object.fromEntries(
+      compactArena.blocked.map(([x, y]) => [
+        battlefieldCell(x, y).join(","),
+        compactArena.terrain[`${x},${y}`],
+      ]),
+    ),
+    "5,4": low,
+    "9,4": rock,
+    "10,4": low,
+    "14,3": rock,
+    "3,8": rock,
+    "4,12": low,
+    "16,7": low,
+    "16,13": rock,
+    "6,15": rock,
+    "9,16": low,
+    "11,15": rock,
+    "14,15": low,
+    "2,2": rock,
+    "6,1": low,
+    "10,2": rock,
+    "15,1": low,
+    "17,3": rock,
+    "1,6": low,
+    "18,8": rock,
+    "1,11": rock,
+    "18,13": low,
+    "2,16": low,
+    "4,18": rock,
+    "8,18": low,
+    "13,17": rock,
+    "16,18": low,
+    "17,16": rock,
+  },
+);
+// Northern terrace. Unmarked drops form cliffs.
+for (let row = 14; row <= 17; row++)
+  for (let col = 7; col <= 12; col++) battlefield.relief.levels.push([[col, row], 1]);
+battlefield.relief.edges.push(
+  [[8, 14], [8, 13], "ramp"],
+  [[11, 14], [10, 13], "ladder"],
+  [[7, 16], [6, 16], "ladder"],
+  [[12, 16], [13, 16], "ramp"],
+  [[10, 17], [11, 18], "ramp"],
+);
 export const rules = {
   ai: aiDefaults,
-  columns: 12,
-  rows: 12,
+  ...battlefield,
   radius: 1,
   speed: 6,
   actions: 3,
@@ -45,19 +119,6 @@ export const rules = {
   enemyPotionThreshold: 0.25,
   coverCost: 1,
   coverBonus: { partial: 2, heavy: 4 },
-  terrain: {
-    "3,4": rock,
-    "4,4": low,
-    "4,5": low,
-    "4,6": low,
-    "6,7": low,
-    "7,7": rock,
-    "7,8": trench,
-    "8,4": trench,
-    "8,3": rock,
-    "2,8": wall,
-    "9,7": wall,
-  } as Record<string, Terrain>,
   shieldBlockDie: 6,
   raiseShieldCost: 1,
   raiseShieldBonus: 2,
@@ -75,19 +136,6 @@ export const rules = {
   criticalMargin: 10,
   baseAC: 10,
   reinforcementHpMultiplier: 1.5,
-  blocked: [
-    [3, 4],
-    [4, 4],
-    [4, 5],
-    [4, 6],
-    [6, 7],
-    [7, 7],
-    [7, 8],
-    [8, 4],
-    [8, 3],
-    [2, 8],
-    [9, 7],
-  ],
   colors: {
     outline: "#c6dcf3",
     hover: "#ffffff",

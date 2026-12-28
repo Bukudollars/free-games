@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
-import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
-import { launchBattle, openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish, skirmishGrid } from "./hex-skirmish";
 
 test("Burning Hands previews a cone, cancels and moves before resolving one cast", async ({
   page,
@@ -9,14 +8,14 @@ test("Burning Hands previews a cone, cancels and moves before resolving one cast
   await openSkirmish(page, 1);
   const id = (name: string) => page.getByTestId(`hex-${name}`);
   await launchBattle(page);
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   const board = id("board");
   const rect = await board.boundingBox();
   if (!rect) throw Error("Missing board");
   const clickHex = async (col: number, row: number) => {
     const tile = grid.cell(col, row);
     if (!tile) throw Error("Missing hex");
-    const { left, top } = boardLayout(grid).project(tile);
+    const { left, top } = boardLayout(grid, undefined, rect).project(tile);
     await board.click({ position: { x: left * rect.width, y: top * rect.height } });
   };
   await id("burningHands").click();

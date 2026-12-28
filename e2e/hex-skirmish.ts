@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { compactArena } from "../apps/frontend/src/lib/hex/config";
+import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
 
 // Use the same fixed small encounter as the scripted unit tests in this page only.
 export async function openSkirmish(
@@ -27,4 +29,8 @@ export async function launchBattle(page: Page, spell?: string) {
     await page.getByRole("checkbox", { name: spell }).check();
   }
   await page.getByTestId("hex-start-wave").click();
+}
+
+export function skirmishGrid() {
+  return new HexGrid(compactArena.columns, compactArena.rows);
 }

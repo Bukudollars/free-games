@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
-import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
-import { launchBattle, openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish, skirmishGrid } from "./hex-skirmish";
 
 test("wheel and drag keep movement previews aligned without committing an action", async ({
   page,
@@ -11,11 +10,11 @@ test("wheel and drag keep movement previews aligned without committing an action
   const board = page.getByTestId("hex-board");
   const fighter = page.getByTestId("hex-unit-0");
   const fit = page.getByRole("button", { name: "Fit battlefield" });
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   const dest = grid.cell(1, 5);
   const rect = await board.boundingBox();
   if (!dest || !rect) throw Error("Missing board or tile");
-  const pos = boardLayout(grid).project(dest);
+  const pos = boardLayout(grid, undefined, rect).project(dest);
   const x = rect.x + pos.left * rect.width,
     y = rect.y + pos.top * rect.height;
   const dx = rect.width * 0.1,
@@ -85,11 +84,11 @@ test("deselecting the initial Move allows camera-only drags and ignores movement
   await move.click();
   await expect(move).toHaveAttribute("aria-pressed", "false");
   await expect(id("guidance")).toContainText("Zoom in to pan");
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   const dest = grid.cell(1, 5);
   const rect = await board.boundingBox();
   if (!dest || !rect) throw Error("Missing board or tile");
-  const pos = boardLayout(grid).project(dest);
+  const pos = boardLayout(grid, undefined, rect).project(dest);
   const x = rect.x + pos.left * rect.width,
     y = rect.y + pos.top * rect.height;
   await page.mouse.move(x, y);
@@ -118,4 +117,33 @@ test("deselecting the initial Move allows camera-only drags and ignores movement
   await expect(move).toHaveAttribute("aria-pressed", "false");
   await expect(id("action-move")).toHaveCount(0);
   await expect(id("guidance")).toContainText("Drag to pan");
+});
+
+test("the battlefield fills the panel and the surrounding plaza ignores movement clicks", async ({
+  page,
+}) => {
+  await page.goto("/?testMode=true&seed=4480");
+  await launchBattle(page);
+  const board = page.getByTestId("hex-board");
+  const field = page.locator(".hex-field");
+  for (const [width, height] of [
+    [1280, 600],
+    [360, 820],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => board.boundingBox()).toEqual(await field.boundingBox());
+    await expect
+      .poll(() =>
+        board.evaluate(
+          (canvas) =>
+            canvas instanceof HTMLCanvasElement &&
+            Math.abs(canvas.width / canvas.height - canvas.clientWidth / canvas.clientHeight) <
+              0.02,
+        ),
+      )
+      .toBe(true);
+    await board.click({ position: { x: 3, y: 3 }, modifiers: ["Shift"] });
+    await expect(page.getByTestId("hex-action-move")).toHaveCount(0);
+    await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/3 of 3 AP/);
+  }
 });

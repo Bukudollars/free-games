@@ -5,10 +5,13 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
@@ -16,7 +19,7 @@ import { AnimationController } from "./animation-controller";
 import { boardLayout, type Highlights } from "./board";
 import type { CombatManager, Resolution } from "./combat-manager";
 import { gridMesh } from "./grid-mesh";
-import type { HexTile } from "./hex-grid";
+import { crossing, type HexTile } from "./hex-grid";
 import { capturePortraits } from "./portraits";
 
 export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, fast: boolean) {
@@ -27,7 +30,6 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   const { radius } = grid;
   const layout = boardLayout(grid);
   const width = fast ? 640 : /swiftshader|llvmpipe/i.test(engine.getGlInfo().renderer) ? 900 : 1600;
-  engine.setSize(width, Math.round((width * layout.height) / layout.width));
   const camera = new FreeCamera(
     "Tactical",
     new Vector3(0, layout.center + 25 * 0.84, -25 * layout.elevation),
@@ -35,7 +37,6 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   );
   camera.setTarget(new Vector3(0, layout.center, 0));
   camera.mode = 1;
-  Object.assign(camera, layout.bounds);
   new HemisphericLight("Sky", Vector3.Up(), scene).intensity = 0.78;
   new DirectionalLight("Sun", new Vector3(1, -2, 1), scene).intensity = 1.1;
   function paint(hex: string) {
@@ -44,13 +45,42 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     mat.specularColor = Color3.Black();
     return mat;
   }
-  const ground = CreateBox(
-    "Plaza",
-    { width: layout.width * 1.4, depth: layout.height * 2, height: 0.1 },
-    scene,
-  );
-  ground.position.y = -0.065;
-  ground.material = paint("#263145");
+  // A repeating stone plaza extends beyond the playable mesh on every side.
+  const ground = CreateGround("Plaza", { width: 1, height: 1 }, scene);
+  ground.position.y = -0.015 * radius;
+  ground.isPickable = false;
+  const paving = new DynamicTexture("Paving", 256, scene, true);
+  paving.wrapU = paving.wrapV = Texture.WRAP_ADDRESSMODE;
+  const ctx = paving.getContext();
+  ctx.fillStyle = "#172134";
+  ctx.fillRect(0, 0, 256, 256);
+  const stones = ["#263145", "#29354a", "#232e41", "#263245"];
+  for (let row = 0; row < 8; row++) {
+    for (let col = -1; col < 4; col++) {
+      ctx.fillStyle = stones[(row * 3 + col + 5) % stones.length];
+      ctx.fillRect(col * 64 + (row % 2) * 32, row * 32, 62, 30);
+    }
+  }
+  paving.update();
+  const plaza = paint("#ffffff");
+  plaza.diffuseTexture = paving;
+  ground.material = plaza;
+  function setView({ width: span, height, bounds }: ReturnType<typeof boardLayout>) {
+    const aspect = span / height;
+    const renderWidth = Math.max(1, Math.round(width * Math.min(1, aspect)));
+    const renderHeight = Math.max(1, Math.round(renderWidth / aspect));
+    if (canvas.width !== renderWidth || canvas.height !== renderHeight)
+      engine.setSize(renderWidth, renderHeight);
+    Object.assign(camera, bounds);
+    // Keep even the near edge in front of the camera on portrait screens.
+    const distance = Math.max(25, height);
+    camera.position.set(0, layout.center + distance * 0.84, -distance * layout.elevation);
+    ground.scaling.x = span * 1.5;
+    ground.scaling.z = height * 1.6;
+    paving.uScale = ground.scaling.x / (8 * radius);
+    paving.vScale = ground.scaling.z / (8 * radius);
+  }
+  setView(layout);
   let board = grid;
   const draw = gridMesh(scene, grid, config.colors);
   // Share one Babylon instance source per piece across all matching tiles.
@@ -77,7 +107,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
       for (const tile of tiles) {
         const pos = grid.world(tile);
         const mesh = base.createInstance(name);
-        mesh.position.set(pos.x + x * radius, (y + 0.05) * radius, pos.z + z * radius);
+        mesh.position.set(
+          pos.x + x * radius,
+          grid.height(tile) + (y + 0.05) * radius,
+          pos.z + z * radius,
+        );
         mesh.setEnabled(true);
       }
     }
@@ -97,9 +131,65 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
         piece("Slat", "#65748a", 0.12, height + 0.02, 1.1, x);
     }
   }
+  // Each cliff belongs to the upper tile. Extend access markers onto the
+  // lower hex so they remain visible even on the far side of the terrace.
+  for (const tile of grid.tiles) {
+    const height = grid.height(tile);
+    if (!height) continue;
+    const { x, z } = grid.world(tile);
+    const stone = CreateCylinder(
+      "Terrace",
+      { height, diameter: 2 * radius, tessellation: 6 },
+      scene,
+    );
+    stone.rotation.y = Math.PI / 6;
+    stone.position.set(x, height / 2, z);
+    stone.material = paint("#374658");
+    for (const low of grid.neighbors(tile)) {
+      const rise = height - grid.height(low);
+      if (rise <= 0) continue;
+      const kind = crossing(tile, low);
+      const end = grid.world(low);
+      const yaw = Math.atan2(end.x - x, end.z - z);
+      const edge = new TransformNode("Cliff edge", scene);
+      edge.position.set((x + end.x) / 2, height + 0.06 * radius, (z + end.z) / 2);
+      edge.rotation.y = yaw;
+      function bar(
+        color: string,
+        w: number,
+        d: number,
+        side: number,
+        forward: number,
+        drop: number,
+        pitch = 0,
+      ) {
+        const mesh = CreateBox(
+          kind ?? "edge",
+          { width: w * radius, height: 0.06 * radius, depth: d * radius },
+          scene,
+        );
+        mesh.parent = edge;
+        mesh.position.set(side * radius, -drop, forward * radius);
+        mesh.rotation.x = pitch;
+        mesh.material = paint(color);
+      }
+      if (kind === "wall") {
+        bar("#b87861", 0.96, 0.095, 0, -0.055, 0);
+        continue;
+      }
+      const pitch = Math.atan2(rise, 0.65 * radius);
+      const length = Math.hypot(0.65, rise / radius);
+      if (kind === "ramp") bar("#488f82", 0.76, length, 0, 0.325, rise / 2, pitch);
+      for (const side of [-0.32, 0.32])
+        bar(kind === "ramp" ? "#88ebcc" : "#ffbe62", 0.075, length, side, 0.325, rise / 2, pitch);
+      if (kind === "ladder")
+        for (const t of [0, 0.25, 0.5, 0.75, 1])
+          bar("#ffce78", 0.67, 0.07, 0, t * 0.65, t * rise, pitch);
+    }
+  }
   function position(tile: HexTile) {
     const { x, z } = grid.world(tile);
-    return new Vector3(x, 0.05 * radius, z);
+    return new Vector3(x, grid.height(tile) + 0.05 * radius, z);
   }
   // Reserve one independent rig per simultaneous instance, reusing it across waves.
   const slots = [
@@ -416,9 +506,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     },
     play,
     reset,
-    setView(bounds: typeof layout.bounds) {
-      Object.assign(camera, bounds);
-    },
+    setView,
     highlight(data: Highlights) {
       draw(data, board);
       if (fast && !scene.isDisposed) scene.render();

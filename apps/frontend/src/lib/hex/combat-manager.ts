@@ -23,7 +23,7 @@ import { typedDamage } from "./damage";
 import { roster, type Wave } from "./encounters";
 import { learnFromCombatLine, tier } from "./enemy-memory";
 import { type SetId, validSet } from "./equipment";
-import { distance, HexGrid, type HexTile, walkable } from "./hex-grid";
+import { crossing, distance, HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { loadout } from "./preparation";
 import { canReact, type ReactionPrompt } from "./reactions";
@@ -193,6 +193,18 @@ export class CombatManager {
     const { columns, rows, radius, blocked } = config;
     this.grid = new HexGrid(columns, rows, radius);
     this.paths = new Pathfinder(this.grid);
+    for (const [cell, level] of config.relief.levels) {
+      const tile = this.grid.cell(...cell);
+      if (tile) tile.elevation = level;
+    }
+    for (const [a, b, kind] of config.relief.edges) {
+      const tile = this.grid.cell(...a),
+        next = this.grid.cell(...b);
+      if (tile && next && distance(tile, next) === 1) {
+        tile.crossings ??= new Map();
+        tile.crossings.set(next.id, kind);
+      }
+    }
     this.record("wave", `Wave ${wave} of 2`);
     for (const [column, row] of blocked) {
       const tile = this.grid.cell(column, row);
@@ -318,9 +330,42 @@ export class CombatManager {
   private announce() {
     this.record("turn", `Round ${this.turns.round} · ${this.active.name}’s turn`);
   }
+  movementAP(path: HexTile[]) {
+    if (!path.length) return 0;
+    const actor = this.active;
+    let cost = Math.ceil(path.length / actor.speed) * this.config.moveCost;
+    let previous = actor.tile;
+    for (const tile of path) {
+      if (crossing(previous, tile) === "ladder") cost++;
+      previous = tile;
+    }
+    return cost;
+  }
+  movePath(tile: HexTile) {
+    const actor = this.active;
+    const path = this.travelPath(tile);
+    if (!path?.length) return;
+    if (path.length <= actor.speed && this.movementAP(path) <= actor.ap) return path;
+    // A cheaper multi-Move detour can exceed the step limit for a single Move.
+    if (distance(actor.tile, tile) > actor.speed) return;
+    return this.paths.routes(actor.tile, actor.speed, actor.ap - this.config.moveCost).get(tile);
+  }
+  travelPath(tile: HexTile) {
+    return this.paths.path(
+      this.active.tile,
+      tile,
+      0,
+      undefined,
+      this.active.speed / this.config.moveCost,
+    );
+  }
   reachable() {
     if (this.result || this.active.ap < this.config.moveCost) return new Map<HexTile, number>();
-    return this.paths.reachable(this.active.tile, this.active.speed);
+    return this.paths.reachable(
+      this.active.tile,
+      this.active.speed,
+      this.active.ap - this.config.moveCost,
+    );
   }
   // Both targeting and execution use the same ability requirements.
   private abilities(): TargetedAbility[] {
@@ -477,7 +522,7 @@ export class CombatManager {
     const budget = Math.floor((actor.ap - spell.ap) / moveCost) * actor.speed;
     const positions = this.paths.reachable(actor.tile, budget);
     positions.set(actor.tile, 0);
-    for (const [tile, steps] of positions) {
+    for (const tile of positions.keys()) {
       if (
         this.turns.order.some(
           (u) =>
@@ -485,8 +530,12 @@ export class CombatManager {
             distance(tile, u.tile) <= spell.range &&
             visible(this.grid, tile, u.tile),
         )
-      )
-        centers.set(tile, spell.ap + (steps ? Math.ceil(steps / actor.speed) * moveCost : 0));
+      ) {
+        const path = this.travelPath(tile);
+        if (!path) continue;
+        const cost = spell.ap + this.movementAP(path);
+        if (cost <= actor.ap) centers.set(tile, cost);
+      }
     }
     return centers;
   }
@@ -500,10 +549,9 @@ export class CombatManager {
       (!walkable(center) && center !== actor.tile)
     )
       return;
-    const path = this.paths.path(actor.tile, center);
+    const path = this.travelPath(center);
     if (!path || (path.length && !actor.speed)) return;
-    const cost =
-      spell.ap + (path.length ? Math.ceil(path.length / actor.speed) * this.config.moveCost : 0);
+    const cost = spell.ap + this.movementAP(path);
     if (cost > actor.ap) return;
     const area = this.burningHands(direction, center);
     const target = this.targets("burningHands", center).find((u) => area.victims.includes(u));
@@ -581,6 +629,7 @@ export class CombatManager {
       target.tile,
       range,
       (from) => sight(this.grid, this.active, target, this.config, "attack", from).cover !== "full",
+      this.active.speed / this.config.moveCost,
     );
   }
   targets(type: Ability = "attack", from = this.active.tile) {
@@ -627,10 +676,9 @@ export class CombatManager {
       missile.projectiles < 1
     )
       return null;
-    const path = actor.tile === from ? [] : this.paths.path(actor.tile, from);
+    const path = actor.tile === from ? [] : this.travelPath(from);
     if (!path || (path.length && actor.speed <= 0)) return null;
-    const moves = path.length ? Math.ceil(path.length / actor.speed) : 0;
-    const cost = missile.ap + moves * this.config.moveCost;
+    const cost = missile.ap + this.movementAP(path);
     if (cost > actor.ap) return null;
     const eligible = this.targets("missile", from).filter(
       (u) => u.hp > 0 && u.tile.occupant === u.id && this.grid.tiles[u.tile.id] === u.tile,
@@ -813,14 +861,19 @@ export class CombatManager {
       if (!routes.has(range))
         routes.set(
           range,
-          occupant ? this.approach(occupant, range) : this.paths.path(actor.tile, tile),
+          occupant ? this.approach(occupant, range) : (this.movePath(tile) ?? null),
         );
       return routes.get(range);
     };
     if (!occupant) {
       const path = route(0);
       if (!path?.length || path.length > actor.speed || moveCost > actor.ap) return [];
-      choices.push({ type: "move", cost: moveCost, path, commands: [{ type: "move", tile }] });
+      choices.push({
+        type: "move",
+        cost: this.movementAP(path),
+        path,
+        commands: [{ type: "move", tile }],
+      });
     }
     for (const ability of this.abilities()) {
       if (
@@ -832,7 +885,7 @@ export class CombatManager {
       const path = route(occupant ? ability.range : 0);
       if (!path || (path.length && actor.speed <= 0)) continue;
       const moves = path.length ? Math.ceil(path.length / actor.speed) : 0;
-      const cost = moves * moveCost + ability.cost;
+      const cost = this.movementAP(path) + ability.cost;
       if (cost > actor.ap) continue;
       const destination = path.at(-1) ?? actor.tile;
       for (const target of occupant ? [occupant] : this.turns.order) {
@@ -1081,7 +1134,7 @@ export class CombatManager {
       );
     } else if (command.type === "move") {
       if (unit.ap < moveCost || this.grid.tiles[command.tile.id] !== command.tile) return null;
-      const path = this.paths.path(from, command.tile);
+      const path = this.movePath(command.tile);
       if (!path?.length || path.length > unit.speed) return null;
       unit.shelter = undefined;
       unit.ap -= moveCost;
@@ -1137,6 +1190,7 @@ export class CombatManager {
           if (!unit.hp) break;
         }
         if (!unit.hp) break;
+        if (crossing(unit.tile, next) === "ladder") unit.ap--;
         unit.tile.occupant = null;
         unit.tile = next;
         next.occupant = unit.id;

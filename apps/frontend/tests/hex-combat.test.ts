@@ -113,7 +113,11 @@ it("matches A* to bounded movement costs and rejects illegal actions without spe
     expect(path?.every(walkable)).toBe(true);
     expect(cost).toBeLessThanOrEqual(6);
   }
-  for (const tile of [game.units[1].tile, game.grid.tiles[51], game.grid.tiles[143]]) {
+  for (const tile of [
+    game.units[1].tile,
+    game.grid.tiles[8 * game.grid.columns + 7],
+    game.grid.tiles[game.grid.tiles.length - 1],
+  ]) {
     expect(game.execute({ type: "move", tile })).toBeNull();
     expect(game.execute({ type: "attack", tile })).toBeNull();
   }
@@ -284,7 +288,7 @@ it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
   expect(game.targets()).toContain(brute);
   expect(game.execute({ type: "attack", tile: fighter.tile })).toBeNull();
   imp.tile.occupant = null;
-  imp.tile = game.grid.tiles[143];
+  imp.tile = game.grid.tiles[game.grid.tiles.length - 1];
   imp.tile.occupant = imp.id;
   expect(game.execute({ type: "attack", tile: imp.tile })).toBeNull();
   expect(game.execute({ type: "attack", tile: brute.tile })).toMatchObject({
@@ -743,4 +747,82 @@ it("keeps the casting modifier for healing and excludes proficiency from spell d
     attackBonus: 3,
     damageBonus: 0,
   });
+});
+
+it("fits the expanded battlefield and connects each open flank to the party", () => {
+  const game = new CombatManager(seededRandom(4480));
+  const { grid } = game;
+  expect(grid).toMatchObject({ columns: 20, rows: 20 });
+  expect(grid.tiles).toHaveLength(400);
+  const layout = boardLayout(grid);
+  for (const tile of grid.tiles) {
+    const { left, top } = layout.project(tile);
+    expect(layout.pick(left, top)).toBe(tile);
+    expect(left > 0 && left < 1 && top > 0 && top < 1).toBe(true);
+  }
+  const last = grid.tiles.length - 1;
+  for (const corner of [0, grid.columns - 1, last - grid.columns + 1, last]) {
+    const tile = grid.tiles[corner];
+    expect(game.paths.path(game.active.tile, tile)?.at(-1)).toBe(tile);
+  }
+});
+
+it.each(["wall", "ramp", "ladder"] as const)("resolves a %s in either direction", (kind) => {
+  const config = skirmishRules();
+  config.relief.levels.push([[3, 5], 1]);
+  config.relief.edges.push([[3, 5], [2, 5], kind]);
+  const game = new CombatManager(seededRandom(1337), config);
+  const actor = game.active,
+    start = actor.tile;
+  const high = game.grid.cell(3, 5);
+  if (!high) throw Error("Missing terrace");
+  const layout = boardLayout(game.grid);
+  const spot = layout.project(high);
+  expect(layout.pick(spot.left, spot.top)).toBe(high);
+  expect(game.paths.path(high, start, 0, (t) => t === start)).toBeNull(); // occupied
+  actor.ap = 1;
+  expect(game.reachable().has(high)).toBe(kind === "ramp");
+  if (kind !== "ramp") expect(game.execute({ type: "move", tile: high })).toBeNull();
+  expect(actor.ap).toBe(1);
+  actor.ap = 3;
+  const cost = kind === "ladder" ? 2 : 1;
+  if (kind === "wall") {
+    expect(game.paths.path(start, high)).toBeNull();
+    expect(game.execute({ type: "move", tile: high })).toBeNull();
+    expect(actor.ap).toBe(3);
+    return;
+  }
+  expect(game.tileActions(high)).toContainEqual(expect.objectContaining({ type: "move", cost }));
+  expect(game.execute({ type: "move", tile: high })).toBeTruthy();
+  expect(actor.ap).toBe(3 - cost);
+  expect(actor.tile).toBe(high);
+  actor.ap = 3;
+  expect(game.execute({ type: "move", tile: start })).toBeTruthy();
+  expect(actor.ap).toBe(3 - cost);
+});
+
+it("budgets each ladder and prefers a cheaper ramp detour", () => {
+  const config = skirmishRules();
+  config.relief.levels.push([[3, 5], 1], [[3, 6], 2]);
+  config.relief.edges.push([[2, 5], [3, 5], "ladder"], [[3, 5], [3, 6], "ladder"]);
+  const game = new CombatManager(seededRandom(1337), config);
+  const actor = game.active;
+  const destination = game.grid.cell(3, 6);
+  if (!destination) throw Error("Missing upper landing");
+  actor.ap = 2;
+  expect(game.reachable().has(destination)).toBe(false);
+  expect(game.execute({ type: "move", tile: destination })).toBeNull();
+  actor.ap = 3;
+  expect(game.tileActions(destination)).toContainEqual(
+    expect.objectContaining({ type: "move", cost: 3 }),
+  );
+  expect(game.execute({ type: "move", tile: destination })).toBeTruthy();
+  expect(actor.ap).toBe(0);
+  config.relief.edges.push([[3, 6], [2, 6], "ramp"]);
+  const detour = new CombatManager(seededRandom(1337), config);
+  const landing = detour.grid.cell(3, 6);
+  if (!landing) throw Error("Missing upper landing");
+  expect(detour.tileActions(landing)).toContainEqual(
+    expect.objectContaining({ type: "move", cost: 1 }),
+  );
 });

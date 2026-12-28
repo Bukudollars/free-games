@@ -2,6 +2,8 @@
 
 ## Monsters and Wave Formations
 
+The 20×20 arena centers the original 12×12 formation and terrain with a four-hex border on each side. Both waves use the same offset for every combatant. The outer lanes have additional crates and rocks for cover.
+
 Both waves deploy two Imps and two Brutes. Each monster occupies its own tile and rolls initiative independently.
 
 Define each monster once in [monsters.ts](../../apps/frontend/src/lib/hex/monsters.ts). Give it a name, model, base HP and six attributes. Specify natural armor, speed and maximum MP where needed. Apply Constitution to base HP before the existing second-wave multiplier. Natural armor adds to the normal AC calculation.

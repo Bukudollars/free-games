@@ -6,10 +6,17 @@ export interface Axial {
 }
 export interface HexTile extends Axial {
   id: number;
+  elevation?: number;
+  crossings?: Map<number, Crossing>;
   blocked: boolean;
   terrain?: Terrain;
   solidEdges?: number[];
   occupant: number | null;
+}
+export type Crossing = "wall" | "ladder" | "ramp";
+export function crossing(a: HexTile, b: HexTile): Crossing | undefined {
+  if ((a.elevation ?? 0) === (b.elevation ?? 0)) return;
+  return a.crossings?.get(b.id) ?? b.crossings?.get(a.id) ?? "wall";
 }
 export const directions = [
   [1, 0],
@@ -66,6 +73,9 @@ export class HexGrid {
       if (next) result.push(next);
     }
     return result;
+  }
+  height(tile: HexTile) {
+    return (tile.elevation ?? 0) * this.radius * 0.6;
   }
   world({ q, r }: Axial) {
     return {

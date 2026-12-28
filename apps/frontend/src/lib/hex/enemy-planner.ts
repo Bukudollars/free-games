@@ -148,8 +148,7 @@ export function attackPlan(game: CombatManager, infer: boolean) {
       const from = path.at(-1) ?? actor.tile;
       if (visited.has(from.id)) continue;
       visited.add(from.id);
-      const ap =
-        actor.ap - (path.length ? Math.ceil(path.length / actor.speed) * game.config.moveCost : 0);
+      const ap = actor.ap - game.movementAP(path);
       if (ap <= 0) continue;
       const choice = sequence(game, target, from, infer, options, {
         ap,

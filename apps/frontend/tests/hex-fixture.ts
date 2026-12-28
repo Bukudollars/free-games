@@ -1,9 +1,9 @@
-import { rules } from "../src/lib/hex/config";
+import { compactArena, rules } from "../src/lib/hex/config";
 import { formation } from "../src/lib/hex/encounters";
 
 // Fixed initiative roll count and positions for scripted dice and targeting scenarios.
 export function skirmishRules() {
-  const config = structuredClone(rules);
+  const config = structuredClone({ ...rules, ...compactArena });
   config.waves = {
     1: formation(["imp", 8, 8], ["brute", 10, 4]),
     2: formation(["imp", 9, 5], ["brute", 6, 8]),
@@ -13,7 +13,7 @@ export function skirmishRules() {
 
 // Install only inside a fresh Playwright page before mounting combat.
 export function installSkirmish(scenario?: string) {
-  rules.waves = skirmishRules().waves;
+  Object.assign(rules, compactArena, { waves: skirmishRules().waves });
   // Keep the intended hit recipients in range for scripted healing and gear checks.
   if (scenario === "cleric") {
     rules.monsters.imp.speed = 1;
@@ -36,7 +36,7 @@ export function installSkirmish(scenario?: string) {
 
 // Three separated targets in sight, one beyond range, and a fifth behind the wall.
 export function missileRules(count = 3) {
-  const config = structuredClone(rules);
+  const config = structuredClone({ ...rules, ...compactArena });
   config.spells.missile.projectiles = count;
   config.waves[1] = formation(
     ["imp", 8, 8],
@@ -49,6 +49,7 @@ export function missileRules(count = 3) {
 }
 export function installMissileEncounter(count: number) {
   const config = missileRules(count);
+  Object.assign(rules, compactArena);
   rules.waves = config.waves;
   rules.spells = config.spells;
 }
@@ -60,10 +61,12 @@ export function setMissileRange(range: number) {
 
 export function installReactionEncounter() {
   rules.monsters.imp.speed = 0;
+  Object.assign(rules, compactArena);
   rules.waves[1] = formation(["imp", 1, 5], ["brute", 10, 4]);
 }
 
 export function installStrikeEncounter() {
+  Object.assign(rules, compactArena);
   rules.waves[1] = formation(["imp", 1, 5], ["brute", 10, 4]);
   rules.waves[1][3].cell = [0, 8];
 }

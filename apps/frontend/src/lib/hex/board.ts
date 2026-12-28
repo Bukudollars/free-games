@@ -30,15 +30,30 @@ export function changeView(view: BoardView, scale: number, start = middle, end =
 }
 
 // Babylon, labels and picking share the same orthographic bounds.
-export function boardLayout(grid: HexGrid, view = fullBoard) {
-  const width = grid.width + grid.radius * 1.2;
-  const height = (grid.depth + grid.radius * 1.7) * 0.84;
+export function boardLayout(
+  grid: HexGrid,
+  view = fullBoard,
+  viewport?: { width: number; height: number },
+) {
+  const heights = [...new Set(grid.tiles.map((tile) => grid.height(tile)))].sort((a, b) => b - a);
+  const fitWidth = grid.width + grid.radius * 1.2;
+  const fitHeight = (grid.depth + grid.radius * 1.7) * 0.84;
+  // Leave the right-hand controls over the plaza, outside the fitted grid.
+  const gutter = viewport ? Math.min(44, viewport.width * 0.2) : 0;
+  const scale = viewport
+    ? Math.min((viewport.width - gutter) / fitWidth, viewport.height / fitHeight)
+    : 1;
+  const width = viewport ? viewport.width / scale : fitWidth;
+  const height = viewport ? viewport.height / scale : fitHeight;
   const center = grid.radius * 0.36;
   const elevation = Math.sqrt(1 - 0.84 ** 2);
-  const left = (view.left - 0.5) * width;
-  const top = (0.5 - view.top) * height;
   const w = width / view.zoom;
   const h = height / view.zoom;
+  // At extreme aspect ratios a zoomed viewport could otherwise show only paving.
+  const limit = (value: number, extent: number) =>
+    Math.max(-extent / 2, Math.min(extent / 2, value));
+  const left = limit((view.left - 0.5) * width + w / 2, fitWidth) - w / 2 + gutter / (2 * scale);
+  const top = limit((0.5 - view.top) * height - h / 2, fitHeight) + h / 2;
   return {
     width,
     height,
@@ -47,10 +62,19 @@ export function boardLayout(grid: HexGrid, view = fullBoard) {
     bounds: { orthoLeft: left, orthoRight: left + w, orthoTop: top, orthoBottom: top - h },
     project(tile: HexTile) {
       const { x, z } = grid.world(tile);
-      return { left: (x - left) / w, top: (top - z * 0.84 + center * elevation) / h };
+      return {
+        left: (x - left) / w,
+        top: (top - z * 0.84 + (center - grid.height(tile)) * elevation) / h,
+      };
     },
     pick(x: number, y: number) {
-      return grid.fromWorld(left + x * w, (top - y * h + center * elevation) / 0.84);
+      for (const level of heights) {
+        const tile = grid.fromWorld(
+          left + x * w,
+          (top - y * h + (center - level) * elevation) / 0.84,
+        );
+        if (tile && grid.height(tile) === level) return tile;
+      }
     },
   };
 }

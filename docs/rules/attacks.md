@@ -2,6 +2,8 @@
 
 ## Movement
 
+- Unequal elevations have a shared, two-way boundary. Unmarked drops and rust-colored walls block movement. Mint ramps cost one normal step. Gold ladders cost one step and **1 additional AP per crossing**, up or down. Unlike [Climb](https://2e.aonprd.com/Actions.aspx?ID=2374), ladders require no check. Elevation leaves hex range, cover and sight unchanged.
+
 - Default movement speed is 6 hexes per Move action.
 - A Move action costs 1 AP regardless of distance traveled within the movement allowance.
 - Movement may be repeated if AP remains.

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { boardLayout } from "../apps/frontend/src/lib/hex/board";
 import { HexGrid } from "../apps/frontend/src/lib/hex/hex-grid";
-import { launchBattle, openSkirmish } from "./hex-skirmish";
+import { launchBattle, openSkirmish, skirmishGrid } from "./hex-skirmish";
 
 async function reachIntermission(page: Page) {
   // Keep this scripted defeat and its seeded damage rolls by declining each block.
@@ -20,8 +20,8 @@ async function reachIntermission(page: Page) {
   await expect(move).toBeEnabled();
   const bounds = await board.boundingBox();
   if (!bounds) throw Error("Missing board");
-  const grid = new HexGrid(),
-    layout = boardLayout(grid);
+  const grid = skirmishGrid(),
+    layout = boardLayout(grid, undefined, bounds);
   function position(column: number, row: number) {
     const tile = grid.cell(column, row);
     if (!tile) throw Error("Invalid destination");
@@ -310,12 +310,12 @@ test("Hex Tactics keeps aim, turns and a collapsed sidebar across fullscreen cha
   const disclosure = dialog.getByRole("button", { name: /sidebar/i });
   const field = dialog.locator(".hex-field");
   const native = () => page.evaluate(() => !!document.fullscreenElement);
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   async function point(column: number, row: number) {
     const tile = grid.cell(column, row);
     const rect = await board.boundingBox();
     if (!tile || !rect) throw Error("Missing board or tile");
-    const { left, top } = boardLayout(grid).project(tile);
+    const { left, top } = boardLayout(grid, undefined, rect).project(tile);
     return { x: left * rect.width, y: top * rect.height };
   }
   async function fits() {
@@ -509,11 +509,11 @@ test("Hex Tactics spends two AP on a melee Power Attack", async ({ page }) => {
   await openSkirmish(page, 10, "ranger");
   await launchBattle(page);
   await expect(page.getByTestId("hex-turn")).toContainText("Fighter");
-  const grid = new HexGrid();
-  const { left, top } = boardLayout(grid).project(grid.tiles[27]);
+  const grid = skirmishGrid();
   const board = page.getByTestId("hex-board");
   const bounds = await board.boundingBox();
   if (!bounds) throw Error("Missing board");
+  const { left, top } = boardLayout(grid, undefined, bounds).project(grid.tiles[27]);
   await board.click({ position: { x: left * bounds.width, y: top * bounds.height } });
   await page.getByTestId("hex-action-move").click();
   await page.getByTestId("hex-power").click();
@@ -591,10 +591,10 @@ test("Hex Tactics dims movement during targeting and restores it on cancellation
   const move = dialog.getByRole("button", { name: "Move", exact: true });
   await move.click();
   const board = await page.getByTestId("hex-board").boundingBox();
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   const tile = grid.cell(2, 3);
   if (!board || !tile) throw Error("Missing board or tile");
-  const { left, top } = boardLayout(grid).project(tile);
+  const { left, top } = boardLayout(grid, undefined, board).project(tile);
   // Sample the same empty hex beside the Ranger, clear of targets and menus.
   const sample = () =>
     page.screenshot({
@@ -766,6 +766,15 @@ test("the default formation deploys four monsters and includes each in initiativ
   await expect
     .poll(() => page.getByTestId("hex-dialog").evaluate((el) => el.scrollWidth - el.clientWidth))
     .toBe(0);
+  const board = page.getByTestId("hex-board");
+  const bounds = await board.boundingBox();
+  const grid = new HexGrid();
+  const edge = grid.cell(0, 9);
+  if (!bounds || !edge) throw Error("Missing arena edge");
+  const pos = boardLayout(grid, undefined, bounds).project(edge);
+  await board.click({ position: { x: pos.left * bounds.width, y: pos.top * bounds.height } });
+  await page.getByTestId("hex-action-move").click();
+  await expect(page.getByTestId("hex-unit-0")).toHaveAccessibleName(/2 of 3 AP/);
 });
 
 test("Movement explains unreachable tiles, cancels in fullscreen and supports deliberate quick moves", async ({
@@ -778,12 +787,12 @@ test("Movement explains unreachable tiles, cancels in fullscreen and supports de
   await page.getByTestId("game-fullscreen").click();
   await expect(page.getByTestId("game-fullscreen")).toHaveAccessibleName("Exit fullscreen");
   const board = id("board");
-  const grid = new HexGrid();
+  const grid = skirmishGrid();
   async function position(column: number, row: number) {
     const bounds = await board.boundingBox();
     const tile = grid.cell(column, row);
     if (!bounds || !tile) throw Error("Missing board");
-    const p = boardLayout(grid).project(tile);
+    const p = boardLayout(grid, undefined, bounds).project(tile);
     return { x: p.left * bounds.width, y: p.top * bounds.height };
   }
   await board.click({ position: await position(11, 0), modifiers: ["Shift"] });

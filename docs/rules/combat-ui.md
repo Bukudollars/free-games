@@ -17,6 +17,8 @@ Attach active equipment to appropriate Babylon.js GLB hand bones or attachment p
 
 ## Battlefield view
 
+- Fill the battlefield panel at every aspect ratio. Fit the entire grid at 100% zoom and extend the decorative plaza past the camera edges. Only grid hexes accept game actions.
+
 - Scroll or pinch to zoom from 100% to 400% around the pointer or pinch center. Drag to pan while zoomed in. A drag or pinch never selects a hex.
 - Click the selected **Move** button or press **1** to deselect it. Camera-only mode hides movement previews and ignores board clicks until you choose an action.
 - Use the side controls to zoom or fit the board. With the grid focused, use **+** and **−** to zoom, **Shift + arrows** to pan and **0** to fit.

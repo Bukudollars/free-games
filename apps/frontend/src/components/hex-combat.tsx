@@ -219,10 +219,26 @@ export function CombatUI({ close }: { close: () => void }) {
   }
   const cameraEnabled = status === "ready" && !view.preparing && !result;
   const camera = useBoardCamera(cameraEnabled, () => setHover(undefined));
-  const layout = boardLayout(game.grid, camera.view);
+  const [viewport, setViewport] = useState<{ width: number; height: number }>();
   useLayoutEffect(() => {
-    if (status === "ready") scene.current?.setView(layout.bounds);
-  }, [layout.bounds, status]);
+    const board = canvas.current;
+    if (!board) return;
+    const observer = new ResizeObserver(
+      ([
+        {
+          contentRect: { width, height },
+        },
+      ]) => {
+        if (width && height) setViewport({ width, height });
+      },
+    );
+    observer.observe(board);
+    return () => observer.disconnect();
+  }, []);
+  const layout = boardLayout(game.grid, camera.view, viewport);
+  useLayoutEffect(() => {
+    if (status === "ready") scene.current?.setView(layout);
+  }, [layout, status]);
   function explore(tile?: HexTile) {
     if (tile) camera.reveal(layout.project(tile));
     setHover(tile);
@@ -302,7 +318,7 @@ export function CombatUI({ close }: { close: () => void }) {
       : undefined;
   const route =
     cursor && !allocation && !aiming && !cursor.blocked && cursor.occupant === null
-      ? game.paths.path(active.tile, cursor)
+      ? (game.movePath(cursor) ?? game.travelPath(cursor))
       : undefined;
   const castingHex =
     center ?? (coneMode && cursor && selected?.targets?.has(cursor) ? cursor : undefined);
@@ -342,7 +358,7 @@ export function CombatUI({ close }: { close: () => void }) {
     missilePlan?.path ??
     preview?.path ??
     approach?.path ??
-    (castingHex ? game.paths.path(active.tile, castingHex) : null) ??
+    (castingHex ? game.travelPath(castingHex) : null) ??
     (cursor && moves.has(cursor) ? route : null) ??
     [];
   function missileTarget(tile?: HexTile) {
@@ -408,7 +424,7 @@ export function CombatUI({ close }: { close: () => void }) {
     if (route.length > active.speed)
       return `${route.length} hexes · Limit ${active.speed} per move`;
     if (!moves.has(tile)) return "Cannot move";
-    return `${route.length} ${route.length === 1 ? "hex" : "hexes"} · ${game.config.moveCost} AP`;
+    return `${route.length} ${route.length === 1 ? "hex" : "hexes"} · ${game.movementAP(route)} AP`;
   }
   const localHint = cursor && cursorHint(cursor);
   const statuses = new Map(order.map((u) => [u.id, statusDetails(u, game.config, game.units)]));
@@ -702,7 +718,7 @@ export function CombatUI({ close }: { close: () => void }) {
         ? "Burning Hands · Choose direction · Click any hex to preview"
         : "Burning Hands · Choose a highlighted casting hex, then aim";
     if (cursor && localHint && !aiming && route?.length && moves.has(cursor))
-      return `Move ${route.length} / ${active.speed} hexes · ${game.config.moveCost} AP · ${keyboardCursor ? "Shift+Enter" : "Shift+click"} to move`;
+      return `Move ${route.length} / ${active.speed} hexes · ${game.movementAP(route)} AP · ${keyboardCursor ? "Shift+Enter" : "Shift+click"} to move`;
     if (localHint && aiming && selected) return `${selected.name} · ${localHint}`;
     if (localHint) return localHint;
     if (selected?.targets) {
@@ -728,7 +744,7 @@ export function CombatUI({ close }: { close: () => void }) {
       return `${hover.terrain.cover === "none" ? "No" : hover.terrain.cover} cover${shelters.includes(hover) ? " · Click to Take Cover" : ""}`;
     if (mode === "move")
       return path.length
-        ? `Move ${path.length} / ${active.speed} hexes · ${game.config.moveCost} AP`
+        ? `Move ${path.length} / ${active.speed} hexes · ${game.movementAP(path)} AP`
         : `Choose a blue hex to move · Range ${active.speed}`;
     return "Choose an action or select a tile";
   }
@@ -941,7 +957,6 @@ export function CombatUI({ close }: { close: () => void }) {
               className="hex-map relative touch-none select-none"
               data-zoom={camera.view.zoom}
               data-dragging={camera.dragging || undefined}
-              style={{ "--aspect": layout.width / layout.height } as React.CSSProperties}
             >
               <canvas
                 ref={canvas}

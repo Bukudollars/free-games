@@ -28,7 +28,7 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
         for (const r of [inner, outer]) {
           positions.push(
             x + radius * r * Math.sin(angle),
-            0.045 * radius,
+            grid.height(tile) + 0.045 * radius,
             z + radius * r * Math.cos(angle),
           );
           colors.push(0, 0, 0, 0);
@@ -103,8 +103,10 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
                   ? 0.035
                   : 0.31
                 : 0;
-      band(step ? palette.hover : (fill ?? palette.outline), step ? 1 : alpha);
-      band(fill ?? palette.outline, alpha);
+      // Keep open hexes visually distinct from the non-interactive paving.
+      const base = fill ?? (tile.elevation ? "#506771" : "#303e55");
+      band(step ? palette.hover : base, step || !fill ? 1 : alpha);
+      band(base, fill ? alpha : 1);
       band(
         tile === hover ? palette.hover : (fill ?? palette.outline),
         tile === hover ? 1 : fill === palette.move && dimMoves ? 0.17 : fill ? 0.75 : 0,
