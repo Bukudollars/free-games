@@ -370,6 +370,7 @@ function Profile({
             <h4 className="font-semibold">Feats</h4>
             {!unit.featIds.length &&
               !unit.reactionFeatIds.length &&
+              !unit.hasArchery &&
               !unit.hasDueling &&
               !unit.secondWind && (
                 <p className="text-xs text-muted-foreground">No feats learned.</p>
@@ -381,6 +382,14 @@ function Profile({
               >
                 Restore 1d{unit.secondWind.die} + {unit.level} HP. Recharges on a short or long
                 rest.
+              </Entry>
+            )}
+            {unit.hasArchery && (
+              <Entry
+                name={passiveFeats.archery.name}
+                cost={unit.archeryBonus ? "Passive · Active" : "Passive · Inactive"}
+              >
+                +{passiveFeats.archery.accuracyBonus} to hit with ranged weapons.
               </Entry>
             )}
             {unit.hasDueling && (

@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 export async function openSkirmish(
   page: Page,
   seed: number,
-  scenario?: "fighter" | "cleric" | "ranger",
+  scenario?: "fighter" | "recovery" | "cleric" | "ranger",
 ) {
   await page.goto(`/?testMode=true&seed=${seed}`);
   await page.getByTestId("hex-launch").waitFor();

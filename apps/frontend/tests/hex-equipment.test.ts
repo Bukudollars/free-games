@@ -123,7 +123,9 @@ it("checks each class against every weapon independently of level and damage", (
       const proficient = trained.some((item) => item === weapon);
       expect(profile.equipment?.weaponProficient).toBe(proficient);
       const power = modifier(profile.attributes[profile.equipment?.attribute ?? "strength"]);
-      expect(profile.attackBonus).toBe(power + (proficient ? 4 : 0));
+      expect(profile.attackBonus).toBe(
+        power + (proficient ? 4 : 0) + (classId === "ranger" && profile.attack === "shot" ? 2 : 0),
+      );
       expect(profile.damageBonus).toBe(power + (profile.duelingActive ? 2 : 0));
     }
   }

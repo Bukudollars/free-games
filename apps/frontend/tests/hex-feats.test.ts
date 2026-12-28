@@ -170,3 +170,32 @@ it("rounds piercing resistance once across two Hunted Shot hits", () => {
     { damage: 3 },
   ]);
 });
+
+it("applies Archery once per ranged weapon roll and removes it when switching to melee", () => {
+  const game = new CombatManager(seededRandom(2), skirmishRules());
+  const ranger = game.active;
+  const prey = game.units[2];
+  expect(game.preview(prey).stats).toMatchObject({ attackBonus: 8, damageBonus: 4 });
+  expect(game.preview(prey, "aimed").stats).toMatchObject({ attackBonus: 8, aimBonus: 2 });
+  game.execute({ type: "huntPrey", tile: prey.tile });
+  const shots = game.preview(prey, "huntedShot");
+  expect(shots.stats?.attackBonus).toBe(8);
+  expect(shots.secondShot?.attackBonus).toBe(8);
+  expect(game.preview(prey, "fireBolt").stats?.attackBonus).toBe(6);
+  game.execute({ type: "switch", set: 2 });
+  expect(ranger).toMatchObject({ archeryBonus: 0, attackBonus: 6, damageBonus: 4 });
+  game.execute({ type: "switch", set: 1 });
+  expect(ranger).toMatchObject({ archeryBonus: 2, attackBonus: 8, damageBonus: 4 });
+});
+
+it("requires an explicit Archery grant for a longbow Fighter", () => {
+  const config = skirmishRules();
+  const fighter = config.classes.fighter;
+  fighter.equipment = { weapon: "longbow" };
+  const base = statsAtLevel(0, 1, config);
+  fighter.passiveFeatIds = ["archery"];
+  expect(statsAtLevel(0, 1, config)).toMatchObject({
+    attackBonus: base.attackBonus + 2,
+    damageBonus: base.damageBonus,
+  });
+});

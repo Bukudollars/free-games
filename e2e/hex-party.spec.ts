@@ -27,6 +27,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(member("Ranger")).toHaveAttribute("aria-pressed", "true");
   await expect(sheet).toContainText("Aimed Shot");
   await expect(sheet).toContainText("Flurry");
+  await expect(sheet).toContainText("Archery");
   await expect(sheet).toContainText("Longbow");
   await member("Fighter").press("Space");
   await expect(sheet).toContainText("Power Attack");

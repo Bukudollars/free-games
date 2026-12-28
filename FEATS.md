@@ -15,7 +15,7 @@ See [Fighter progression](classes/FIGHTER.md#feat-progression) and [Ranger-exclu
 | --------------------- | ------------ | --------------- | ------------------------------------------------------------------------------------------------------------- |
 | Dueling               | Passive      | Fighter, Ranger | +2 damage with a one-handed melee weapon when not dual-wielding. Shields permitted.                           |
 | Great Weapon Fighting | Passive      | Fighter         | Once per base damage die of a two-handed melee weapon, reroll a 1 or 2. Keep the new result.                  |
-| Archery               | Passive      | Fighter, Ranger | +2 ranged weapon attack accuracy.                                                                             |
+| Archery               | Passive      | Fighter, Ranger | +2 to hit on each ranged weapon attack. Does not affect damage, melee attacks or spells.                      |
 | Reactive Strike       | Reaction     | Fighter         | Make a melee attack before an adjacent hostile moves out of reach without safely disengaging.                 |
 | Second Wind           | 1 AP         | Fighter         | Restore 1d10 + Fighter level HP to yourself, up to maximum HP. Once per short or long rest.                   |
 | Shield Block          | Reaction     | Fighter         | Reduce incoming physical damage by 1d6 + proficiency bonus. Requires an active shield.                        |

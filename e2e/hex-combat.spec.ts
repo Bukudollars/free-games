@@ -12,7 +12,7 @@ async function reachIntermission(page: Page) {
     },
     { noWaitAfter: true },
   );
-  await openSkirmish(page, 4480, "fighter");
+  await openSkirmish(page, 4480, "recovery");
   await launchBattle(page);
   const board = page.getByTestId("hex-board");
   const dialog = page.getByTestId("hex-dialog");
@@ -558,6 +558,7 @@ test("Hex Tactics previews Ranger Aimed Shot and spends two AP", async ({ page }
   await page.getByTestId("hex-aimed").click();
   await page.getByTestId("hex-unit-2").click();
   const shot = page.getByTestId("hex-action-aimed");
+  await expect(page.getByTestId("hex-odds")).toContainText("Atk 8 + 2");
   await shot.focus();
   await expect(page.getByTestId("hex-dialog")).toContainText("Aimed Shot · +2 to hit · 2 AP");
   const ranger = page.getByTestId("hex-unit-4");

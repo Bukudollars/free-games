@@ -134,6 +134,9 @@ export function combatProfile(
 
   const dex = modifier(attributes.dexterity);
   const attackPower = modifier(attributes[attackAttribute]);
+  const hasArchery = definition?.passiveFeatIds?.includes("archery") ?? false;
+  const archeryBonus =
+    hasArchery && weapon?.kind === "shot" ? passiveFeats.archery.accuracyBonus : 0;
   const hasDueling = definition?.passiveFeatIds?.includes("dueling") ?? false;
   const duelingActive =
     hasDueling && weapon?.kind === "melee" && weapon.hands !== 2 && !equipment?.offHand;
@@ -153,7 +156,12 @@ export function combatProfile(
     attackName: label,
     range,
     // Natural attacks retain their existing accuracy.
-    attackBonus: attackPower + (!equipment || equipment.weaponProficient ? proficiencyBonus : 0),
+    attackBonus:
+      attackPower +
+      (!equipment || equipment.weaponProficient ? proficiencyBonus : 0) +
+      archeryBonus,
+    hasArchery,
+    archeryBonus,
     hasDueling,
     duelingActive,
     damageBonus: attackPower + (duelingActive ? passiveFeats.dueling.damageBonus : 0),

@@ -130,6 +130,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
     },
     spellIds: [],
     featIds: ["aimed", "huntedShot"],
+    passiveFeatIds: ["archery"],
   },
   cleric: {
     name: "Cleric",

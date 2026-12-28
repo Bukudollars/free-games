@@ -47,17 +47,17 @@ it("combines directional terrain and living blockers without stacking, and previ
   expect(preview().bonus).toBe(0);
   middle.terrain = low;
   far.terrain = low;
-  expect(preview().stats).toMatchObject({ ac: 14, hit: 65, critical: 15 });
+  expect(preview().stats).toMatchObject({ ac: 14, hit: 75, critical: 25 });
   expect(game.preview(brute, "aimed")).toMatchObject({
     ignored: true,
     bonus: 0,
-    stats: { ac: 12, hit: 85, critical: 35 },
+    stats: { ac: 12, hit: 95, critical: 45 },
   });
   far.terrain = game.config.terrain["3,4"];
   expect(preview().bonus).toBe(4);
   expect(game.preview(brute, "aimed").bonus).toBe(4);
   expect(rng).not.toHaveBeenCalled();
-  rng.mockReturnValue(0.35);
+  rng.mockReturnValue(0.25);
   expect(game.execute({ type: "attack", tile: brute.tile })).toMatchObject({ damage: 0 });
   expect(game.log.at(-1)).toContain("AC 16 (heavy cover +4)");
 });

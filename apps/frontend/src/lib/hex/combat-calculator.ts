@@ -80,8 +80,8 @@ export function attackStats(
   const bolt = spell?.kind === "bolt" || spell?.kind === "strike" ? spell : undefined;
   const attackBonus =
     (target.effects.guidingBolt?.value ?? 0) +
-    (bolt && attacker.spellAttackBonus !== undefined
-      ? attacker.spellAttackBonus
+    (bolt
+      ? (attacker.spellAttackBonus ?? attacker.attackBonus - attacker.archeryBonus)
       : attacker.attackBonus);
   const damageBonus = bolt ? 0 : attacker.damageBonus;
   const weaponDie = bolt?.die ?? attacker.weaponDie;

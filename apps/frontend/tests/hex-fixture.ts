@@ -23,7 +23,9 @@ export function installSkirmish(scenario?: string) {
     rules.monsters.brute.speed = 1;
     rules.waves[1][2].cell = [6, 2];
   }
-  if (scenario === "fighter") {
+  // Keep the scripted fallen-Fighter battle's hit sequence stable across both waves.
+  if (scenario === "recovery") rules.classes.ranger.passiveFeatIds = [];
+  if (scenario === "fighter" || scenario === "recovery") {
     // Keep the Brute focused on the adjacent Fighter through the scripted defeat.
     rules.monsters.brute.attributes.intelligence = 3;
     rules.monsters.imp.speed = 1;

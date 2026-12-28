@@ -43,7 +43,7 @@ it("derives the four level-one profiles from their class sheets", () => {
       maxHP: 12,
       ac: 15,
       initiativeBonus: 4,
-      attackBonus: 6,
+      attackBonus: 8,
       damageBonus: 4,
       weaponDie: 8,
       range: 8,
@@ -80,7 +80,7 @@ it("derives the four level-one profiles from their class sheets", () => {
   expect(statsAtLevel(heroes[2].id, 2, game.config)).toMatchObject({
     initiativeBonus: 5,
     ac: 16,
-    attackBonus: 7,
+    attackBonus: 9,
   });
   expect(statsAtLevel(heroes[3].id, 2, game.config)).toMatchObject({
     spellAttackBonus: 6,
@@ -280,7 +280,7 @@ it("uses Dexterity and rejects Ranger shots beyond eight hexes", () => {
   const game = new CombatManager(() => 0);
   const [fighter, imp, brute, , ranger] = game.units;
   expect(game.active).toBe(ranger);
-  expect(ranger).toMatchObject({ attackBonus: 6, damageBonus: 4, range: 8, ap: 3, ac: 15 });
+  expect(ranger).toMatchObject({ attackBonus: 8, damageBonus: 4, range: 8, ap: 3, ac: 15 });
   expect(game.targets()).toContain(brute);
   expect(game.execute({ type: "attack", tile: fighter.tile })).toBeNull();
   imp.tile.occupant = null;
@@ -561,11 +561,11 @@ it("Aimed Shot turns a near miss into a hit without changing longbow damage or l
   const ranger = game.active;
   const brute = game.units[2];
   const tile = brute.tile;
-  random.mockReturnValue(0.15);
+  random.mockReturnValue(0.05);
   expect(calculateAttack(ranger, brute, game.config, random).degree).toBe("Failure");
   expect(game.execute({ type: "aimed", tile })).toMatchObject({
     type: "attack",
-    damage: 2 + ranger.damageBonus,
+    damage: 1 + ranger.damageBonus,
   });
   expect(ranger).toMatchObject({ ap: 1, attacks: 1 });
   expect(game.execute({ type: "aimed", tile })).toBeNull();
@@ -631,7 +631,9 @@ it("advances proficiency independently of bolt dice for staff attacks and both c
       );
       if (hero === fighter || hero === ranger) {
         expect(profile.attackBonus).toBe(
-          proficiencyBonus + modifier(profile.attributes[profile.primary]),
+          proficiencyBonus +
+            modifier(profile.attributes[profile.primary]) +
+            (hero === ranger ? 2 : 0),
         );
         continue;
       }

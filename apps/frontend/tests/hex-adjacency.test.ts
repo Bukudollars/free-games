@@ -25,22 +25,22 @@ function encounter(seed = 2) {
 it("applies one penalty for any number of threats and ignores allies, dead enemies and solid barriers", () => {
   const { game, actor, imp, brute, place, random } = encounter();
   const stats = () => game.preview(brute).stats;
-  expect(stats()).toMatchObject({ adjacentPenalty: 2, modifier: 4 });
+  expect(stats()).toMatchObject({ adjacentPenalty: 2, modifier: 6 });
   place(brute.id, 1);
-  expect(stats()?.modifier).toBe(4);
+  expect(stats()?.modifier).toBe(6);
   place(brute.id, 4);
   place(0, 1);
   imp.tile.solidEdges = [actor.tile.id];
-  expect(stats()?.modifier).toBe(6);
+  expect(stats()?.modifier).toBe(8);
   imp.tile.solidEdges = [];
   actor.tile.solidEdges = [imp.tile.id];
-  expect(stats()?.modifier).toBe(6);
+  expect(stats()?.modifier).toBe(8);
   actor.tile.solidEdges = [];
   imp.hp = 0;
-  expect(stats()?.modifier).toBe(6);
+  expect(stats()?.modifier).toBe(8);
   imp.hp = 1;
   place(imp.id, 24);
-  expect(stats()?.modifier).toBe(6);
+  expect(stats()?.modifier).toBe(8);
   expect(random).not.toHaveBeenCalled();
 });
 
@@ -49,33 +49,33 @@ it("uses the firing hex for move previews and checks again after movement", () =
   const landing = game.grid.tiles[2];
   const plan = game.tileActions(landing).find((a) => a.target === brute && a.ability === "attack");
   expect(plan?.cost).toBe(2);
-  expect(game.preview(brute, "attack", landing).stats?.modifier).toBe(6);
-  expect(game.preview(brute).stats?.modifier).toBe(4);
+  expect(game.preview(brute, "attack", landing).stats?.modifier).toBe(8);
+  expect(game.preview(brute).stats?.modifier).toBe(6);
   expect(actor.ap).toBe(3);
-  random.mockReturnValue(0.26); // 6 + 6 hits exactly after moving away.
+  random.mockReturnValue(0.16); // 4 + 8 hits exactly after moving away.
   for (const action of plan?.commands ?? []) game.execute(action);
   expect(actor.tile).toBe(landing);
   expect(brute.hp).toBeLessThan(brute.maxHP);
   expect(game.log.at(-1)).toContain("= 12 vs AC 12");
-  expect(game.preview(brute, "attack", game.grid.tiles[0]).stats?.modifier).toBe(-1);
+  expect(game.preview(brute, "attack", game.grid.tiles[0]).stats?.modifier).toBe(1);
 });
 
 it("combines Aimed Shot, multiple attacks and adjacency independently of cover", () => {
   const { game, actor, brute, random } = encounter();
   game.grid.tiles[2].terrain = game.config.terrain["4,4"];
-  expect(game.preview(brute).stats).toMatchObject({ modifier: 4, ac: 14 });
-  expect(game.preview(brute, "aimed").stats).toMatchObject({ aimBonus: 2, modifier: 6, ac: 12 });
+  expect(game.preview(brute).stats).toMatchObject({ modifier: 6, ac: 14 });
+  expect(game.preview(brute, "aimed").stats).toMatchObject({ aimBonus: 2, modifier: 8, ac: 12 });
   actor.attacks = 1;
-  expect(game.preview(brute).stats?.modifier).toBe(-1);
+  expect(game.preview(brute).stats?.modifier).toBe(1);
   expect(game.preview(brute, "aimed").stats).toMatchObject({
     penalty: 5,
     adjacentPenalty: 2,
-    modifier: 1,
+    modifier: 3,
     ac: 12,
   });
   game.grid.tiles[2].terrain = game.config.terrain["3,4"];
   expect(game.preview(brute, "aimed").stats?.ac).toBe(16);
-  random.mockReturnValue(0.66); // 14 + 1 misses by one.
+  random.mockReturnValue(0.56); // 12 + 3 misses by one.
   game.execute({ type: "aimed", tile: brute.tile });
   expect(game.log.at(-1)).toContain("− 5 − 2 (adjacent hostile) = 15 vs AC 16");
   expect(actor).toMatchObject({ ap: 1, attacks: 2 });
@@ -145,10 +145,10 @@ it("Flurry uses the shared attack count only for weapons against the Ranger's ow
     penalty: 3,
     aimBonus: 2,
     adjacentPenalty: 2,
-    modifier: 3,
+    modifier: 5,
   });
   expect(actor.attacks).toBe(1);
-  random.mockReturnValue(0.51);
+  random.mockReturnValue(0.41);
   game.execute({ type: "attack", tile: brute.tile });
   expect(game.log.join(" ")).toContain("− 3 − 2 (adjacent hostile) = 12 vs AC 12");
   expect(brute.hp).toBeLessThan(brute.maxHP);

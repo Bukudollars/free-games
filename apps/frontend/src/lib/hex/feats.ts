@@ -45,6 +45,7 @@ export function isFeat(id?: string): id is FeatId {
 }
 
 export const passiveFeats = {
+  archery: { name: "Archery", accuracyBonus: 2 },
   dueling: { name: "Dueling", damageBonus: 2 },
 };
 export type PassiveFeatId = keyof typeof passiveFeats;
