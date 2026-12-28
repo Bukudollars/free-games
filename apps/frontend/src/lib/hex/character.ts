@@ -84,6 +84,7 @@ export function statsAtLevel(source: number | Slot, level: number, config: Rules
     hpPerLevel: hpGain(),
     maxHP,
     ...profile,
+    saveProficiencies: definition?.saveProficiencies.slice() ?? [],
     featIds: (monster?.featIds ?? definition?.featIds ?? []).slice(),
     reactionFeatIds: (monster?.reactionFeatIds ?? definition?.reactionFeatIds ?? []).slice(),
     defenses: { ...definition?.defenses, ...monster?.defenses },
@@ -190,6 +191,14 @@ export function character(
   };
 }
 export type Character = ReturnType<typeof character>;
+
+export function savingThrowBonus(
+  unit: Pick<Character, "attributes" | "saveProficiencies" | "proficiencyBonus">,
+  attribute: keyof Attributes,
+) {
+  const proficiency = unit.saveProficiencies.includes(attribute) ? unit.proficiencyBonus : 0;
+  return modifier(unit.attributes[attribute]) + proficiency;
+}
 
 export function armorClass(unit: Pick<Character, "ac" | "raisedShieldBonus" | "effects">) {
   return unit.ac + unit.raisedShieldBonus + (unit.effects.shieldOfFaith?.value ?? 0);

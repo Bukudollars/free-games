@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { boardLayout } from "../src/lib/hex/board";
-import { modifier, statsAtLevel } from "../src/lib/hex/character";
+import { modifier, savingThrowBonus, statsAtLevel } from "../src/lib/hex/character";
 import { calculateAttack } from "../src/lib/hex/combat-calculator";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { formation } from "../src/lib/hex/encounters";
@@ -677,4 +677,26 @@ it("applies level 5 proficiency on victory and carries it through switching and 
     proficiencyBonus: 3,
     attackBonus: attackBonus + 1,
   });
+});
+
+it("adds level proficiency once to trained saves only", () => {
+  const config = skirmishRules();
+  for (const level of [1, 5, 9, 13, 17, 20]) {
+    for (const [id, trained] of [
+      [0, ["strength", "constitution"]],
+      [1, []],
+      [3, ["intelligence", "wisdom"]],
+      [4, ["strength", "dexterity"]],
+      [5, ["wisdom", "charisma"]],
+    ] as const) {
+      const unit = statsAtLevel(id, level, config);
+      expect(unit.saveProficiencies).toEqual(trained);
+      for (const key of Object.keys(unit.attributes) as Array<keyof typeof unit.attributes>) {
+        expect(savingThrowBonus(unit, key)).toBe(
+          modifier(unit.attributes[key]) +
+            (trained.some((stat) => stat === key) ? unit.proficiencyBonus : 0),
+        );
+      }
+    }
+  }
 });

@@ -1,3 +1,5 @@
+import { attributeNames } from "./character";
+import type { Attributes } from "./classes";
 import type { DamageType } from "./damage";
 
 export const elements = ["acid", "cold", "fire", "lightning", "poison", "thunder"] as const;
@@ -17,11 +19,17 @@ type Spell = {
   ac?: number;
 } & (
   | { kind: "strike"; melee: boolean; damage: DamageType; dice?: number; detail: string }
-  | { kind: "save"; damage: DamageType; detail: string }
+  | { kind: "save"; saveAttribute: keyof Attributes; damage: DamageType; detail: string }
   | { kind: "support" | "teleport"; detail: string }
   | { kind: "healing"; buttonId: string }
   | { kind: "bolt"; damage: DamageType }
-  | { kind: "cone"; dice: number; damage: DamageType; friendlyFire: boolean }
+  | {
+      kind: "cone";
+      saveAttribute: keyof Attributes;
+      dice: number;
+      damage: DamageType;
+      friendlyFire: boolean;
+    }
   | { kind: "missiles"; projectiles: number; bonus: number; damage: "force" }
 );
 
@@ -78,13 +86,14 @@ export const spells = {
   sacredFlame: {
     name: "Sacred Flame",
     kind: "save",
+    saveAttribute: "dexterity",
     damage: "radiant",
     level: 0,
     ap: 2,
     mp: 0,
     range: 6,
     die: 4,
-    detail: "DEX save · No attack penalty",
+    detail: "No attack penalty",
   },
   resistance: {
     name: "Resistance",
@@ -180,6 +189,7 @@ export const spells = {
   },
   burningHands: {
     kind: "cone",
+    saveAttribute: "dexterity",
     name: "Burning Hands",
     level: 1,
     ap: 2,
@@ -242,9 +252,9 @@ export function spellDetail(
     case "missiles":
       return `${spell.projectiles} automatic hits · 1d${spell.die}+${spell.bonus} force per missile`;
     case "cone":
-      return `${spell.dice}d${spell.die} ${spell.damage} · Cone · DEX save DC ${caster.spellSaveDC} · Hits allies`;
+      return `${spell.dice}d${spell.die} ${spell.damage} · Cone · ${attributeNames[spell.saveAttribute]} save DC ${caster.spellSaveDC} · Hits allies`;
     case "save":
-      return `${caster.cantripDice}d${spell.die} ${spell.damage} · ${spell.detail} · DC ${caster.spellSaveDC}`;
+      return `${caster.cantripDice}d${spell.die} ${spell.damage} · ${attributeNames[spell.saveAttribute]} save · ${spell.detail} · DC ${caster.spellSaveDC}`;
     case "strike":
       return `${"dice" in spell ? spell.dice : caster.cantripDice}d${spell.die} ${id === "chromaticOrb" ? "elemental" : spell.damage} · ${spell.detail}`;
     case "bolt":

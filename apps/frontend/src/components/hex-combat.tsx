@@ -1322,7 +1322,8 @@ export function CombatUI({ close }: { close: () => void }) {
                       className="max-h-24 shrink-0 overflow-auto rounded-md bg-muted px-2 py-1 text-xs"
                     >
                       <strong>
-                        {fire.dice}d{fire.die} {fire.damage} · DEX save DC {active.spellSaveDC}
+                        {fire.dice}d{fire.die} {fire.damage} · {attributeNames[fire.saveAttribute]}{" "}
+                        save DC {active.spellSaveDC}
                       </strong>
                       {allies.length > 0 && (
                         <div className="font-bold text-destructive">

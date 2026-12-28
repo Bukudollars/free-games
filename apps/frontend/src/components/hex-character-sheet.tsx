@@ -6,6 +6,7 @@ import {
   type Character,
   modifier,
   proficiencyAtLevel,
+  savingThrowBonus,
 } from "@/lib/hex/character";
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import type { Rules } from "@/lib/hex/config";
@@ -333,6 +334,12 @@ function Profile({
                     if (grant === "martial") return "Martial";
                     return config.equipment.weapons[grant].name;
                   })
+                  .join(", ") || "None"}
+              </dd>
+              <dt className="text-muted-foreground">Saving throws</dt>
+              <dd>
+                {unit.saveProficiencies
+                  .map((stat) => `${attributeNames[stat]} ${signed(savingThrowBonus(unit, stat))}`)
                   .join(", ") || "None"}
               </dd>
               <dt className="text-muted-foreground">Armor</dt>

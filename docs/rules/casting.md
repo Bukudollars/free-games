@@ -126,6 +126,8 @@ Do not automatically add the spellcasting modifier to spell damage unless specif
 
 `Spell Save DC = 8 + Caster Spellcasting Modifier + Caster Proficiency Bonus + applicable DC bonuses`
 
+Add the target’s [level-based proficiency bonus](../../COMBAT_RULES.md#bounded-accuracy) once if its class grants proficiency in the save attribute. Untrained saves use the attribute modifier alone before temporary effects. Classless monsters have no save proficiencies. Party details shows the trained saves with their bonuses before temporary effects.
+
 Resolve saving throws from the target’s perspective. Use the four thresholds in [Degrees of Success](#degrees-of-success), substituting spell save DC for effective AC.
 
 ### Basic Damage Saving Throws

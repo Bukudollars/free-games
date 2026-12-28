@@ -5,12 +5,12 @@ import { typedDamage } from "../src/lib/hex/damage";
 import { seededRandom } from "../src/lib/hex/test-mode";
 import { skirmishRules } from "./hex-fixture";
 
-function setup() {
+function setup(rangerInCone = false) {
   const rules = skirmishRules();
   rules.blocked = [];
   rules.waves[1][1].cell = [3, 7];
   rules.waves[1][2].cell = [5, 7];
-  rules.waves[1][0].cell = [4, 7];
+  rules.waves[1][rangerInCone ? 4 : 0].cell = [4, 7];
   const random = vi.fn(seededRandom(1));
   const game = new CombatManager(random, rules);
   const [fighter, imp, brute, wizard] = game.units;
@@ -88,4 +88,16 @@ it("aims from a fixed center through empty ground and rejects unaffordable or oc
   if (!plan) throw Error("Missing plan");
   expect(game.execute(plan.commands[0])).toMatchObject({ type: "attack", direction: aim });
   expect(wizard).toMatchObject({ ap: 0, mp: 7 });
+});
+
+it("adds Ranger DEX proficiency and Resistance to the same Burning Hands save", () => {
+  const { game, random, cast } = setup(true);
+  const ranger = game.units[4];
+  ranger.effects.resistance = { source: 5, value: 4 };
+  // 3d6 rolls 2 each. A 7 on the d20 plus 4 DEX, 2 proficiency and 2 magic beats DC 14.
+  random.mockReturnValue(0.31);
+  expect(game.execute(cast)).toBeTruthy();
+  expect(ranger.hp).toBe(ranger.maxHP - 3);
+  expect(ranger.effects.resistance).toBeUndefined();
+  expect(game.log.join("\n")).toContain("Ranger · DEX save d20 (7) + 8 (includes +2 proficiency)");
 });

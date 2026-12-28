@@ -18,6 +18,7 @@ export interface ClassDefinition extends EquipmentTraining {
   name: string;
   attributes: Attributes;
   primary: keyof Attributes;
+  saveProficiencies: (keyof Attributes)[];
   defenses?: Defenses;
   baseHP: number;
   hpPerLevel: number;
@@ -35,6 +36,7 @@ export interface ClassDefinition extends EquipmentTraining {
 export const classes: Record<ClassId, ClassDefinition> = {
   fighter: {
     name: "Fighter",
+    saveProficiencies: ["strength", "constitution"],
     armorProficiencies: ["light", "medium", "heavy"],
     shieldProficient: true,
     weaponProficiencies: ["simple", "martial"],
@@ -64,6 +66,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   wizard: {
     name: "Wizard",
+    saveProficiencies: ["intelligence", "wisdom"],
     armorProficiencies: [],
     shieldProficient: false,
     weaponProficiencies: ["quarterstaff", "crossbow"],
@@ -96,6 +99,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   ranger: {
     name: "Ranger",
+    saveProficiencies: ["strength", "dexterity"],
     armorProficiencies: ["light", "medium"],
     shieldProficient: true,
     weaponProficiencies: ["simple", "martial"],
@@ -121,6 +125,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   cleric: {
     name: "Cleric",
+    saveProficiencies: ["wisdom", "charisma"],
     armorProficiencies: ["light", "medium"],
     shieldProficient: true,
     weaponProficiencies: ["simple"],

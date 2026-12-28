@@ -4,7 +4,7 @@ import {
   type Character,
   character,
   combatProfile,
-  modifier,
+  savingThrowBonus,
   statsAtLevel,
 } from "./character";
 import {
@@ -440,12 +440,17 @@ export class CombatManager {
         visible(this.grid, unit.tile, tile),
     );
   }
-  private dexSave(target: Character, dc: number, damage: number) {
+  private savingThrow(
+    target: Character,
+    attribute: keyof Character["attributes"],
+    dc: number,
+    damage: number,
+  ) {
     const effect = target.effects.resistance ?? target.effects.bless;
     const extra = effect ? die(this.random, effect.value) : 0;
     if (removeEffect(target, "resistance"))
       this.record("consumeEffect", `${target.name} · Resistance used on this save.`);
-    const bonus = modifier(target.attributes.dexterity) + extra;
+    const bonus = savingThrowBonus(target, attribute) + extra;
     const save = basicSave(this.random, bonus, dc, damage, this.config);
     return { ...save, bonus, extra };
   }
@@ -1159,15 +1164,17 @@ export class CombatManager {
         );
         const [primary, ...additionalHits] = [target, ...victims.filter((u) => u !== target)].map(
           (victim) => {
-            const save = this.dexSave(victim, dc, total);
-            const bonus = save.bonus;
+            const save = this.savingThrow(victim, spell.saveAttribute, dc, total);
+            const proficiency = victim.saveProficiencies.includes(spell.saveAttribute)
+              ? ` (includes +${victim.proficiencyBonus} proficiency)`
+              : "";
             const damage = typedDamage(save.damage, spell.damage, victim.defenses);
             this.recordOutcome(
               unit,
               victim,
               spell.kind === "cone" ? "burningHands" : "sacredFlame",
               damage,
-              `${victim.name} · DEX save d20 (${save.roll}) + ${bonus}${save.extra ? ` (includes +${save.extra} magic)` : ""} vs DC ${dc} · ${save.degree} → ${damage} ${spell.damage} damage${victim.defenses[spell.damage] ? ` · ${victim.defenses[spell.damage]}` : ""}`,
+              `${victim.name} · ${attributeNames[spell.saveAttribute]} save d20 (${save.roll}) + ${save.bonus}${proficiency}${save.extra ? ` (includes +${save.extra} magic)` : ""} vs DC ${dc} · ${save.degree} → ${damage} ${spell.damage} damage${victim.defenses[spell.damage] ? ` · ${victim.defenses[spell.damage]}` : ""}`,
             );
             this.applyDamage(victim, damage);
             return { target: victim.id, to: victim.tile, damage, dead: !victim.hp };

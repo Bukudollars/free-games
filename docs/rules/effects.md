@@ -79,7 +79,7 @@ Classes and monsters can declare one defense per damage type in `defenses`. Each
 
 The Wizard can select [Burning Hands](https://www.5esrd.com/database/spell/burning-hands/) for 2 AP and 3 MP. Select the highlighted casting hex first, then choose a direction using any other hex, including empty ground. The cone must include a visible enemy. Preview affected units and confirm before spending. A different casting hex adds the normal path and movement AP cost. Include centers within 30 degrees on either side of that direction, up to three hexes away. Full cover and solid edges block propagation. Partial and heavy cover grant no save bonus. The caster is excluded. Allies can be hit.
 
-Roll 3d6 fire once. Each affected creature rolls its own basic DEX save against the caster’s spell DC. Use the current DEX modifier without additional save proficiencies. Apply the four outcomes above. This cast neither uses nor changes the multiple attack penalty.
+Roll 3d6 fire once. Each affected creature rolls its own basic DEX save against the caster’s spell DC. Apply the target’s [saving throw proficiency](casting.md#spell-saving-throws) and eligible magical bonuses. Apply the four outcomes above. This cast neither uses nor changes the multiple attack penalty.
 
 ## Magical Conditions
 

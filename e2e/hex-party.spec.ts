@@ -38,6 +38,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   await expect(feats).not.toContainText("Shield Proficiency");
   const proficiencies = sheet.getByRole("region", { name: "Proficiencies" });
   await expect(proficiencies).toContainText("Simple, Martial");
+  await expect(proficiencies).toContainText("STR +6, CON +5");
   await expect(proficiencies).toContainText("light, medium, heavy");
   await expect(proficiencies).toContainText("Proficient");
   await expect(proficiencies).not.toContainText("Raise Shield");
