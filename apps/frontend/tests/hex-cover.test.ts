@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { CombatManager } from "../src/lib/hex/combat-manager";
-import { compactArena } from "../src/lib/hex/config";
+import { compactArena, rules } from "../src/lib/hex/config";
 import { protection, sight, supercover } from "../src/lib/hex/cover";
 import { enemyAction } from "../src/lib/hex/enemy-ai";
 import { HexGrid } from "../src/lib/hex/hex-grid";
@@ -11,7 +11,7 @@ const low = compactArena.terrain["4,4"],
   wall = compactArena.terrain["2,8"];
 function lane() {
   const rng = vi.fn(seededRandom(2));
-  const game = new CombatManager(rng);
+  const game = new CombatManager(rng, { ...rules, arenas: {} });
   rng.mockClear();
   const ranger = game.active,
     brute = game.units[2];
@@ -128,7 +128,7 @@ it.each(["move", "attack", "turn", "destroy"])(
 );
 
 it("uses the last enemy AP to shelter from an incoming shot instead of a low-odds swing", () => {
-  const game = new CombatManager(seededRandom(4480));
+  const game = new CombatManager(seededRandom(4480), { ...rules, arenas: {} });
   game.execute({ type: "end" });
   const imp = game.active;
   const ranger = game.units[4];

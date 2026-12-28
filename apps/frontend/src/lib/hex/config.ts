@@ -1,3 +1,4 @@
+import type { ArenaConfig } from "./arena";
 import { classes } from "./classes";
 import type { Terrain } from "./cover";
 import { battlefieldBorder, battlefieldCell, waves } from "./encounters";
@@ -28,7 +29,7 @@ interface Relief {
 function arena(columns: number, rows: number, terrain: Record<string, Terrain>) {
   const blocked = Object.keys(terrain).map((key) => key.split(",").map(Number));
   const relief: Relief = { levels: [], edges: [], stairs: [] };
-  return { columns, rows, terrain, blocked, relief };
+  return { columns, rows, terrain, blocked, relief, arenas: {} as ArenaConfig };
 }
 
 export const compactArena = arena(12, 12, {
@@ -67,23 +68,28 @@ const battlefield = arena(
     "9,16": low,
     "11,15": rock,
     "14,15": low,
-    "2,2": rock,
-    "6,1": low,
-    "10,2": rock,
-    "15,1": low,
-    "17,3": rock,
-    "1,6": low,
-    "18,8": rock,
-    "1,11": rock,
-    "18,13": low,
-    "2,16": low,
-    "4,18": rock,
-    "8,18": low,
-    "13,17": rock,
-    "16,18": low,
-    "17,16": rock,
   },
 );
+battlefield.arenas = {
+  1: {
+    seed: 174,
+    elevationDensity: 0.12,
+    maxRamps: 4,
+    border: 3,
+    obstacles: [
+      { count: 7, terrain: low },
+      { count: 8, terrain: rock },
+    ],
+  },
+  2: {
+    seed: 932,
+    border: 3,
+    obstacles: [
+      { count: 7, terrain: low },
+      { count: 8, terrain: rock },
+    ],
+  },
+};
 // Northern terrace. Unmarked drops form cliffs.
 battlefield.relief.stairs.push(
   [

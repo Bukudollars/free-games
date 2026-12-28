@@ -1,3 +1,4 @@
+import { generateArena } from "./arena";
 import {
   armorClass,
   attributeNames,
@@ -23,7 +24,7 @@ import { typedDamage } from "./damage";
 import { roster, type Wave } from "./encounters";
 import { learnFromCombatLine, tier } from "./enemy-memory";
 import { type SetId, validSet } from "./equipment";
-import { crossing, distance, HexGrid, type HexTile, walkable } from "./hex-grid";
+import { crossing, distance, type HexGrid, type HexTile, walkable } from "./hex-grid";
 import { Pathfinder } from "./pathfinder";
 import { loadout } from "./preparation";
 import { canReact, type ReactionPrompt } from "./reactions";
@@ -190,18 +191,9 @@ export class CombatManager {
     previous: readonly Character[] = [],
     private opening = false,
   ) {
-    const { columns, rows, radius, blocked } = config;
-    this.grid = new HexGrid(columns, rows, radius);
+    this.grid = generateArena(config, wave);
     this.paths = new Pathfinder(this.grid);
     this.record("wave", `Wave ${wave} of 2`);
-    for (const [column, row] of blocked) {
-      const tile = this.grid.cell(column, row);
-      if (tile) {
-        tile.blocked = true;
-        tile.terrain = config.terrain[`${column},${row}`];
-      }
-    }
-    this.grid.applyRelief(config.relief);
     const slots = roster(config, wave);
     this.units = slots.map((slot, id) => {
       const [col, row] = slot.spawn.cell;

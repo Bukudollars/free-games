@@ -86,125 +86,167 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   }
   setView(layout);
   let board = grid;
-  const draw = gridMesh(scene, grid, config.colors);
-  // Share one Babylon instance source per piece across all matching tiles.
-  for (const kind of ["none", "partial", "heavy", "full"] as const) {
-    const tiles = grid.tiles.filter((t) => t.blocked && (t.terrain?.cover ?? "none") === kind);
-    const height = tiles[0]?.terrain?.height ?? 0.1;
-    function piece(
-      name: string,
-      color: string,
-      w: number,
-      h: number,
-      d: number,
-      x = 0,
-      y = h / 2,
-      z = 0,
-    ) {
-      const base = CreateBox(
-        name,
-        { width: w * radius, height: h * radius, depth: d * radius },
-        scene,
-      );
-      base.material = paint(color);
-      base.setEnabled(false);
-      for (const tile of tiles) {
-        const pos = grid.world(tile);
-        const mesh = base.createInstance(name);
-        mesh.position.set(
-          pos.x + x * radius,
-          grid.height(tile) + (y + 0.05) * radius,
-          pos.z + z * radius,
-        );
-        mesh.setEnabled(true);
-      }
-    }
-    if (kind === "partial") {
-      piece("Wooden crate", "#a46134", 1.17, height, 1);
-      for (const x of [-0.42, 0.42]) piece("Brass band", "#ffbe62", 0.11, height + 0.04, 1.04, x);
-    } else if (kind === "heavy") {
-      piece("Boulder", "#596f90", 1.28, height * 0.72, 1.12);
-      piece("Stone crown", "#97afca", 0.91, height * 0.32, 0.86, -0.1, height * 0.86);
-    } else if (kind === "full") {
-      piece("Solid wall", "#773746", 1.44, height, 0.55);
-      piece("Parapet", "#fc727b", 1.5, 0.12, 0.64, 0, height);
-      for (const x of [-0.59, 0.59]) piece("Pillar", "#b95260", 0.24, height, 0.76, x);
-    } else {
-      piece("Grate", "#141822", 1.25, height, 1.1);
-      for (const x of [-0.48, -0.16, 0.16, 0.48])
-        piece("Slat", "#65748a", 0.12, height + 0.02, 1.1, x);
-    }
-  }
-  // Build each cliff once, from its upper tile.
-  for (const tile of grid.tiles) {
-    const height = grid.height(tile);
-    const { x, z } = grid.world(tile);
-    if (tile.stairs) {
-      const upper = grid.tiles[tile.stairs.upper];
-      const end = grid.world(upper);
-      const steps = new TransformNode("Stairs", scene);
-      steps.position.set(x, height + 0.05 * radius, z);
-      steps.rotation.y = Math.atan2(end.x - x, end.z - z);
-      const depth = (Math.sqrt(3) * radius) / 5;
-      for (let i = 0; i < 5; i++) {
-        const h = ((grid.height(upper) - height) * (i + 1)) / 6;
-        const tread = CreateBox("Stone tread", { width: radius * 0.97, height: h, depth }, scene);
-        tread.parent = steps;
-        tread.position.set(0, h / 2, (i - 2) * depth);
-        tread.material = paint(i % 2 ? "#4b978e" : "#82d6ba");
-      }
-    }
-    if (!height) continue;
-    const stone = CreateCylinder(
-      "Terrace",
-      { height, diameter: 2 * radius, tessellation: 6 },
-      scene,
-    );
-    stone.rotation.y = Math.PI / 6;
-    stone.position.set(x, height / 2, z);
-    stone.material = paint("#374658");
-    for (const low of grid.neighbors(tile)) {
-      const rise = height - grid.height(low);
-      if (rise <= 0) continue;
-      const kind = crossing(tile, low);
-      if (!kind) continue;
-      const end = grid.world(low);
-      const yaw = Math.atan2(end.x - x, end.z - z);
-      const edge = new TransformNode("Cliff edge", scene);
-      edge.position.set((x + end.x) / 2, height + 0.06 * radius, (z + end.z) / 2);
-      edge.rotation.y = yaw;
-      function bar(
+  let terrain = buildTerrain(board);
+  function buildTerrain(grid: CombatManager["grid"]) {
+    const root = new TransformNode("Arena", scene);
+    const draw = gridMesh(scene, grid, config.colors, root);
+    // Share one Babylon instance source per piece across all matching tiles.
+    for (const kind of ["none", "partial", "heavy", "full"] as const) {
+      const tiles = grid.tiles.filter((t) => t.blocked && (t.terrain?.cover ?? "none") === kind);
+      const height = tiles[0]?.terrain?.height ?? 0.1;
+      function piece(
+        name: string,
         color: string,
         w: number,
+        h: number,
         d: number,
-        side: number,
-        forward: number,
-        drop: number,
-        pitch = 0,
+        x = 0,
+        y = h / 2,
+        z = 0,
       ) {
-        const mesh = CreateBox(
-          kind ?? "edge",
-          { width: w * radius, height: 0.06 * radius, depth: d * radius },
+        const base = CreateBox(
+          name,
+          { width: w * radius, height: h * radius, depth: d * radius },
           scene,
         );
-        mesh.parent = edge;
-        mesh.position.set(side * radius, -drop, forward * radius);
-        mesh.rotation.x = pitch;
-        mesh.material = paint(color);
+        base.parent = root;
+        base.material = paint(color);
+        base.setEnabled(false);
+        for (const tile of tiles) {
+          const pos = grid.world(tile);
+          const mesh = base.createInstance(name);
+          mesh.parent = root;
+          mesh.position.set(
+            pos.x + x * radius,
+            grid.height(tile) + (y + 0.05) * radius,
+            pos.z + z * radius,
+          );
+          mesh.setEnabled(true);
+        }
       }
-      if (kind === "wall") {
-        bar("#b87861", 0.96, 0.095, 0, -0.055, 0);
-        continue;
+      if (kind === "partial") {
+        piece("Wooden crate", "#a46134", 1.17, height, 1);
+        for (const x of [-0.42, 0.42]) piece("Brass band", "#ffbe62", 0.11, height + 0.04, 1.04, x);
+      } else if (kind === "heavy") {
+        piece("Boulder", "#596f90", 1.28, height * 0.72, 1.12);
+        piece("Stone crown", "#97afca", 0.91, height * 0.32, 0.86, -0.1, height * 0.86);
+      } else if (kind === "full") {
+        piece("Solid wall", "#773746", 1.44, height, 0.55);
+        piece("Parapet", "#fc727b", 1.5, 0.12, 0.64, 0, height);
+        for (const x of [-0.59, 0.59]) piece("Pillar", "#b95260", 0.24, height, 0.76, x);
+      } else {
+        piece("Grate", "#141822", 1.25, height, 1.1);
+        for (const x of [-0.48, -0.16, 0.16, 0.48])
+          piece("Slat", "#65748a", 0.12, height + 0.02, 1.1, x);
       }
-      // Both rails and every rung sit in the same vertical plane.
-      const offset = 0.06;
-      const pitch = Math.PI / 2;
-      const intervals = Math.round(rise / (Math.sqrt(3) * radius)) * 6;
-      for (const side of [-0.32, 0.32])
-        bar("#ffbe62", 0.075, rise / radius + 0.16, side, offset, rise / 2 - 0.08 * radius, pitch);
-      for (let i = 0; i <= intervals; i++)
-        bar("#ffce78", 0.67, 0.07, 0, offset, (rise * i) / intervals, pitch);
     }
+    // Build each cliff once, from its upper tile.
+    for (const tile of grid.tiles) {
+      const height = grid.height(tile);
+      const { x, z } = grid.world(tile);
+      if (tile.stairs) {
+        const upper = grid.tiles[tile.stairs.upper];
+        const end = grid.world(upper);
+        const steps = new TransformNode(tile.stairs.ramp ? "Ramp" : "Stairs", scene);
+        steps.parent = root;
+        steps.position.set(x, height + 0.05 * radius, z);
+        steps.rotation.y = Math.atan2(end.x - x, end.z - z);
+        const run = Math.sqrt(3) * radius;
+        const rise = grid.height(upper) - height;
+        if (tile.stairs.ramp) {
+          const thickness = 0.08 * radius;
+          const slope = CreateBox(
+            "Ramp surface",
+            {
+              width: radius * 0.97,
+              height: thickness,
+              depth: Math.hypot(run, rise),
+            },
+            scene,
+          );
+          slope.parent = steps;
+          slope.rotation.x = -Math.atan2(rise, run);
+          slope.position.y = rise / 2 - (thickness * Math.cos(slope.rotation.x)) / 2;
+          slope.position.z = (-thickness * Math.sin(slope.rotation.x)) / 2;
+          slope.material = paint("#82d6ba");
+        } else {
+          const depth = run / 5;
+          for (let i = 0; i < 5; i++) {
+            const h = (rise * (i + 1)) / 6;
+            const tread = CreateBox(
+              "Stone tread",
+              { width: radius * 0.97, height: h, depth },
+              scene,
+            );
+            tread.parent = steps;
+            tread.position.set(0, h / 2, (i - 2) * depth);
+            tread.material = paint(i % 2 ? "#4b978e" : "#82d6ba");
+          }
+        }
+      }
+      if (!height) continue;
+      const stone = CreateCylinder(
+        "Terrace",
+        { height, diameter: 2 * radius, tessellation: 6 },
+        scene,
+      );
+      stone.rotation.y = Math.PI / 6;
+      stone.parent = root;
+      stone.position.set(x, height / 2, z);
+      stone.material = paint("#374658");
+      for (const low of grid.neighbors(tile)) {
+        const rise = height - grid.height(low);
+        if (rise <= 0) continue;
+        const kind = crossing(tile, low);
+        if (!kind) continue;
+        const end = grid.world(low);
+        const yaw = Math.atan2(end.x - x, end.z - z);
+        const edge = new TransformNode("Cliff edge", scene);
+        edge.parent = root;
+        edge.position.set((x + end.x) / 2, height + 0.06 * radius, (z + end.z) / 2);
+        edge.rotation.y = yaw;
+        function bar(
+          color: string,
+          w: number,
+          d: number,
+          side: number,
+          forward: number,
+          drop: number,
+          pitch = 0,
+        ) {
+          const mesh = CreateBox(
+            kind ?? "edge",
+            { width: w * radius, height: 0.06 * radius, depth: d * radius },
+            scene,
+          );
+          mesh.parent = edge;
+          mesh.position.set(side * radius, -drop, forward * radius);
+          mesh.rotation.x = pitch;
+          mesh.material = paint(color);
+        }
+        if (kind === "wall") {
+          bar("#b87861", 0.96, 0.095, 0, -0.055, 0);
+          continue;
+        }
+        // Both rails and every rung sit in the same vertical plane.
+        const offset = 0.06;
+        const pitch = Math.PI / 2;
+        const intervals = Math.round(rise / (Math.sqrt(3) * radius)) * 6;
+        for (const side of [-0.32, 0.32])
+          bar(
+            "#ffbe62",
+            0.075,
+            rise / radius + 0.16,
+            side,
+            offset,
+            rise / 2 - 0.08 * radius,
+            pitch,
+          );
+        for (let i = 0; i <= intervals; i++)
+          bar("#ffce78", 0.67, 0.07, 0, offset, (rise * i) / intervals, pitch);
+      }
+    }
+    return { root, draw };
   }
   function position(tile: HexTile) {
     const { x, z } = grid.world(tile);
@@ -280,7 +322,11 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   let portraitPool: (string | undefined)[] = [];
   function reset(state: CombatManager) {
     game = state;
-    board = state.grid;
+    if (board !== state.grid) {
+      terrain.root.dispose(false, true);
+      board = state.grid;
+      terrain = buildTerrain(board);
+    }
     for (const body of pool) body.setEnabled(false);
     const mapping = state.units.map((unit) => {
       const index = indices.get(unit.instanceKey);
@@ -550,7 +596,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     reset,
     setView,
     highlight(data: Highlights) {
-      draw(data, board);
+      terrain.draw(data, board);
       if (fast && !scene.isDisposed) scene.render();
     },
     dispose() {

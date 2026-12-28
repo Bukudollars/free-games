@@ -7,7 +7,7 @@ export interface Axial {
 export interface HexTile extends Axial {
   id: number;
   elevation: number;
-  stairs?: { lower: number; upper: number };
+  stairs?: { lower: number; upper: number; ramp?: boolean };
   crossings?: Map<number, Crossing>;
   blocked: boolean;
   terrain?: Terrain;

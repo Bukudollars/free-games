@@ -2,6 +2,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Highlights } from "./board";
 import type { Rules } from "./config";
@@ -9,7 +10,12 @@ import type { HexGrid } from "./hex-grid";
 
 // One indexed mesh for the board, outlines and highlights. Only the color
 // buffer changes on hover. A narrow band and a wider band share each edge.
-export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) {
+export function gridMesh(
+  scene: Scene,
+  grid: HexGrid,
+  palette: Rules["colors"],
+  parent: TransformNode,
+) {
   const positions: number[] = [],
     indices: number[] = [],
     colors: number[] = [];
@@ -40,6 +46,7 @@ export function gridMesh(scene: Scene, grid: HexGrid, palette: Rules["colors"]) 
     }
   }
   const surface = new Mesh("Hex board", scene);
+  surface.parent = parent;
   const data = new VertexData();
   data.positions = positions;
   data.indices = indices;
