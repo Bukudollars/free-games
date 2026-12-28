@@ -222,10 +222,22 @@ html:fullscreen .hex-dialog[data-fullscreen="true"] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
+.hex-field:has(.hex-camera) {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
 .hex-map {
-  width: min(100cqw, calc(100cqh * var(--aspect)));
+  width: min(100%, calc(100cqh * var(--aspect)));
   aspect-ratio: var(--aspect);
   container-type: inline-size;
+}
+.hex-map:not([data-zoom="1"]) {
+  overflow: clip;
+}
+.hex-map:where(:not([data-zoom="1"])) canvas[data-pan-only] {
+  cursor: grab;
+}
+.hex-map[data-dragging] canvas {
+  cursor: grabbing;
 }
 .hex-hud {
   border-left: 1px solid var(--border);

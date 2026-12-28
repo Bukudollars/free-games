@@ -35,10 +35,7 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
   );
   camera.setTarget(new Vector3(0, layout.center, 0));
   camera.mode = 1;
-  camera.orthoLeft = -layout.width / 2;
-  camera.orthoRight = layout.width / 2;
-  camera.orthoTop = layout.height / 2;
-  camera.orthoBottom = -layout.height / 2;
+  Object.assign(camera, layout.bounds);
   new HemisphericLight("Sky", Vector3.Up(), scene).intensity = 0.78;
   new DirectionalLight("Sun", new Vector3(1, -2, 1), scene).intensity = 1.1;
   function paint(hex: string) {
@@ -418,6 +415,9 @@ export function createHexScene(canvas: HTMLCanvasElement, game: CombatManager, f
     },
     play,
     reset,
+    setView(bounds: typeof layout.bounds) {
+      Object.assign(camera, bounds);
+    },
     highlight(data: Highlights) {
       draw(data, board);
       if (fast && !scene.isDisposed) scene.render();

@@ -15,11 +15,18 @@ Support the animation mappings `Idle`, `Walk`, `Attack1`, `Attack2`, `Hit`, and 
 
 Attach active equipment to appropriate Babylon.js GLB hand bones or attachment points. Show active shields, hide or stow inactive weapons and select matching idle, melee, ranged and two-handed animations. Draw and sheath clips are optional. Missing models or animations cannot block combat or switches. Playback duration never determines AP cost. Cosmetic meshes confer no bonuses and cannot determine range, damage or occupancy.
 
+## Battlefield view
+
+- Scroll or pinch to zoom from 100% to 400% around the pointer or pinch center. Drag to pan while zoomed in. A drag or pinch never selects a hex.
+- Click the selected **Move** button or press **1** to deselect it. Camera-only mode hides movement previews and ignores board clicks until you choose an action.
+- Use the side controls to zoom or fit the board. With the grid focused, use **+** and **−** to zoom, **Shift + arrows** to pan and **0** to fit.
+- Camera changes preserve pending actions and cost no AP. Restarting or starting a wave fits the whole battlefield.
+
 ## Grid Highlighting
 
 - White — Hovered hex.
 - Yellow — Selected character.
-- Blue — Keep all tiles reachable with 1 AP highlighted whenever the player can move, including during targeting, action previews and after cancellation. Path highlights take priority.
+- Blue — Keep all tiles reachable with 1 AP highlighted while the player can move outside camera-only mode, including during targeting, action previews and after cancellation. Path highlights take priority.
 - Red — Valid attack targets.
 - Display a movement path preview before confirmation.
 - Right-click or Escape cancels the current selection.

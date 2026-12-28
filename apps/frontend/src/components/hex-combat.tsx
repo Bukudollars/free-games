@@ -3,9 +3,12 @@ import {
   ChevronRight,
   Hexagon,
   LoaderCircle,
+  Minus,
   PanelRightClose,
   PanelRightOpen,
+  Plus,
   RotateCcw,
+  Scan,
   Shield,
   ShieldCheck,
   ShieldHalf,
@@ -13,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { boardLayout, type Mode } from "@/lib/hex/board";
+import { boardLayout, type Mode, maxZoom } from "@/lib/hex/board";
 import { armorClass, attributeNames, modifier } from "@/lib/hex/character";
 import { isRangedAttack, totalAttackPenalty } from "@/lib/hex/combat-calculator";
 import {
@@ -40,6 +43,7 @@ import { Intermission } from "./hex-intermission";
 import { MissileControls } from "./hex-missile-controls";
 import { WeaponSets } from "./hex-weapon-sets";
 import { Button } from "./ui/button";
+import { useBoardCamera } from "./use-board-camera";
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 const attributes = Object.keys(attributeNames) as (keyof typeof attributeNames)[];
@@ -147,7 +151,9 @@ export function CombatUI({ close }: { close: () => void }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [allocation, setAllocation] = useState<MissileCast>();
   const [targeting, setTargeting] = useState(false);
-  const [mode, select] = useState<Mode>(null);
+  const [selection, select] = useState<Mode | "pan">(null);
+  const panOnly = selection === "pan";
+  const mode = panOnly ? null : selection;
   const [keyboardCursor, setKeyboardCursor] = useState(false);
   const [center, setCenter] = useState<HexTile>();
   const [hover, setHover] = useState<HexTile>();
@@ -201,7 +207,16 @@ export function CombatUI({ close }: { close: () => void }) {
       </span>
     );
   }
-  const layout = boardLayout(game.grid);
+  const cameraEnabled = status === "ready" && !view.preparing && !result;
+  const camera = useBoardCamera(cameraEnabled, () => setHover(undefined));
+  const layout = boardLayout(game.grid, camera.view);
+  useLayoutEffect(() => {
+    if (status === "ready") scene.current?.setView(layout.bounds);
+  }, [layout.bounds, status]);
+  function explore(tile?: HexTile) {
+    if (tile) camera.reveal(layout.project(tile));
+    setHover(tile);
+  }
   const canAct = !view.preparing && status === "ready" && !busy && !result && active.player;
   const missilePlan = allocation ? game.missilePlan(allocation) : null;
   const weaponUnit = view.party.find((u) => u.id === weaponId);
@@ -392,6 +407,13 @@ export function CombatUI({ close }: { close: () => void }) {
     select(null);
     setHover(undefined);
   }, []);
+  function deselect() {
+    cancel();
+    if (mode === "move" || panOnly) {
+      select("pan");
+      canvas.current?.focus({ preventScroll: true });
+    }
+  }
   useEffect(() => {
     if (
       allocation &&
@@ -489,7 +511,7 @@ export function CombatUI({ close }: { close: () => void }) {
     if (status !== "ready") return;
     scene.current?.highlight({
       selected: result || busy ? undefined : (center ?? active.tile),
-      moves: canAct ? moves : new Map(),
+      moves: canAct && !panOnly ? moves : new Map(),
       dimMoves: !!(aiming || allocation || preview?.target),
       healing:
         (coneMode && !center) ||
@@ -528,6 +550,7 @@ export function CombatUI({ close }: { close: () => void }) {
       : start();
     if (!fresh) return;
     requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
+    camera.reset();
     setImpacts([]);
     current.current = fresh;
     scene.current.reset(fresh);
@@ -551,7 +574,7 @@ export function CombatUI({ close }: { close: () => void }) {
     else cancel();
   }
   function confirm(tile?: HexTile, quickMove = false) {
-    if (!canAct || locked.current) return;
+    if (!canAct || panOnly || locked.current) return;
     setHover(tile);
     if (allocation) {
       const unit = missileTarget(tile);
@@ -580,6 +603,10 @@ export function CombatUI({ close }: { close: () => void }) {
   function activate(slot: ActionSlot, keyboard: boolean) {
     if (!canAct || slot.reason || allocation || locked.current) return;
     const { id } = slot;
+    if (id === "move" && mode === "move") {
+      deselect();
+      return;
+    }
     if (id === "switch") {
       setMenu(undefined);
       openWeapons();
@@ -602,7 +629,7 @@ export function CombatUI({ close }: { close: () => void }) {
     select(id);
     setKeyboardCursor(keyboard);
     if (keyboard) {
-      setHover(
+      explore(
         id === "burningHands" && slot.targets?.has(active.tile)
           ? active.tile
           : id === "move"
@@ -639,6 +666,10 @@ export function CombatUI({ close }: { close: () => void }) {
   function guidance() {
     if (result) return result;
     if (busy) return `${active.name} is acting…`;
+    if (panOnly)
+      return camera.view.zoom > 1
+        ? "Drag to pan · Select an action to resume"
+        : "Zoom in to pan · Select an action to resume";
     if (preview) {
       if (flames)
         return `${preview.label} · ${preview.cost} AP · ${preview.mp} MP · ${flames.victims.length} affected${allies.length ? " · Friendly fire!" : ""}`;
@@ -711,7 +742,8 @@ export function CombatUI({ close }: { close: () => void }) {
         ) {
           if (event.key === "Backspace" && (menu || allocation || mode)) {
             event.preventDefault();
-            cancel();
+            if (menu) cancel();
+            else deselect();
             canvas.current?.focus({ preventScroll: true });
             return;
           }
@@ -752,7 +784,7 @@ export function CombatUI({ close }: { close: () => void }) {
         if (dialogProps["data-fullscreen"]) dialogProps.onCancel(event);
         else if (allocation || mode || busy) {
           event.preventDefault();
-          cancel();
+          deselect();
         } else dialogProps.onCancel(event);
       }}
       aria-label="Hex Tactics"
@@ -881,30 +913,34 @@ export function CombatUI({ close }: { close: () => void }) {
               advance={() => resetBattle(true)}
             />
           )}
-          <div inert={view.preparing} className="hex-field bg-background">
+          <div inert={view.preparing} className="hex-field relative bg-background">
             <div
-              className="hex-map relative"
+              {...camera.handlers}
+              className="hex-map relative touch-none select-none"
+              data-zoom={camera.view.zoom}
+              data-dragging={camera.dragging || undefined}
               style={{ "--aspect": layout.width / layout.height } as React.CSSProperties}
             >
               <canvas
                 ref={canvas}
                 aria-label="Combat grid"
-                aria-description="Use arrows to explore. Enter previews actions. Shift+Enter moves directly to a reachable tile outside ability targeting. Backspace cancels."
+                aria-description="Toggle Move off for camera-only controls. Scroll or pinch to zoom, drag to pan. Use + and - to zoom, Shift and arrows to pan, 0 to fit. Use arrows to explore. Enter previews actions. Shift+Enter moves directly to a reachable tile outside ability targeting. Backspace cancels."
                 data-testid="hex-board"
                 tabIndex={0}
+                data-pan-only={panOnly || undefined}
                 className="absolute inset-0 size-full touch-none select-none outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-primary [image-rendering:auto]!"
                 onPointerMove={(e) => {
                   setKeyboardCursor(false);
-                  if (canAct) setHover(pick(e));
+                  if (canAct && !panOnly) setHover(pick(e));
                 }}
                 onPointerLeave={() => setHover(undefined)}
                 onClick={(e) => confirm(pick(e), e.shiftKey && e.detail === 1)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  cancel();
+                  deselect();
                 }}
                 onKeyDown={(e) => {
-                  if (!canAct) return;
+                  if (camera.key(e) || !canAct || panOnly) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     if (!e.repeat) confirm(hover ?? active.tile, e.shiftKey);
@@ -927,7 +963,7 @@ export function CombatUI({ close }: { close: () => void }) {
                   const [dq, dr] = directions[[0, 3, 5, 2, 4, 5, 3, 0, 2, 1][index]];
                   setKeyboardCursor(true);
                   const tile = hover ?? active.tile;
-                  setHover(game.grid.at(tile.q + dq, tile.r + dr) ?? tile);
+                  explore(game.grid.at(tile.q + dq, tile.r + dr) ?? tile);
                 }}
               />
               {lineEnd && (
@@ -986,7 +1022,7 @@ export function CombatUI({ close }: { close: () => void }) {
                       type="button"
                       key={u.id}
                       data-testid={`hex-unit-${u.id}`}
-                      disabled={busy || !!result || (!!allocation && !eligible)}
+                      disabled={panOnly || busy || !!result || (!!allocation && !eligible)}
                       aria-label={`${u.name}, ${eligible ? `${assigned} missiles assigned, ` : ""}${u.hp} HP, ${u.ap} of ${u.maxAP} AP${u.raisedShieldBonus ? ", shield raised" : ""}${protection(u) ? ", taking cover" : ""}`}
                       aria-description={
                         [
@@ -996,14 +1032,18 @@ export function CombatUI({ close }: { close: () => void }) {
                           .filter(Boolean)
                           .join(". ") || undefined
                       }
-                      onFocus={() => setHover(u.tile)}
+                      onFocus={(e) =>
+                        e.currentTarget.matches(":focus-visible")
+                          ? explore(u.tile)
+                          : setHover(u.tile)
+                      }
                       onBlur={() => setHover(undefined)}
                       onPointerEnter={() => setHover(u.tile)}
                       onPointerLeave={() => setHover(undefined)}
                       onClick={() => confirm(u.tile)}
                       onContextMenu={(e) => {
                         e.preventDefault();
-                        cancel();
+                        deselect();
                       }}
                       className="absolute min-w-[min(6.5cqw,1.5rem)] -translate-x-1/2 rounded bg-background/95 px-[clamp(1px,3cqw_-_8px,4px)] text-[clamp(9px,1.45cqw,13px)] leading-tight font-bold shadow disabled:pointer-events-none"
                       style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100 + 2}%` }}
@@ -1466,6 +1506,44 @@ export function CombatUI({ close }: { close: () => void }) {
                 </div>
               )}
             </div>
+            {cameraEnabled && (
+              <fieldset
+                aria-label="Battlefield view"
+                className="hex-camera flex min-w-0 flex-col items-center rounded-lg border bg-card py-0.5 shadow-sm"
+              >
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Zoom in"
+                  title="Zoom in (+)"
+                  disabled={camera.view.zoom >= maxZoom}
+                  onClick={() => camera.zoom(1.25)}
+                >
+                  <Plus />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Fit battlefield"
+                  title="Fit battlefield (0)"
+                  className="h-11 w-9 flex-col gap-0 px-0 text-[10px] tabular-nums"
+                  onClick={camera.reset}
+                >
+                  <Scan />
+                  <span>{Math.round(camera.view.zoom * 100)}%</span>
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Zoom out"
+                  title="Zoom out (−)"
+                  disabled={camera.view.zoom <= 1}
+                  onClick={() => camera.zoom(0.8)}
+                >
+                  <Minus />
+                </Button>
+              </fieldset>
+            )}
           </div>
           <div hidden={!!result || view.preparing} className="hex-actions">
             {allocation ? (
@@ -1509,7 +1587,7 @@ export function CombatUI({ close }: { close: () => void }) {
                 }
                 enabled={canAct}
                 activate={activate}
-                cancel={cancel}
+                cancel={deselect}
                 end={() => void resolve({ type: "end" })}
               />
             )}
