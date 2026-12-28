@@ -24,7 +24,7 @@ The Wizard is an Intelligence-based spontaneous spellcaster inspired by the D&D 
 | Secondary role                     | Battlefield control |
 | Signature modifier                 | Empowered Spell     |
 
-The current level 1 Wizard has STR 8, DEX 12, CON 12, INT 18, WIS 14 and CHA 12. INT determines accuracy, save DC and MP. It does not add damage unless the individual spell says so. No further proficiencies are specified here.
+The current level 1 Wizard has STR 8, DEX 12, CON 12, INT 18, WIS 14 and CHA 12. INT determines accuracy, save DC and MP. It does not add damage unless the individual spell says so. Of the current weapons, the Wizard is [proficient](../docs/rules/attacks.md#weapon-proficiency) with quarterstaffs and light crossbows, following the [Wizard reference](https://www.5esrd.com/tools-resources/system-reference-document-5-1-1/classes/wizard/).
 
 ### Level 1 Derived Statistics
 

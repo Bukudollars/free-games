@@ -42,6 +42,7 @@ test("Party inspection preserves a pending aimed shot, turn and collapsed sideba
   ])
     await expect(feats).toContainText(name);
   await expect(sheet).toContainText("Chain Mail");
+  await expect(sheet).toContainText("Weapon proficiency +2");
   await member("Cleric").click();
   await expect(sheet).toContainText("Scale Mail");
   await expect(sheet).toContainText("Cure Wounds");

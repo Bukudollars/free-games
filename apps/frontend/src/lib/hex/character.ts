@@ -117,7 +117,9 @@ export function combatProfile(
   const proficiencyBonus = proficiencyAtLevel(level, config);
   const powerTier = config.powerTierStarts.filter((start) => level >= start).length;
   const cantripDice = powerTier + 1;
-  const equipment = definition && resolveEquipment(definition.equipment, config.equipment, set);
+  const equipment =
+    definition &&
+    resolveEquipment(definition.equipment, config.equipment, definition.weaponProficiencies, set);
   const weapon = equipment?.weapon;
   const attack = weapon?.kind ?? "melee";
   const attackAttribute = equipment?.attribute ?? "strength";
@@ -146,7 +148,8 @@ export function combatProfile(
     attack,
     attackName: label,
     range,
-    attackBonus: attackPower + proficiencyBonus,
+    // Natural attacks retain their existing accuracy.
+    attackBonus: attackPower + (!equipment || equipment.weaponProficient ? proficiencyBonus : 0),
     hasShieldProficiency,
     raiseShieldUnlocked: hasShieldProficiency && !!equipment?.shield,
     hasDueling,

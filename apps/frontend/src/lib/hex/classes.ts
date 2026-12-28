@@ -1,5 +1,5 @@
 import type { Defenses } from "./damage";
-import type { Loadout } from "./equipment";
+import type { Loadout, WeaponProficiency } from "./equipment";
 import type { FeatId, PassiveFeatId, ReactionFeatId, SelfFeatId } from "./feats";
 import type { SpellId } from "./spells";
 
@@ -22,6 +22,7 @@ export interface ClassDefinition {
   baseHP: number;
   hpPerLevel: number;
   equipment: Loadout;
+  weaponProficiencies: WeaponProficiency[];
   castingAttribute?: keyof Attributes;
   selfFeatIds?: SelfFeatId[];
   channelDivinityCharges?: number;
@@ -35,6 +36,7 @@ export interface ClassDefinition {
 export const classes: Record<ClassId, ClassDefinition> = {
   fighter: {
     name: "Fighter",
+    weaponProficiencies: ["simple", "martial"],
     primary: "strength",
     hpPerLevel: 6,
     baseHP: 10,
@@ -61,6 +63,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   wizard: {
     name: "Wizard",
+    weaponProficiencies: ["quarterstaff", "crossbow"],
     primary: "intelligence",
     hpPerLevel: 4,
     baseHP: 6,
@@ -90,6 +93,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   ranger: {
     name: "Ranger",
+    weaponProficiencies: ["simple", "martial"],
     primary: "dexterity",
     hpPerLevel: 6,
     baseHP: 10,
@@ -112,6 +116,7 @@ export const classes: Record<ClassId, ClassDefinition> = {
   },
   cleric: {
     name: "Cleric",
+    weaponProficiencies: ["simple"],
     primary: "wisdom",
     hpPerLevel: 5,
     baseHP: 8,

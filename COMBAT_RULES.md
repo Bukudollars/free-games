@@ -19,7 +19,7 @@ through the initiative order within that combat.
 **Design status.** The custom rules below override tabletop equivalents. They
 describe the required behavior even where the game still differs. The current
 game offers Raise Shield only with Shield Proficiency and an equipped shield and limits Aimed Shot to the Ranger's longbow.
-Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](docs/rules/attacks.md#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and other proficiency checks are approved
+Use **Switch** or **X** to compare two prepared sets and confirm a change for 1 AP. Before wave 1 and between waves, **Weapon sets** allows free selection for each hero. Restart restores primary sets. Enemies currently have no spare weapons. The [adjacent ranged penalty](docs/rules/attacks.md#ranged-attacks-in-melee) applies to ranged weapons and spell attack rolls. Inventory editing, battlefield items and armor proficiency checks are approved
 design, pending implementation. The Fighter has [reactions](#reactions). Feat selection is unavailable.
 The arena uses low crates for partial cover, rocks for heavy cover, solid walls
 for full cover and grates for movement blocking without cover. Select an adjacent

@@ -2,6 +2,7 @@ import type { DamageType } from "./damage";
 
 // Class loadouts reference these items by slot. Encounter resources stay on the unit.
 type Weapon = {
+  category: "simple" | "martial";
   name: string;
   die: number;
   damageType: DamageType;
@@ -11,10 +12,23 @@ type Weapon = {
 } & ({ kind: "melee" } | { kind: "shot"; range: number });
 export const equipment = {
   weapons: {
-    longsword: { name: "Longsword", die: 8, damageType: "slashing", kind: "melee" },
-    mace: { name: "Mace", die: 6, damageType: "bludgeoning", kind: "melee" },
-    quarterstaff: { name: "Quarterstaff", die: 6, damageType: "bludgeoning", kind: "melee" },
+    longsword: {
+      category: "martial",
+      name: "Longsword",
+      die: 8,
+      damageType: "slashing",
+      kind: "melee",
+    },
+    mace: { category: "simple", name: "Mace", die: 6, damageType: "bludgeoning", kind: "melee" },
+    quarterstaff: {
+      category: "simple",
+      name: "Quarterstaff",
+      die: 6,
+      damageType: "bludgeoning",
+      kind: "melee",
+    },
     greatsword: {
+      category: "martial",
       name: "Greatsword",
       die: 6,
       dice: 2,
@@ -23,6 +37,7 @@ export const equipment = {
       kind: "melee",
     },
     shortsword: {
+      category: "martial",
       name: "Shortsword",
       die: 6,
       finesse: true,
@@ -30,6 +45,7 @@ export const equipment = {
       kind: "melee",
     },
     crossbow: {
+      category: "simple",
       name: "Light Crossbow",
       die: 8,
       damageType: "piercing",
@@ -37,7 +53,15 @@ export const equipment = {
       range: 8,
       hands: 2,
     },
-    longbow: { hands: 2, name: "Longbow", die: 8, damageType: "piercing", kind: "shot", range: 8 },
+    longbow: {
+      category: "martial",
+      hands: 2,
+      name: "Longbow",
+      die: 8,
+      damageType: "piercing",
+      kind: "shot",
+      range: 8,
+    },
   } satisfies Record<string, Weapon>,
   armor: {
     chainMail: { name: "Chain Mail", ac: 16, dexCap: 0 },
@@ -57,6 +81,7 @@ export const equipment = {
   healingPotion: { name: "Healing Potion", sides: 4, bonus: 2 },
 };
 type Catalog = typeof equipment;
+export type WeaponProficiency = Weapon["category"] | keyof Catalog["weapons"];
 export type SetId = 1 | 2;
 export interface Hands {
   weapon: keyof Catalog["weapons"];
@@ -84,13 +109,22 @@ export function validSet(ids: Loadout, set: SetId, catalog: Catalog) {
   return true;
 }
 
-export function resolveEquipment(loadout: Loadout, catalog: Catalog, set: SetId = 1) {
+export function resolveEquipment(
+  loadout: Loadout,
+  catalog: Catalog,
+  proficiencies: readonly WeaponProficiency[],
+  set: SetId = 1,
+) {
   const ids = set === 2 && loadout.secondary ? loadout.secondary : loadout;
   const weapon: Weapon = catalog.weapons[ids.weapon];
+  const proficient = (id: Hands["weapon"]) =>
+    proficiencies.includes(id) || proficiencies.includes(catalog.weapons[id].category);
 
   return {
     weapon,
     weaponId: ids.weapon,
+    weaponProficient: proficient(ids.weapon),
+    offHandProficient: ids.offHand && proficient(ids.offHand),
     offHandId: ids.offHand,
     offHand: ids.offHand && catalog.weapons[ids.offHand],
     attribute:

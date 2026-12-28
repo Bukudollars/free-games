@@ -35,6 +35,8 @@ Validate AP, target, occupancy, equipment, range and line of sight. Default mele
 
 Allow non-proficient weapons unless explicitly restricted. Determine proficiency for the weapon actually used, including when dual wielding. Configure grants by class, category, individual weapon, feat or special ability. An ability may require proficiency. Proficiency grants neither extra damage nor free switching. Spell proficiency is independent.
 
+The [equipment catalog](../../apps/frontend/src/lib/hex/equipment.ts) uses [simple and martial categories](https://www.5esrd.com/equipment/weapons/). [Fighters](../../classes/FIGHTER.md#class-statistics) and [Rangers](../../classes/RANGER.md#class-statistics) know both categories. [Clerics](../../classes/CLERIC.md) know simple weapons. [Wizards](../../classes/WIZARD.md) train with specific weapons. Check each hand independently. Natural attacks retain their existing accuracy.
+
 - Proficient weapon roll = `1d20 + attack attribute modifier + proficiency bonus − multiple attack penalty + other applicable modifiers`.
 - Non-proficient weapon roll = `1d20 + attack attribute modifier − multiple attack penalty + other applicable modifiers`. No additional penalty applies.
 - Compare against effective AC. Subtract penalty magnitudes once. Other modifiers include ability accuracy and any applicable adjacency adjustment. STR and DEX in damage examples mean modifiers.

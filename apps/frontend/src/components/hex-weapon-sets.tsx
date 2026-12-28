@@ -113,9 +113,14 @@ export function WeaponSets({
                   {Math.abs(profile.damageBonus)} {weapon.damageType}
                 </p>
                 <p>
-                  Attack +{profile.attackBonus} · Range {profile.range}
+                  Attack {profile.attackBonus >= 0 ? "+" : ""}
+                  {profile.attackBonus} · Range {profile.range}
                 </p>
-                <p>Proficiency +{profile.proficiencyBonus}</p>
+                <p>
+                  {profile.equipment.weaponProficient
+                    ? `Proficiency +${profile.proficiencyBonus}`
+                    : "Not proficient"}
+                </p>
                 <p>
                   AC {armorClass(profile)} · Shield +{shield?.ac ?? 0}
                 </p>

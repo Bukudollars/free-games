@@ -31,7 +31,17 @@ export function Equipment({ unit, config }: { unit: Character; config: Rules }) 
             {equipment.weapon.name} · {equipment.weapon.dice ?? 1}d{equipment.weapon.die}{" "}
             {signed(modifier(unit.attributes[equipment.attribute]))} {equipment.weapon.damageType}
           </p>
-          {equipment.offHand && <p>Off hand · {equipment.offHand.name}</p>}
+          <p>
+            {equipment.weaponProficient
+              ? `Weapon proficiency +${unit.proficiencyBonus}`
+              : "Not proficient"}
+          </p>
+          {equipment.offHand && (
+            <p>
+              Off hand · {equipment.offHand.name} ·{" "}
+              {equipment.offHandProficient ? "Proficient" : "Not proficient"}
+            </p>
+          )}
           {equipment.armor ? (
             <p>
               {equipment.armor.name} · AC {equipment.armor.ac}
@@ -383,6 +393,18 @@ function Profile({
               Equipment
             </h4>
             <div className="text-xs leading-5 text-muted-foreground">
+              {definition && (
+                <p>
+                  Trained weapons ·{" "}
+                  {definition.weaponProficiencies
+                    .map((grant) => {
+                      if (grant === "simple") return "Simple";
+                      if (grant === "martial") return "Martial";
+                      return config.equipment.weapons[grant].name;
+                    })
+                    .join(", ") || "None"}
+                </p>
+              )}
               <Equipment unit={unit} config={config} />
             </div>
             {definition?.equipment.secondary && (

@@ -58,7 +58,9 @@ it("preserves resources and learned spells in melee and ranged sets", () => {
       expect(hero).toMatchObject({
         attack: "melee",
         weaponDie: 6,
-        attackBonus: 1,
+        attackBonus: -1,
+        spellAttackBonus: 6,
+        spellSaveDC: 14,
         damageBonus: -1,
       });
       const target = game.targets("fireBolt")[0];

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { armorClass, statsAtLevel } from "../src/lib/hex/character";
+import { armorClass, modifier, statsAtLevel } from "../src/lib/hex/character";
 import { CombatManager } from "../src/lib/hex/combat-manager";
 import { rules } from "../src/lib/hex/config";
 import { buildHotbar } from "../src/lib/hex/hotbar";
@@ -79,3 +79,34 @@ it.each([false, true])(
     }
   },
 );
+
+it("checks each class against every weapon independently of level and damage", () => {
+  const config = structuredClone(rules);
+  const simple = ["mace", "quarterstaff", "crossbow"];
+  const all = Object.keys(config.equipment.weapons) as Array<keyof typeof config.equipment.weapons>;
+  for (const [id, classId, trained] of [
+    [0, "fighter", all],
+    [3, "wizard", ["quarterstaff", "crossbow"]],
+    [4, "ranger", all],
+    [5, "cleric", simple],
+  ] as const) {
+    const definition = config.classes[classId];
+    for (const weapon of all) {
+      definition.equipment = { weapon };
+      const profile = statsAtLevel(id, 9, config);
+      const proficient = trained.some((item) => item === weapon);
+      expect(profile.equipment?.weaponProficient).toBe(proficient);
+      const power = modifier(profile.attributes[profile.equipment?.attribute ?? "strength"]);
+      expect(profile.attackBonus).toBe(power + (proficient ? 4 : 0));
+      expect(profile.damageBonus).toBe(power + (profile.duelingActive ? 2 : 0));
+    }
+  }
+});
+
+it("uses the attacking hand's training when the other weapon is proficient", () => {
+  const config = structuredClone(rules);
+  config.classes.cleric.equipment = { weapon: "longsword", offHand: "mace" };
+  const cleric = statsAtLevel(5, 1, config);
+  expect(cleric.equipment).toMatchObject({ weaponProficient: false, offHandProficient: true });
+  expect(cleric).toMatchObject({ attackBonus: 2, damageBonus: 2, spellAttackBonus: 5 });
+});
