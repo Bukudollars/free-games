@@ -11,7 +11,25 @@ Launch Hex Tactics from the [dashboard](http://localhost:5173). Choose weapon se
 3. Run **Dev Containers: Reopen in Container**. Wait for setup, migrations and watchers. Compose alone skips the editor lifecycle hooks.
 4. Use the dashboard above on the host or [frontend:5173](http://frontend:5173) in the container. The development [API reference](http://localhost:5173/api/docs) supports interactive requests.
 
-The 3D scene needs WebGL. Local assets are Git-ignored. The animation loader imports `UAL1_Standard.glb` and `UAL2_Standard.glb` from `apps/frontend/src/animations/`. See [rendering](PROJECT_MAP.md#rendering) for model paths.
+The 3D scene needs WebGL. The checkout includes 23 [reviewed game assets](docs/asset-licenses.md). Source packs and six unverified or restricted models remain local. The animation loader imports `UAL1_Standard.glb` and `UAL2_Standard.glb` from `apps/frontend/src/animations/`. See [rendering](PROJECT_MAP.md#rendering) for model paths.
+
+## Standalone GitHub Pages build
+
+Run from the repository root with the existing workspace dependencies and Chromium.
+
+```sh
+pnpm --filter @ts-fullstack/frontend build:pages
+(cd apps/frontend && node scripts/check-pages.mjs --git)
+pnpm test:pages
+```
+
+The smoke test starts a temporary preview at `http://127.0.0.1:4174/free-games/`, loads the full 3D scene, raises a shield and checks the enemy turn. For an interactive preview, run `pnpm --filter @ts-fullstack/frontend preview:pages` separately and open the printed URL including `/free-games/`. See [WebGL troubleshooting](docs/services.md) if Chromium cannot initialize its renderer.
+
+The standalone entry uses a local theme switch. It has no settings route, health checks, API proxy or database. Vite publishes only `apps/frontend/dist-pages/`. The [Pages workflow](.github/workflows/pages.yml) builds on pushes to `hex-tactics`. The [full-stack workflow](.github/workflows/ci.yml) remains separate.
+
+Pages uses the CC0 mannequin for all six roles, even on a workstation with optional local models. See the [asset audit](docs/asset-licenses.md) and [approved hashes](apps/frontend/pages/runtime-assets.json). The build checks file contents. The Git check also compares the candidate artwork and public directories against the inventory. Review changes before staging, include both ignore files, and never force-add ignored models, source packs or build output.
+
+Select **GitHub Actions** under **Settings → Pages → Build and deployment** for `Bukudollars/free-games`. Allow `hex-tactics` in any deployment branch restrictions on the `github-pages` environment. Pushing the reviewed commit to `origin/hex-tactics` triggers publication at `https://bukudollars.github.io/free-games/`.
 
 ## Check changes
 

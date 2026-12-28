@@ -11,6 +11,7 @@ pnpm-debug.log*
 # TypeScript and Vite build artifacts
 *.tsbuildinfo
 dist/
+dist-pages/
 .vite/
 
 # Test coverage
@@ -44,9 +45,8 @@ Thumbs.db
 *.swo
 
 # Local game assets, including textures and animation libraries
-/apps/frontend/assets/
-/apps/frontend/src/models/
-/apps/frontend/src/animations/
+/apps/frontend/src/models/*
+/apps/frontend/src/animations/*
 
 # Model and animation exports
 *.glb
@@ -76,3 +76,9 @@ Thumbs.db
 *.a
 *.o
 *.wasm
+
+# Only the files needed to render Hex Tactics in a clean Pages build.
+!/apps/frontend/src/animations/UAL1_Standard.glb
+!/apps/frontend/src/animations/UAL2_Standard.glb
+!/apps/frontend/src/models/Downtown.glb
+!/apps/frontend/src/models/Mannequin_F.glb

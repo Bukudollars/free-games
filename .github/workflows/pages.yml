@@ -1,0 +1,47 @@
+name: Hex Tactics Pages
+
+on:
+  push:
+    branches: [hex-tactics]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hex-tactics-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/hex-tactics'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm --filter @ts-fullstack/frontend install --frozen-lockfile
+      - run: pnpm --filter @ts-fullstack/frontend build:pages
+      - run: node scripts/check-pages.mjs --git
+        working-directory: apps/frontend
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/frontend/dist-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

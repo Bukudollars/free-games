@@ -1,24 +1,18 @@
-import { Link } from "@tanstack/react-router";
-import { Hexagon, Play, Settings, Swords } from "lucide-react";
-import { useState } from "react";
+import { Hexagon, Play, Swords } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { CombatUI } from "./components/hex-combat";
 import { Button } from "./components/ui/button";
 
-export function App() {
+export function App({ settings }: { settings: ReactNode }) {
   const [playing, setPlaying] = useState(false);
   return (
     <div className="mx-auto max-w-5xl px-5 sm:px-8">
       <header className="flex items-center justify-between border-b py-5">
         <div className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-          <img src="/favicon.svg" alt="" width="36" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="36" />
           Pixelport
         </div>
-        <Link
-          to="/settings"
-          className="flex items-center gap-2 rounded-md p-2 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <Settings size={18} /> Settings
-        </Link>
+        {settings}
       </header>
       <main className="my-8 flex flex-col-reverse items-center gap-6 rounded-3xl border bg-linear-to-tr from-card via-card to-primary/15 p-8 text-center sm:my-16 sm:flex-row sm:justify-between sm:p-14 sm:text-left">
         <div>

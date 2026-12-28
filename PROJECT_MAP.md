@@ -4,36 +4,38 @@ Start with the row for your change. Follow linked rules only for affected mechan
 
 ## Application
 
+For [GitHub Pages](README.md#standalone-github-pages-build), start with `apps/frontend/pages/index.html`, `src/pages.tsx` and `vite.pages.config.ts` in the frontend. See [publication workflow](.github/workflows/pages.yml) and [production smoke test](e2e/pages.smoke.ts).
+
 Paths in this table are relative to [apps/frontend/src](apps/frontend/src/) unless shown otherwise.
 
-| Task | Entry points | Guide |
-| --- | --- | --- |
-| Launch or close Hex Tactics | `routes/index.tsx` → `App.tsx` → `components/hex-combat.tsx`, `components/game-dialog.tsx` | [UI conventions](docs/frontend.md) |
-| Settings, theme or service status | `routes/settings.tsx`, `index.css`, `components/system-status.tsx`, `hooks/use-health.ts`, `lib/health.ts` | [Services](docs/services.md) |
-| Routes or data fetching | `router.ts`, `routes/`, `lib/query-client.ts`, `lib/api.ts` | [Frontend](docs/frontend.md) |
-| Contracts, endpoints or storage | [Shared schemas](packages/shared/src/), [Hono app](apps/backend/src/app.ts), [routes](apps/backend/src/routes/), [Drizzle](apps/backend/src/db/) | [API and migrations](docs/api.md) |
-| Local setup or CI | [Compose](compose.yaml), [dev container](.devcontainer/), [CI](.github/workflows/ci.yml) | [Setup](README.md), [environment](docs/environment.md), [testing](docs/testing.md) |
+| Task                              | Entry points                                                                                                                                     | Guide                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Launch or close Hex Tactics       | `routes/index.tsx` → `App.tsx` → `components/hex-combat.tsx`, `components/game-dialog.tsx`                                                       | [UI conventions](docs/frontend.md)                                                 |
+| Settings, theme or service status | `routes/settings.tsx`, `index.css`, `components/system-status.tsx`, `hooks/use-health.ts`, `lib/health.ts`                                       | [Services](docs/services.md)                                                       |
+| Routes or data fetching           | `router.ts`, `routes/`, `lib/query-client.ts`, `lib/api.ts`                                                                                      | [Frontend](docs/frontend.md)                                                       |
+| Contracts, endpoints or storage   | [Shared schemas](packages/shared/src/), [Hono app](apps/backend/src/app.ts), [routes](apps/backend/src/routes/), [Drizzle](apps/backend/src/db/) | [API and migrations](docs/api.md)                                                  |
+| Local setup or CI                 | [Compose](compose.yaml), [dev container](.devcontainer/), [CI](.github/workflows/ci.yml)                                                         | [Setup](README.md), [environment](docs/environment.md), [testing](docs/testing.md) |
 
 ## Hex Tactics
 
 Simulation files live under [lib/hex](apps/frontend/src/lib/hex/). React controls live under [components](apps/frontend/src/components/). Read [Hex conventions](docs/hex.md) for gameplay changes. Verify planned mechanics against the current implementation.
 
-| Task | Start in | Rules |
-| --- | --- | --- |
-| Commands, turns, AP, leveling | `combat-manager.ts`, `turn-manager.ts`, `character.ts`, `config.ts` | [Combat](COMBAT_RULES.md) |
-| Class stats and loadouts | `classes.ts` | [Fighter](classes/FIGHTER.md), [Ranger](classes/RANGER.md), [Wizard](classes/WIZARD.md), [Cleric](classes/CLERIC.md) |
-| Gear, switching and feats | `equipment.ts`, `feats.ts`, `hex-weapon-sets.tsx` | [Weapon sets](docs/rules/weapons.md), [attacks](docs/rules/attacks.md) |
-| Movement, sight and cover | `hex-grid.ts`, `pathfinder.ts`, `cover.ts`, `board.ts` | [Movement](docs/rules/attacks.md#movement), [cover](docs/rules/cover.md) |
-| Attacks, saves and damage | `combat-calculator.ts`, `damage.ts` | [Attack rolls](docs/rules/attacks.md#attack-rolls), [casting](docs/rules/casting.md), [damage types](docs/rules/effects.md#damage-types) |
-| Mana and preparation | `preparation.ts`, `classes.ts`, `hex-intermission.tsx` | [Magic](MAGIC_RULES.md), [active limits](MAGIC_RULES.md#preparation) |
-| Spell behavior and targeting | `spells.ts`, `status-effects.ts`, `combat-manager.ts`, `hex-missile-controls.tsx` | [Effects](docs/rules/effects.md), [Wizard spells](classes/wizard-spells.md), [Cleric spells](classes/cleric-spells.md) |
-| Monsters, placement and AI | `monsters.ts`, `encounters.ts`, `enemy-ai.ts` | [Encounters](docs/rules/encounters.md) |
-| Victory, recovery and healing | `combat-manager.ts`, `rest-manager.ts`, `hex-intermission.tsx` | [Transition](COMBAT_RULES.md#encounter-completion-and-resting), [rest](REST_RULES.md) |
-| HUD, actions and previews | `hex-combat.tsx`, `hex-character-sheet.tsx`, `hex-hotbar.tsx`, `hotbar.ts`, `index.css` | [Combat UI](docs/rules/combat-ui.md), [spell UI](docs/rules/magic-ui.md) |
+| Task                          | Start in                                                                                | Rules                                                                                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Commands, turns, AP, leveling | `combat-manager.ts`, `turn-manager.ts`, `character.ts`, `config.ts`                     | [Combat](COMBAT_RULES.md)                                                                                                                |
+| Class stats and loadouts      | `classes.ts`                                                                            | [Fighter](classes/FIGHTER.md), [Ranger](classes/RANGER.md), [Wizard](classes/WIZARD.md), [Cleric](classes/CLERIC.md)                     |
+| Gear, switching and feats     | `equipment.ts`, `feats.ts`, `hex-weapon-sets.tsx`                                       | [Weapon sets](docs/rules/weapons.md), [attacks](docs/rules/attacks.md)                                                                   |
+| Movement, sight and cover     | `hex-grid.ts`, `pathfinder.ts`, `cover.ts`, `board.ts`                                  | [Movement](docs/rules/attacks.md#movement), [cover](docs/rules/cover.md)                                                                 |
+| Attacks, saves and damage     | `combat-calculator.ts`, `damage.ts`                                                     | [Attack rolls](docs/rules/attacks.md#attack-rolls), [casting](docs/rules/casting.md), [damage types](docs/rules/effects.md#damage-types) |
+| Mana and preparation          | `preparation.ts`, `classes.ts`, `hex-intermission.tsx`                                  | [Magic](MAGIC_RULES.md), [active limits](MAGIC_RULES.md#preparation)                                                                     |
+| Spell behavior and targeting  | `spells.ts`, `status-effects.ts`, `combat-manager.ts`, `hex-missile-controls.tsx`       | [Effects](docs/rules/effects.md), [Wizard spells](classes/wizard-spells.md), [Cleric spells](classes/cleric-spells.md)                   |
+| Monsters, placement and AI    | `monsters.ts`, `encounters.ts`, `enemy-ai.ts`                                           | [Encounters](docs/rules/encounters.md)                                                                                                   |
+| Victory, recovery and healing | `combat-manager.ts`, `rest-manager.ts`, `hex-intermission.tsx`                          | [Transition](COMBAT_RULES.md#encounter-completion-and-resting), [rest](REST_RULES.md)                                                    |
+| HUD, actions and previews     | `hex-combat.tsx`, `hex-character-sheet.tsx`, `hex-hotbar.tsx`, `hotbar.ts`, `index.css` | [Combat UI](docs/rules/combat-ui.md), [spell UI](docs/rules/magic-ui.md)                                                                 |
 
 ## Rendering
 
-`scene.ts` creates the Babylon scene. Check `grid-mesh.ts` for tiles, `models.ts` for rigs, `animation-controller.ts` and `../animations.ts` for clips, `../hair.ts` for appearance, and `kaykit.ts` and `weapon-models.ts` for gear. Local files live in `apps/frontend/src/{models,animations}/` and `apps/frontend/assets/` (Suzie and KayKit). Asset preparation scripts live in [apps/frontend/scripts](apps/frontend/scripts/).
+`scene.ts` creates the Babylon scene. Check `grid-mesh.ts` for tiles, `models.ts` for rigs, `animation-controller.ts` and `../animations.ts` for clips, `../hair.ts` for appearance, and `kaykit.ts` and `weapon-models.ts` for gear. The [asset audit](docs/asset-licenses.md) distinguishes public assets from optional art in `local-models.ts`. Pages uses `mannequin.ts` and verifies the [inventory](apps/frontend/pages/runtime-assets.json). Asset preparation scripts live in [apps/frontend/scripts](apps/frontend/scripts/).
 
 ## Verification
 

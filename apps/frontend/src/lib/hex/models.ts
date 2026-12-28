@@ -1,4 +1,7 @@
+import downtown from "../../models/Downtown.glb?url";
+import mannequin from "../../models/Mannequin_F.glb?url";
 import type { Slot } from "./encounters";
+import { styleMannequin } from "./mannequin";
 import type { ModelId } from "./monsters";
 import "@babylonjs/loaders/glTF/2.0";
 import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
@@ -11,17 +14,9 @@ import { loadAnimations } from "../animations";
 import { chooseHair } from "../hair";
 import { AnimationController, animationMap } from "./animation-controller";
 import type { HexGrid } from "./hex-grid";
-import { loadWeaponModels } from "./kaykit";
+import { loadWeaponModels, type WeaponModels } from "./kaykit";
 import { bindWeapons } from "./weapon-models";
 
-const assets = import.meta.glob<string>(
-  ["../../models/{Paladin,Imp,Puglin,Downtown,Wizard,Scout}.glb", "../../../assets/Suzie.glb"],
-  {
-    query: "?url",
-    import: "default",
-    eager: true,
-  },
-);
 // Animation library indices identify rigs, never combatant IDs.
 const rigs: Record<ModelId, { file: string; index: number }> = {
   fighter: { file: "Paladin", index: 0 },
@@ -31,16 +26,14 @@ const rigs: Record<ModelId, { file: string; index: number }> = {
   ranger: { file: "Scout", index: 2 },
   cleric: { file: "Suzie", index: 5 },
 };
-async function load(scene: Scene, name: string) {
-  const url = assets[`../../models/${name}.glb`] ?? assets[`../../../assets/${name}.glb`];
-  if (!url) throw Error(`${name} is not installed`);
+async function load(scene: Scene, url: string) {
   return ImportMeshAsync(url, scene, {
     pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
   });
 }
 
 async function terrain(scene: Scene, grid: HexGrid) {
-  const { transformNodes, meshes } = await load(scene, "Downtown");
+  const { transformNodes, meshes } = await load(scene, downtown);
   if (scene.isDisposed) return;
   // Widen the road to fit the board. Keep sidewalks, bollards and facades outside play.
   const back = grid.depth / 2 + 1;
@@ -66,22 +59,28 @@ export async function loadModels(
   slots: Slot[],
   bodies: TransformNode[],
   controllers: AnimationController[],
-) {
+): Promise<WeaponModels> {
+  const local = import.meta.env.MODE === "pages" ? undefined : await import("./local-models");
+  if (scene.isDisposed) return new Map();
   const weapons = loadWeaponModels(scene);
-  const library = loadAnimations(scene).catch(() => undefined);
+  const library = loadAnimations(scene).catch((error) => {
+    if (!scene.isDisposed) console.warn("Hex animations using fallback", error);
+    return undefined;
+  });
   const results = await Promise.allSettled([
     terrain(scene, grid),
     ...bodies.map(async (body, i) => {
       const placeholder = body.getChildMeshes().filter((mesh) => mesh.name !== "Team");
       const { file, index } = rigs[slots[i].model];
-      const { meshes, animationGroups } = await load(scene, file);
+      const url = local?.localModel(file);
+      const { meshes, animationGroups } = await load(scene, url ?? mannequin);
       if (scene.isDisposed) return;
       const root = meshes[0];
       root.setEnabled(false);
       const [bind, templates] = await Promise.all([library, weapons]);
       if (!bind || scene.isDisposed) return;
       const wizard = file === "Wizard";
-      if (wizard) {
+      if (wizard && url) {
         const hair = chooseHair("female");
         for (const mesh of meshes)
           if (mesh.name.startsWith("Hair_")) mesh.isVisible = hair.includes(mesh.name);
@@ -109,7 +108,10 @@ export async function loadModels(
           `${animationMap.Attack2}_Rec`,
         );
       if (file === "Imp" || file === "Puglin") clips.push(animationMap.Cast, animationMap.Shoot);
-      if (file === "Suzie") clips.push("Pistol_Idle_Loop", animationMap.Shoot);
+      if (file === "Suzie") {
+        clips.push("Pistol_Idle_Loop", animationMap.Shoot);
+        if (!url) clips.push(animationMap.Cast);
+      }
       const play = bind(
         root,
         body.name,
@@ -117,11 +119,22 @@ export async function loadModels(
         [animationMap.Walk, animationMap.Hit, animationMap.Death, ...clips],
         file === "Suzie" ? animationGroups : [],
       );
-      controllers[i] = new AnimationController(play);
+      controllers[i] = new AnimationController(
+        !url && file === "Suzie"
+          ? (key, progress) =>
+              play(
+                key === animationMap.SpellCast || key === animationMap.Blessing
+                  ? animationMap.Cast
+                  : key,
+                progress,
+              )
+          : play,
+      );
       for (const mesh of meshes)
         if (mesh.material instanceof PBRMaterial)
           mesh.material.directIntensity = index === 0 ? 3 : 1.55;
-      root.scaling.scaleInPlace(index === 4 ? 1.68 : 1.08);
+      if (url) root.scaling.scaleInPlace(index === 4 ? 1.68 : 1.08);
+      else styleMannequin(root, slots[i].model);
       root.parent = body;
       root.rotate(Axis.Y, Math.PI);
       root.setEnabled(true);

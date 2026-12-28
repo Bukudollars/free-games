@@ -6,6 +6,8 @@
     "dev": "vite",
     "typecheck": "tsr generate && tsc --noEmit",
     "build": "pnpm run typecheck && vite build",
+    "build:pages": "tsc -p tsconfig.pages.json && vite build --config vite.pages.config.ts && node scripts/check-pages.mjs",
+    "preview:pages": "vite preview --config vite.pages.config.ts",
     "routes:generate": "tsr generate",
     "test": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts"
